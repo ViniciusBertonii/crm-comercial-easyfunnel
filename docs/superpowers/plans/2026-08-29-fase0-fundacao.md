@@ -1629,7 +1629,9 @@ const admin = createClient(url, serviceKey)
 
 async function signedInClient(email: string) {
   await admin.auth.admin.createUser({ email, password: 'senha-teste-123', email_confirm: true })
-  const client = createClient(url, anonKey)
+  const client = createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
   await client.auth.signInWithPassword({ email, password: 'senha-teste-123' })
   return client
 }
