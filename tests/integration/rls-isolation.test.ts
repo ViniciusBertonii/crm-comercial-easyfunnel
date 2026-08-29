@@ -73,4 +73,26 @@ describe('isolamento de RLS entre organizações', () => {
     })
     expect(error).not.toBeNull()
   })
+
+  it('usuário não autenticado (anon) recebe erro de permissão explícito ao chamar as RPCs, não um erro incidental', async () => {
+    const anon = createClient(url, anonKey, { auth: { persistSession: false } })
+
+    const { error: errOrg } = await anon.rpc('create_organization', {
+      org_name: 'Org Anônima',
+      org_slug: `org-anon-${Date.now()}`,
+    })
+    expect(errOrg?.code).toBe('42501')
+
+    const { error: errInv } = await anon.rpc('create_invitation', {
+      p_organization_id: orgAId,
+      p_email: 'intruso@teste.local',
+      p_role: 'vendedor',
+    })
+    expect(errInv?.code).toBe('42501')
+
+    const { error: errAccept } = await anon.rpc('accept_invitation', {
+      p_token: '00000000-0000-0000-0000-000000000000',
+    })
+    expect(errAccept?.code).toBe('42501')
+  })
 })

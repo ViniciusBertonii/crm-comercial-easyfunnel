@@ -58,6 +58,7 @@ end;
 $$;
 
 revoke all on function public.create_organization(text, text) from public;
+revoke execute on function public.create_organization(text, text) from anon;
 grant execute on function public.create_organization(text, text) to authenticated;
 
 create function public.create_invitation(p_organization_id uuid, p_email text, p_role membership_role)
@@ -88,6 +89,7 @@ end;
 $$;
 
 revoke all on function public.create_invitation(uuid, text, membership_role) from public;
+revoke execute on function public.create_invitation(uuid, text, membership_role) from anon;
 grant execute on function public.create_invitation(uuid, text, membership_role) to authenticated;
 
 create function public.accept_invitation(p_token uuid)
@@ -107,7 +109,7 @@ begin
     raise exception 'Convite inválido ou expirado';
   end if;
 
-  if inv.email <> (select email from profiles where id = auth.uid()) then
+  if inv.email is distinct from (select email from profiles where id = auth.uid()) then
     raise exception 'Este convite foi enviado para outro e-mail';
   end if;
 
@@ -123,4 +125,5 @@ end;
 $$;
 
 revoke all on function public.accept_invitation(uuid) from public;
+revoke execute on function public.accept_invitation(uuid) from anon;
 grant execute on function public.accept_invitation(uuid) to authenticated;
