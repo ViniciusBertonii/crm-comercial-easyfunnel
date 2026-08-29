@@ -342,7 +342,14 @@ SUPABASE_SERVICE_ROLE_KEY=<service_role key impressa pelo CLI>
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
-- [ ] **Step 3: Criar `.env.local.example`** com as mesmas chaves e valores vazios, e confirmar que `.env.local` está no `.gitignore` (o scaffold do Next.js já inclui essa regra).
+- [ ] **Step 3: Criar `.env.local.example`** com as mesmas chaves e valores vazios, e confirmar que `.env.local` está no `.gitignore` (o scaffold do Next.js já inclui a regra `.env*`).
+
+**Atenção:** essa mesma regra `.env*` do `.gitignore` gerado pelo Next.js também ignora `.env.local.example`, impedindo que ele seja commitado. Adicione a exceção logo abaixo da linha `.env*` em `.gitignore`:
+
+```gitignore
+.env*
+!.env.local.example
+```
 
 - [ ] **Step 4: Verificar que a instância está de pé**
 
