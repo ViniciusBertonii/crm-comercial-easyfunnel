@@ -32,6 +32,12 @@ describe('isolamento de RLS em pipelines', () => {
 
     const { data: orgA } = await clientA.rpc('create_organization', { org_name: 'Org Pipe A', org_slug: `org-pipe-a-${suffix}` })
     orgAId = (orgA as { id: string }).id
+
+    // Usuário B precisa ser admin de uma organização própria e diferente
+    // (não apenas "sem organização nenhuma"), para que os testes de isolamento
+    // verifiquem de fato o isolamento entre duas organizações reais — mesmo
+    // padrão adotado em rls-isolation.test.ts (Task 6).
+    await clientB.rpc('create_organization', { org_name: 'Org Pipe B', org_slug: `org-pipe-b-${suffix}` })
   })
 
   it('usuário B não consegue inserir um pipeline na organização A', async () => {
