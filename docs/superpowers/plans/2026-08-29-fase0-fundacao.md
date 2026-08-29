@@ -253,12 +253,12 @@ git commit -m "feat: design system com tokens da marca EasyFunnel e componentes 
 - Modify: `package.json` (scripts `test`, `test:watch`)
 
 **Interfaces:**
-- Produces: `npm run test` executa todos os testes em `tests/**/*.test.{ts,tsx}` com ambiente `jsdom`, alias `@/*` resolvido, e matchers do `@testing-library/jest-dom` disponíveis globalmente.
+- Produces: `npm run test` executa todos os testes em `tests/**/*.test.{ts,tsx}` com ambiente `jsdom`, alias `@/*` resolvido, matchers do `@testing-library/jest-dom` disponíveis globalmente, e `process.env` populado a partir de `.env.local` (necessário para os testes de integração das Tasks 5, 6, 7, 11, 12, 13 e 19, que leem `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY`/`SUPABASE_SERVICE_ROLE_KEY` diretamente de `process.env`).
 
 - [ ] **Step 1: Instalar dependências**
 
 ```bash
-npm install -D vitest @vitejs/plugin-react jsdom @testing-library/react @testing-library/jest-dom @testing-library/user-event vite-tsconfig-paths
+npm install -D vitest @vitejs/plugin-react jsdom @testing-library/react @testing-library/jest-dom @testing-library/user-event vite-tsconfig-paths dotenv
 ```
 
 - [ ] **Step 2: Criar `vitest.config.ts`**
@@ -267,6 +267,9 @@ npm install -D vitest @vitejs/plugin-react jsdom @testing-library/react @testing
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tsconfigPaths from 'vite-tsconfig-paths'
+import { config as loadEnv } from 'dotenv'
+
+loadEnv({ path: '.env.local' })
 
 export default defineConfig({
   plugins: [react(), tsconfigPaths()],
@@ -278,6 +281,8 @@ export default defineConfig({
   },
 })
 ```
+
+`.env.local` ainda não existe nesta task (ele é criado na Task 4) — `loadEnv` simplesmente não encontra o arquivo e segue em frente sem erro; a partir da Task 4, os testes de integração passam a enxergar as variáveis.
 
 - [ ] **Step 3: Criar `vitest.setup.ts`**
 
@@ -2030,12 +2035,12 @@ git commit -m "feat: fluxo de onboarding (organizacao, pipeline, convite opciona
 ### Task 15: Shell de navegação — Sidebar, Header e layout autenticado
 
 **Files:**
-- Create: `src/components/layout/nav-items.ts`, `src/components/layout/sidebar.tsx`, `src/components/layout/header.tsx`, `src/app/(app)/layout.tsx`, `src/app/api/auth/sign-out/route.ts`
+- Create: `src/components/layout/nav-items.ts`, `src/components/layout/sidebar.tsx`, `src/components/layout/header.tsx`, `src/app/api/auth/sign-out/route.ts`
 - Test: `tests/unit/sidebar.test.tsx`, `tests/unit/header.test.tsx`
 
 **Interfaces:**
 - Consumes: `createClient()` de `@/lib/supabase/server` (Task 8).
-- Produces: `NAV_ITEMS: NavItem[]`, `SETTINGS_ITEM: NavItem` (de `@/components/layout/nav-items`, reutilizados pela Task 16); componentes `Sidebar` e `Header`; layout `(app)` que protege as rotas autenticadas e redireciona para `/onboarding` quando o usuário não tem nenhuma organização.
+- Produces: `NAV_ITEMS: NavItem[]`, `SETTINGS_ITEM: NavItem` (de `@/components/layout/nav-items`, reutilizados pela Task 16); componentes `Sidebar` e `Header` (reutilizados pela Task 16, que monta o layout `(app)` com ambos). Esta task NÃO cria `src/app/(app)/layout.tsx` — ele depende de `CommandPalette`, que só existe a partir da Task 16, e é criado lá para evitar um import quebrado.
 
 - [ ] **Step 1: Criar `src/components/layout/nav-items.ts`**
 
@@ -2307,44 +2312,7 @@ export async function POST(request: Request) {
 }
 ```
 
-- [ ] **Step 9: Criar o layout autenticado `src/app/(app)/layout.tsx`**
-
-```tsx
-import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
-import { Sidebar } from '@/components/layout/sidebar'
-import { Header } from '@/components/layout/header'
-import { CommandPalette } from '@/components/layout/command-palette'
-
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) redirect('/login')
-
-  const { data: memberships } = await supabase
-    .from('memberships')
-    .select('organization_id, role, organizations(name)')
-    .eq('user_id', user.id)
-
-  if (!memberships || memberships.length === 0) redirect('/onboarding')
-
-  return (
-    <div className="flex h-screen bg-gray-25">
-      <Sidebar />
-      <div className="flex flex-1 flex-col overflow-hidden">
-        <Header userEmail={user.email!} organizationName={memberships[0].organizations?.name ?? ''} />
-        <main className="flex-1 overflow-y-auto p-6">{children}</main>
-      </div>
-      <CommandPalette />
-    </div>
-  )
-}
-```
-
-(A importação de `CommandPalette` só será resolvida na Task 16 — implemente esta Task 15 até o Step 8, rode os testes de Sidebar/Header, faça o commit intermediário abaixo, e complete o `layout.tsx` acima somente ao final da Task 16.)
-
-- [ ] **Step 10: Commit (Sidebar, Header e rota de sign-out)**
+- [ ] **Step 9: Commit (Sidebar, Header e rota de sign-out)**
 
 ```bash
 git add src/components/layout/nav-items.ts src/components/layout/sidebar.tsx src/components/layout/header.tsx src/app/api/auth/sign-out tests/unit/sidebar.test.tsx tests/unit/header.test.tsx
@@ -2356,13 +2324,12 @@ git commit -m "feat: shell de navegacao (sidebar, header, sign-out)"
 ### Task 16: Command Palette (⌘K)
 
 **Files:**
-- Create: `src/components/layout/command-palette.tsx`
-- Modify: `src/app/(app)/layout.tsx` (adicionar `<CommandPalette />`, conforme deixado pendente na Task 15)
+- Create: `src/components/layout/command-palette.tsx`, `src/app/(app)/layout.tsx`
 - Test: `tests/unit/command-palette.test.tsx`
 
 **Interfaces:**
-- Consumes: `NAV_ITEMS`, `SETTINGS_ITEM` (Task 15); `CommandDialog`/`CommandInput`/`CommandList`/`CommandItem` de `@/components/ui/command` (shadcn, Task 2).
-- Produces: componente `CommandPalette`.
+- Consumes: `NAV_ITEMS`, `SETTINGS_ITEM`, `Sidebar`, `Header` (Task 15); `CommandDialog`/`CommandInput`/`CommandList`/`CommandItem` de `@/components/ui/command` (shadcn, Task 2); `createClient()` de `@/lib/supabase/server` (Task 8).
+- Produces: componente `CommandPalette`; o layout `(app)` que protege as rotas autenticadas e redireciona para `/onboarding` quando o usuário não tem nenhuma organização (consumido pelas Tasks 17 e 18, cujas páginas vivem sob esse grupo de rotas).
 
 - [ ] **Step 1: Escrever o teste (falha primeiro)**
 
@@ -2462,7 +2429,40 @@ export function CommandPalette() {
 Run: `npm run test -- tests/unit/command-palette.test.tsx`
 Expected: PASS (2 testes)
 
-- [ ] **Step 5: Completar `src/app/(app)/layout.tsx`** garantindo que `<CommandPalette />` está importado e renderizado (conteúdo já mostrado no Step 9 da Task 15).
+- [ ] **Step 5: Criar o layout autenticado `src/app/(app)/layout.tsx`**
+
+```tsx
+import { redirect } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+import { Sidebar } from '@/components/layout/sidebar'
+import { Header } from '@/components/layout/header'
+import { CommandPalette } from '@/components/layout/command-palette'
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  if (!user) redirect('/login')
+
+  const { data: memberships } = await supabase
+    .from('memberships')
+    .select('organization_id, role, organizations(name)')
+    .eq('user_id', user.id)
+
+  if (!memberships || memberships.length === 0) redirect('/onboarding')
+
+  return (
+    <div className="flex h-screen bg-gray-25">
+      <Sidebar />
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <Header userEmail={user.email!} organizationName={memberships[0].organizations?.name ?? ''} />
+        <main className="flex-1 overflow-y-auto p-6">{children}</main>
+      </div>
+      <CommandPalette />
+    </div>
+  )
+}
+```
 
 - [ ] **Step 6: Commit**
 
