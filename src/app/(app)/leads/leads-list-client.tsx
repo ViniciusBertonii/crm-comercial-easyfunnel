@@ -82,6 +82,7 @@ export function LeadsListClient({
   const [phone, setPhone] = useState('')
   const [duplicates, setDuplicates] = useState<{ type: string; id: string; name: string }[]>([])
   const [formError, setFormError] = useState('')
+  const [actionError, setActionError] = useState('')
 
   function applyFilter(nextFilter: FilterState) {
     setFilter(nextFilter)
@@ -121,12 +122,16 @@ export function LeadsListClient({
   }
 
   async function handleAttachTag(leadId: string, tagId: string) {
-    await attachTag('lead', leadId, tagId)
+    const result = await attachTag('lead', leadId, tagId)
+    if (!result.ok) { setActionError(result.message); return }
+    setActionError('')
     router.refresh()
   }
 
   async function handleDetachTag(leadId: string, tagId: string) {
-    await detachTag('lead', leadId, tagId)
+    const result = await detachTag('lead', leadId, tagId)
+    if (!result.ok) { setActionError(result.message); return }
+    setActionError('')
     router.refresh()
   }
 
@@ -140,10 +145,12 @@ export function LeadsListClient({
   async function handleSaveView() {
     const viewName = window.prompt('Nome da view')
     if (!viewName) return
-    await createSavedView(
+    const result = await createSavedView(
       organizationId, currentUserId, 'lead', viewName,
       { filters: filter, columns: columnState, sort: initialSort } as never
     )
+    if (!result.ok) { setActionError(result.message); return }
+    setActionError('')
     router.refresh()
   }
 
@@ -202,13 +209,36 @@ export function LeadsListClient({
           count={selectedIds.length}
           owners={owners}
           tags={tags}
-          onUpdateOwner={(ownerId) => startTransition(async () => { await bulkUpdateOwner('lead', selectedIds, ownerId); router.refresh() })}
-          onAddTag={(tagId) => startTransition(async () => { await bulkAddTag('lead', selectedIds, tagId); router.refresh() })}
-          onRemoveTag={(tagId) => startTransition(async () => { await bulkRemoveTag('lead', selectedIds, tagId); router.refresh() })}
-          onDelete={() => startTransition(async () => { await bulkDelete('lead', selectedIds); setSelectedIds([]); router.refresh() })}
+          onUpdateOwner={(ownerId) => startTransition(async () => {
+            const result = await bulkUpdateOwner('lead', selectedIds, ownerId)
+            if (!result.ok) { setActionError(result.message); return }
+            setActionError('')
+            router.refresh()
+          })}
+          onAddTag={(tagId) => startTransition(async () => {
+            const result = await bulkAddTag('lead', selectedIds, tagId)
+            if (!result.ok) { setActionError(result.message); return }
+            setActionError('')
+            router.refresh()
+          })}
+          onRemoveTag={(tagId) => startTransition(async () => {
+            const result = await bulkRemoveTag('lead', selectedIds, tagId)
+            if (!result.ok) { setActionError(result.message); return }
+            setActionError('')
+            router.refresh()
+          })}
+          onDelete={() => startTransition(async () => {
+            const result = await bulkDelete('lead', selectedIds)
+            if (!result.ok) { setActionError(result.message); return }
+            setSelectedIds([])
+            setActionError('')
+            router.refresh()
+          })}
           onClearSelection={() => setSelectedIds([])}
         />
       )}
+
+      {actionError && <p className="text-xs text-danger-600">{actionError}</p>}
 
       <EntityTable
         columns={columns}

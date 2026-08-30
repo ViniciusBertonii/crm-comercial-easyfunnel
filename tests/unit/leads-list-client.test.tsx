@@ -13,8 +13,15 @@ vi.mock('@/server/leads.actions', () => ({
 vi.mock('@/server/tags.actions', () => ({
   createTag: vi.fn(), attachTag: vi.fn(), detachTag: vi.fn(),
 }))
+const bulkUpdateOwner = vi.fn()
+const bulkAddTag = vi.fn()
+const bulkRemoveTag = vi.fn()
+const bulkDelete = vi.fn()
 vi.mock('@/server/bulk-actions.actions', () => ({
-  bulkUpdateOwner: vi.fn(), bulkAddTag: vi.fn(), bulkRemoveTag: vi.fn(), bulkDelete: vi.fn(),
+  bulkUpdateOwner: (...args: unknown[]) => bulkUpdateOwner(...args),
+  bulkAddTag: (...args: unknown[]) => bulkAddTag(...args),
+  bulkRemoveTag: (...args: unknown[]) => bulkRemoveTag(...args),
+  bulkDelete: (...args: unknown[]) => bulkDelete(...args),
 }))
 vi.mock('@/server/saved-views.actions', () => ({ createSavedView: vi.fn() }))
 vi.mock('next/navigation', () => ({
@@ -66,5 +73,18 @@ describe('LeadsListClient', () => {
     expect(screen.getByText('Lead Existente')).toBeInTheDocument()
     // o aviso não bloqueia: o botão de criar continua habilitado
     expect(screen.getByRole('button', { name: /^criar lead$/i })).toBeEnabled()
+  })
+
+  it('bulk delete com falha mostra mensagem de erro e não limpa seleção', async () => {
+    bulkDelete.mockResolvedValue({ ok: false, message: 'Erro de teste' })
+
+    render(<LeadsListClient {...baseProps} />)
+    await userEvent.click(screen.getByLabelText('Selecionar Maria Souza'))
+    await userEvent.click(screen.getByRole('button', { name: /excluir/i }))
+    await userEvent.click(screen.getByRole('button', { name: /confirmar exclusão/i }))
+
+    expect(await screen.findByText('Erro de teste')).toBeInTheDocument()
+    // seleção não foi limpa: o checkbox continua marcado
+    expect(screen.getByLabelText('Selecionar Maria Souza')).toBeChecked()
   })
 })
