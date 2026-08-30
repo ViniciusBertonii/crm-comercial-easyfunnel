@@ -1744,7 +1744,7 @@ vi.mock('@/lib/supabase/client', () => ({
 }))
 
 const acceptInvitation = vi.fn()
-vi.mock('@/server/invitations', () => ({
+vi.mock('@/server/invitations.actions', () => ({
   acceptInvitation: (token: string) => acceptInvitation(token),
 }))
 
@@ -1773,7 +1773,7 @@ describe('AcceptInvitationPage', () => {
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { acceptInvitation } from '@/server/invitations'
+import { acceptInvitation } from '@/server/invitations.actions'
 
 type Status = 'checking' | 'needs-login' | 'accepting' | 'accepted' | 'error'
 
@@ -1865,16 +1865,16 @@ const push = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
 
 const createOrganization = vi.fn()
-vi.mock('@/server/organizations', () => ({
+vi.mock('@/server/organizations.actions', () => ({
   createOrganization: (...args: unknown[]) => createOrganization(...args),
 }))
 
 const createDefaultPipeline = vi.fn()
-vi.mock('@/server/pipelines', () => ({
+vi.mock('@/server/pipelines.actions', () => ({
   createDefaultPipeline: (...args: unknown[]) => createDefaultPipeline(...args),
 }))
 
-vi.mock('@/server/invitations', () => ({ inviteMember: vi.fn() }))
+vi.mock('@/server/invitations.actions', () => ({ inviteMember: vi.fn() }))
 
 describe('OnboardingFlow', () => {
   it('percorre organizacao -> pipeline -> pula o convite e vai para a home', async () => {
@@ -1909,9 +1909,9 @@ Expected: FAIL
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { createOrganization } from '@/server/organizations'
-import { createDefaultPipeline } from '@/server/pipelines'
-import { inviteMember } from '@/server/invitations'
+import { createOrganization } from '@/server/organizations.actions'
+import { createDefaultPipeline } from '@/server/pipelines.actions'
+import { inviteMember } from '@/server/invitations.actions'
 import type { MembershipRole } from '@/server/invitations'
 
 type Step = 'organization' | 'pipeline' | 'team'
@@ -2502,7 +2502,7 @@ import userEvent from '@testing-library/user-event'
 import { InviteMemberForm } from '@/components/settings/invite-member-form'
 
 const inviteMember = vi.fn()
-vi.mock('@/server/invitations', () => ({
+vi.mock('@/server/invitations.actions', () => ({
   inviteMember: (...args: unknown[]) => inviteMember(...args),
 }))
 
@@ -2532,7 +2532,7 @@ Expected: FAIL
 'use client'
 
 import { useState, useTransition } from 'react'
-import { inviteMember } from '@/server/invitations'
+import { inviteMember } from '@/server/invitations.actions'
 import type { MembershipRole } from '@/server/invitations'
 
 const ROLE_OPTIONS: { value: MembershipRole; label: string }[] = [
