@@ -61,6 +61,28 @@ export async function upsertCustomFieldValueWithClient(
   if (error) throw new Error('Valor inválido para este campo personalizado.')
 }
 
+/**
+ * Remove a linha de valor de um campo personalizado. É assim que "limpar" um campo funciona:
+ * `custom_field_values.value` é `not null` e o trigger de validação exige um jsonb do tipo certo
+ * (número para number/currency, opção válida para select), então gravar `null`/`''` seria
+ * rejeitado. Apagar a linha é a representação correta de "sem valor". Limpar um campo que nunca
+ * teve valor é um no-op silencioso, não um erro — ao contrário de `deleteNoteWithClient`, aqui
+ * zero linhas afetadas é o caso normal.
+ */
+export async function deleteCustomFieldValueWithClient(
+  supabase: SupabaseClient<Database>,
+  definitionId: string,
+  recordId: string
+) {
+  const { error } = await supabase
+    .from('custom_field_values')
+    .delete()
+    .eq('definition_id', definitionId)
+    .eq('record_id', recordId)
+
+  if (error) throw new Error('Não foi possível limpar o campo personalizado.')
+}
+
 export async function listCustomFieldValuesWithClient(supabase: SupabaseClient<Database>, recordId: string) {
   const { data, error } = await supabase.from('custom_field_values').select('*').eq('record_id', recordId)
   if (error) throw new Error('Não foi possível carregar os valores dos campos personalizados.')

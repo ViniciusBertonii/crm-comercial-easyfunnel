@@ -4,6 +4,7 @@ import {
   createCustomFieldDefinitionWithClient,
   upsertCustomFieldValueWithClient,
   listCustomFieldValuesWithClient,
+  deleteCustomFieldValueWithClient,
 } from '@/server/custom-fields'
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
@@ -73,5 +74,31 @@ describe('custom fields: definições e valores via server functions', () => {
     const matches = values.filter((v) => v.definition_id === def.id)
     expect(matches).toHaveLength(1)
     expect(matches[0].value).toBe(false)
+  })
+
+  it('limpar um campo numérico remove a linha de valor em vez de gravar null', async () => {
+    const def = await createCustomFieldDefinitionWithClient(clientA as never, orgAId, {
+      entity_type: 'lead', name: 'Valor do contrato', field_type: 'number',
+    })
+    await upsertCustomFieldValueWithClient(clientA as never, orgAId, def.id, leadAId, 1500)
+
+    // O caminho antigo (upsert de null) é rejeitado pelo trigger de tipo — a coluna é
+    // `not null` e exige jsonb_typeof = 'number' para este tipo de campo.
+    await expect(
+      upsertCustomFieldValueWithClient(clientA as never, orgAId, def.id, leadAId, null)
+    ).rejects.toThrow()
+
+    await deleteCustomFieldValueWithClient(clientA as never, def.id, leadAId)
+    const values = await listCustomFieldValuesWithClient(clientA as never, leadAId)
+    expect(values.filter((v) => v.definition_id === def.id)).toHaveLength(0)
+  })
+
+  it('limpar um campo que nunca teve valor não é erro', async () => {
+    const def = await createCustomFieldDefinitionWithClient(clientA as never, orgAId, {
+      entity_type: 'lead', name: 'Campo Nunca Preenchido', field_type: 'number',
+    })
+    await expect(
+      deleteCustomFieldValueWithClient(clientA as never, def.id, leadAId)
+    ).resolves.toBeUndefined()
   })
 })

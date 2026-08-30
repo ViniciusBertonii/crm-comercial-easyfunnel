@@ -42,14 +42,36 @@ export function parseOptionsInput(raw: string): { value: string; label: string }
     .map((part) => ({ value: part, label: part }))
 }
 
+/**
+ * Tipos cujo valor o usuário digita caractere a caractere. Para esses, o valor fica num rascunho
+ * local e só vai para o servidor no blur — gravar a cada tecla dispararia um upsert +
+ * `router.refresh()` por caractere e o `values` que volta do refresh sobrescreveria o que ainda
+ * está sendo digitado. Os demais tipos (checkbox/select/multiselect) são escolhas discretas: uma
+ * interação = um valor final, então gravam na hora.
+ */
+const TYPED_FIELD_TYPES: FieldType[] = [
+  'text', 'textarea', 'number', 'currency', 'date', 'datetime', 'phone', 'email', 'url',
+]
+
+/**
+ * "Limpo" = sem valor. Inclui a string vazia porque limpar um `select` devolve `''`, que o trigger
+ * de validação rejeitaria por não ser uma opção válida — mesma classe de problema do `null` dos
+ * campos numéricos. Um array vazio (multiselect) continua sendo um valor válido e é gravado.
+ */
+function isCleared(value: unknown): boolean {
+  return value === null || value === undefined || value === ''
+}
+
 export function CustomFieldsPanel({
-  definitions, values, onSave, onCreateDefinition,
+  definitions, values, onSave, onCreateDefinition, onDelete,
 }: {
   definitions: Definition[]
   values: ValueRow[]
   onSave: (definitionId: string, value: unknown) => void
   onCreateDefinition: (input: NewDefinitionInput) => Promise<void> | void
+  onDelete?: (definitionId: string) => void
 }) {
+  const [drafts, setDrafts] = useState<Record<string, unknown>>({})
   const [showForm, setShowForm] = useState(false)
   const [newName, setNewName] = useState('')
   const [newType, setNewType] = useState<FieldType>('text')
@@ -57,6 +79,18 @@ export function CustomFieldsPanel({
   const [isCreating, setIsCreating] = useState(false)
 
   const needsOptions = newType === 'select' || newType === 'multiselect'
+
+  /** Grava (ou limpa) o valor de um campo, se ele de fato mudou em relação ao que veio do servidor. */
+  function commit(definitionId: string, persistedValue: unknown, nextValue: unknown) {
+    if (nextValue === persistedValue) return
+    if (isCleared(nextValue)) {
+      // Nunca houve valor gravado: limpar um campo já vazio não precisa ir ao servidor.
+      if (isCleared(persistedValue)) return
+      onDelete?.(definitionId)
+      return
+    }
+    onSave(definitionId, nextValue)
+  }
 
   async function handleCreate(event: React.FormEvent) {
     event.preventDefault()
@@ -76,16 +110,34 @@ export function CustomFieldsPanel({
         <p className="text-sm text-gray-400">Nenhum campo personalizado configurado.</p>
       ) : (
         definitions.map((definition) => {
-          const currentValue = values.find((v) => v.definition_id === definition.id)?.value ?? null
+          const persistedValue = values.find((v) => v.definition_id === definition.id)?.value ?? null
+          const isTyped = TYPED_FIELD_TYPES.includes(definition.field_type)
+          const draft = definition.id in drafts ? drafts[definition.id] : persistedValue
           return (
-            <div key={definition.id}>
+            <div
+              key={definition.id}
+              onBlur={isTyped ? () => {
+                commit(definition.id, persistedValue, draft)
+                setDrafts((prev) => {
+                  const next = { ...prev }
+                  delete next[definition.id]
+                  return next
+                })
+              } : undefined}
+            >
               <label htmlFor={definition.id} className="mb-1 block text-xs text-gray-500">
                 {definition.name}{definition.required && ' *'}
               </label>
               <CustomFieldInput
                 definition={definition}
-                value={currentValue}
-                onChange={(value) => onSave(definition.id, value)}
+                value={isTyped ? draft : persistedValue}
+                onChange={(value) => {
+                  if (isTyped) {
+                    setDrafts((prev) => ({ ...prev, [definition.id]: value }))
+                    return
+                  }
+                  commit(definition.id, persistedValue, value)
+                }}
               />
             </div>
           )
