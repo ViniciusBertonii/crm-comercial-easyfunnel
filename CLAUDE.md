@@ -17,10 +17,10 @@ identidade visual segue a marca EasyFunnel real, não uma aproximação.
 
 O projeto está decomposto em 9 fases sequenciais, cada uma com seu próprio
 ciclo spec → plano → implementação: Fase 0 Fundação (concluída) → Fase 1
-Núcleo CRM → Fase 2 Pipeline & Negócios → Fase 3 Tarefas/Agenda → Fase 4
-Home → Fase 5 Conversas → Fase 6 Automações → Fase 7 Relatórios → Fase 8
-Polimento. Nenhuma fase futura deve reimplementar o que a fase atual já
-resolveu — a infraestrutura abaixo é a fundação para todas elas.
+Núcleo CRM (concluída) → Fase 2 Pipeline & Negócios → Fase 3 Tarefas/Agenda
+→ Fase 4 Home → Fase 5 Conversas → Fase 6 Automações → Fase 7 Relatórios →
+Fase 8 Polimento. Nenhuma fase futura deve reimplementar o que a fase atual
+já resolveu — a infraestrutura abaixo é a fundação para todas elas.
 
 ## Multi-tenant: RLS é o único mecanismo de isolamento
 
