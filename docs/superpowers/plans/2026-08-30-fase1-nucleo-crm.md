@@ -257,6 +257,7 @@ async function signIn(email: string, password: string) {
 describe('isolamento de leads entre organizações', () => {
   let clientA: ReturnType<typeof createClient>
   let clientB: ReturnType<typeof createClient>
+  let orgAId: string
   let leadAId: string
 
   beforeAll(async () => {
@@ -270,13 +271,14 @@ describe('isolamento de leads entre organizações', () => {
       org_name: 'Lead A Org', org_slug: `lead-a-org-${suffix}`,
     })
     if (errA) throw errA
+    orgAId = (orgA as { id: string }).id
     await clientB.rpc('create_organization', {
       org_name: 'Lead B Org', org_slug: `lead-b-org-${suffix}`,
     })
 
     const { data: lead, error: errLead } = await clientA
       .from('leads')
-      .insert({ organization_id: (orgA as { id: string }).id, name: 'Maria Souza' })
+      .insert({ organization_id: orgAId, name: 'Maria Souza' })
       .select()
       .single()
     if (errLead) throw errLead
@@ -297,6 +299,11 @@ describe('isolamento de leads entre organizações', () => {
   it('usuário B não consegue atualizar o lead da organização A', async () => {
     const { data } = await clientB.from('leads').update({ name: 'Hackeado' }).eq('id', leadAId).select()
     expect(data).toEqual([])
+  })
+
+  it('usuário B não consegue inserir lead na organização A', async () => {
+    const { error } = await clientB.from('leads').insert({ organization_id: orgAId, name: 'Lead Falso' })
+    expect(error).not.toBeNull()
   })
 
   it('usuário B não consegue excluir o lead da organização A', async () => {
@@ -1082,6 +1089,22 @@ describe('notes: CRUD e isolamento', () => {
   it('usuário B não vê notas da organização A', async () => {
     const { data } = await clientB.from('notes').select('*').eq('id', noteAId)
     expect(data).toEqual([])
+  })
+
+  it('usuário B não consegue atualizar nota da organização A', async () => {
+    const { data } = await clientB.from('notes').update({ content: 'Hackeado' }).eq('id', noteAId).select()
+    expect(data).toEqual([])
+  })
+
+  it('usuário B não consegue inserir nota na organização A', async () => {
+    const { data: authUserB } = await clientB.auth.getUser()
+    const { error } = await clientB
+      .from('notes')
+      .insert({
+        organization_id: orgAId, record_type: 'lead', record_id: leadAId,
+        author_id: authUserB.user!.id, content: 'Nota falsa',
+      })
+    expect(error).not.toBeNull()
   })
 
   it('usuário B não consegue excluir nota da organização A', async () => {
