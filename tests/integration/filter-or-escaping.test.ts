@@ -63,7 +63,7 @@ describe('applyFilterToQuery — combinador "or" com valores contendo vírgula e
     }
 
     const base = client.from('leads').select('id, name').eq('organization_id', orgId)
-    const { data, error } = await applyFilterToQuery(base, state)
+    const { data, error } = await applyFilterToQuery(base, state, ['name'])
 
     expect(error).toBeNull()
     const names = (data ?? []).map((r) => (r as { name: string }).name)
@@ -83,7 +83,7 @@ describe('applyFilterToQuery — combinador "or" com valores contendo vírgula e
     }
 
     const base = client.from('leads').select('id, name, phone').eq('organization_id', orgId)
-    const { data, error } = await applyFilterToQuery(base, state)
+    const { data, error } = await applyFilterToQuery(base, state, ['phone', 'name'])
 
     expect(error).toBeNull()
     const names = (data ?? []).map((r) => (r as { name: string }).name)
@@ -132,7 +132,7 @@ describe('applyFilterToQuery — combinador "or" com condições numéricas e de
     }
 
     const base = client.from('custom_field_definitions').select('name, position').eq('organization_id', orgId)
-    const { data, error } = await applyFilterToQuery(base, state)
+    const { data, error } = await applyFilterToQuery(base, state, ['position', 'name'])
 
     expect(error).toBeNull()
     const rows = (data ?? []) as { name: string; position: number }[]
@@ -159,7 +159,7 @@ describe('applyFilterToQuery — combinador "or" com condições numéricas e de
     }
 
     const base = client.from('contacts').select('name, birthday').eq('organization_id', orgId)
-    const { data, error } = await applyFilterToQuery(base, state)
+    const { data, error } = await applyFilterToQuery(base, state, ['birthday', 'name'])
 
     expect(error).toBeNull()
     const names = (data ?? []).map((r) => (r as { name: string }).name)
