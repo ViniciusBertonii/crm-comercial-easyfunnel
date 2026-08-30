@@ -89,6 +89,7 @@ async function signIn(email: string, password: string) {
 describe('isolamento de companies entre organizações', () => {
   let clientA: ReturnType<typeof createClient>
   let clientB: ReturnType<typeof createClient>
+  let orgAId: string
   let companyAId: string
 
   beforeAll(async () => {
@@ -102,13 +103,14 @@ describe('isolamento de companies entre organizações', () => {
       org_name: 'Empresa A Org', org_slug: `comp-a-org-${suffix}`,
     })
     if (errA) throw errA
+    orgAId = (orgA as { id: string }).id
     await clientB.rpc('create_organization', {
       org_name: 'Empresa B Org', org_slug: `comp-b-org-${suffix}`,
     })
 
     const { data: company, error: errCompany } = await clientA
       .from('companies')
-      .insert({ organization_id: (orgA as { id: string }).id, name: 'Acme Ltda' })
+      .insert({ organization_id: orgAId, name: 'Acme Ltda' })
       .select()
       .single()
     if (errCompany) throw errCompany
@@ -137,8 +139,14 @@ describe('isolamento de companies entre organizações', () => {
   it('usuário B não consegue inserir empresa na organização A', async () => {
     const { error } = await clientB
       .from('companies')
-      .insert({ organization_id: companyAId, name: 'Empresa Falsa' })
+      .insert({ organization_id: orgAId, name: 'Empresa Falsa' })
     expect(error).not.toBeNull()
+  })
+
+  it('usuário B não consegue excluir a empresa da organização A', async () => {
+    await clientB.from('companies').delete().eq('id', companyAId)
+    const { data } = await clientA.from('companies').select('*').eq('id', companyAId)
+    expect(data).toHaveLength(1)
   })
 })
 ```
@@ -413,6 +421,7 @@ async function signIn(email: string, password: string) {
 describe('isolamento de contacts entre organizações', () => {
   let clientA: ReturnType<typeof createClient>
   let clientB: ReturnType<typeof createClient>
+  let orgAId: string
   let contactAId: string
 
   beforeAll(async () => {
@@ -426,13 +435,14 @@ describe('isolamento de contacts entre organizações', () => {
       org_name: 'Contact A Org', org_slug: `contact-a-org-${suffix}`,
     })
     if (errA) throw errA
+    orgAId = (orgA as { id: string }).id
     await clientB.rpc('create_organization', {
       org_name: 'Contact B Org', org_slug: `contact-b-org-${suffix}`,
     })
 
     const { data: contact, error: errContact } = await clientA
       .from('contacts')
-      .insert({ organization_id: (orgA as { id: string }).id, name: 'João Lima' })
+      .insert({ organization_id: orgAId, name: 'João Lima' })
       .select()
       .single()
     if (errContact) throw errContact
@@ -447,6 +457,19 @@ describe('isolamento de contacts entre organizações', () => {
   it('usuário B não consegue atualizar o contato da organização A', async () => {
     const { data } = await clientB.from('contacts').update({ name: 'Hackeado' }).eq('id', contactAId).select()
     expect(data).toEqual([])
+  })
+
+  it('usuário B não consegue inserir contato na organização A', async () => {
+    const { error } = await clientB
+      .from('contacts')
+      .insert({ organization_id: orgAId, name: 'Contato Falso' })
+    expect(error).not.toBeNull()
+  })
+
+  it('usuário B não consegue excluir o contato da organização A', async () => {
+    await clientB.from('contacts').delete().eq('id', contactAId)
+    const { data } = await clientA.from('contacts').select('*').eq('id', contactAId)
+    expect(data).toHaveLength(1)
   })
 })
 ```
@@ -612,6 +635,21 @@ describe('tags e isolamento entre organizações', () => {
   it('usuário B não consegue anexar tag ao lead da organização A (viola RLS do lead_tags)', async () => {
     const { error } = await clientB.from('lead_tags').insert({ lead_id: leadAId, tag_id: tagAId })
     expect(error).not.toBeNull()
+  })
+
+  it('usuário B não consegue excluir a tag da organização A', async () => {
+    await clientB.from('tags').delete().eq('id', tagAId)
+    const { data } = await clientA.from('tags').select('*').eq('id', tagAId)
+    expect(data).toHaveLength(1)
+  })
+
+  it('usuário B não consegue desanexar uma tag do lead da organização A', async () => {
+    const { data: tag } = await clientA.from('tags').insert({ organization_id: orgAId, name: 'Detach Test' }).select().single()
+    await clientA.from('lead_tags').insert({ lead_id: leadAId, tag_id: tag!.id })
+
+    await clientB.from('lead_tags').delete().eq('lead_id', leadAId).eq('tag_id', tag!.id)
+    const { data } = await clientA.from('lead_tags').select('*').eq('lead_id', leadAId).eq('tag_id', tag!.id)
+    expect(data).toHaveLength(1)
   })
 })
 ```
@@ -821,6 +859,12 @@ describe('custom fields: validação de tipo e isolamento', () => {
   it('usuário B não vê definições de custom field da organização A', async () => {
     const { data } = await clientB.from('custom_field_definitions').select('*').eq('id', numberDefId)
     expect(data).toEqual([])
+  })
+
+  it('usuário B não consegue excluir a definição de custom field da organização A', async () => {
+    await clientB.from('custom_field_definitions').delete().eq('id', numberDefId)
+    const { data } = await clientA.from('custom_field_definitions').select('*').eq('id', numberDefId)
+    expect(data).toHaveLength(1)
   })
 })
 ```
@@ -1548,6 +1592,12 @@ describe('saved_views: pessoais e isoladas por organização', () => {
   it('outro membro da MESMA organização não vê a view pessoal do colega', async () => {
     const { data } = await clientA2.from('saved_views').select('*').eq('id', viewId)
     expect(data).toEqual([])
+  })
+
+  it('outro membro da mesma organização não consegue excluir a view pessoal do colega', async () => {
+    await clientA2.from('saved_views').delete().eq('id', viewId)
+    const { data } = await clientA1.from('saved_views').select('*').eq('id', viewId)
+    expect(data).toHaveLength(1)
   })
 })
 ```
