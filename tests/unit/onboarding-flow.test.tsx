@@ -8,16 +8,16 @@ const push = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
 
 const createOrganization = vi.fn()
-vi.mock('@/server/organizations', () => ({
+vi.mock('@/server/organizations.actions', () => ({
   createOrganization: (...args: unknown[]) => createOrganization(...args),
 }))
 
 const createDefaultPipeline = vi.fn()
-vi.mock('@/server/pipelines', () => ({
+vi.mock('@/server/pipelines.actions', () => ({
   createDefaultPipeline: (...args: unknown[]) => createDefaultPipeline(...args),
 }))
 
-vi.mock('@/server/invitations', () => ({ inviteMember: vi.fn() }))
+vi.mock('@/server/invitations.actions', () => ({ inviteMember: vi.fn() }))
 
 describe('OnboardingFlow', () => {
   it('percorre organizacao -> pipeline -> pula o convite e vai para a home', async () => {

@@ -1,5 +1,4 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import type { Database } from '@/types/database.types'
 
@@ -27,20 +26,8 @@ export async function inviteMemberWithClient(
   return invitation!
 }
 
-export async function inviteMember(organizationId: string, email: string, role: MembershipRole) {
-  'use server'
-  const supabase = await createClient()
-  return inviteMemberWithClient(supabase, organizationId, email, role)
-}
-
 export async function acceptInvitationWithClient(supabase: SupabaseClient<Database>, token: string) {
   const { data, error } = await supabase.rpc('accept_invitation', { p_token: token })
   if (error) throw new Error(error.message)
   return data!
-}
-
-export async function acceptInvitation(token: string) {
-  'use server'
-  const supabase = await createClient()
-  return acceptInvitationWithClient(supabase, token)
 }

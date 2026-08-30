@@ -2,9 +2,9 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { createOrganization } from '@/server/organizations'
-import { createDefaultPipeline } from '@/server/pipelines'
-import { inviteMember } from '@/server/invitations'
+import { createOrganization } from '@/server/organizations.actions'
+import { createDefaultPipeline } from '@/server/pipelines.actions'
+import { inviteMember } from '@/server/invitations.actions'
 import type { MembershipRole } from '@/server/invitations'
 
 type Step = 'organization' | 'pipeline' | 'team'

@@ -1,5 +1,4 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { createClient } from '@/lib/supabase/server'
 import type { Database } from '@/types/database.types'
 
 const DEFAULT_STAGES = [
@@ -36,10 +35,4 @@ export async function createDefaultPipelineWithClient(
   if (stagesError) throw new Error('Não foi possível criar as etapas do pipeline.')
 
   return pipeline
-}
-
-export async function createDefaultPipeline(organizationId: string, name: string) {
-  'use server'
-  const supabase = await createClient()
-  return createDefaultPipelineWithClient(supabase, organizationId, name)
 }

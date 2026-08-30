@@ -15,7 +15,7 @@ vi.mock('@/lib/supabase/client', () => ({
 }))
 
 const acceptInvitation = vi.fn()
-vi.mock('@/server/invitations', () => ({
+vi.mock('@/server/invitations.actions', () => ({
   acceptInvitation: (token: string) => acceptInvitation(token),
 }))
 

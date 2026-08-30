@@ -1,5 +1,4 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { createClient } from '@/lib/supabase/server'
 import type { Database } from '@/types/database.types'
 
 export function slugify(name: string): string {
@@ -24,10 +23,4 @@ export async function createOrganizationWithClient(
 
   if (error) throw new Error('Não foi possível criar a organização.')
   return data!
-}
-
-export async function createOrganization(name: string) {
-  'use server'
-  const supabase = await createClient()
-  return createOrganizationWithClient(supabase, name)
 }
