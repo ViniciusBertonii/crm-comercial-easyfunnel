@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { Timeline } from '@/components/timeline/timeline'
 import { CustomFieldsPanel } from '@/components/custom-fields/custom-fields-panel'
 import { TagPicker } from '@/components/tags/tag-picker'
+import { updateCompany } from '@/server/companies.actions'
 import { createNote, deleteNote, togglePinNote } from '@/server/notes.actions'
 import { upsertCustomFieldValue } from '@/server/custom-fields.actions'
 import { createTag, attachTag, detachTag } from '@/server/tags.actions'
@@ -29,7 +30,18 @@ export function CompanyDetailClient({
   customFieldValues: { definition_id: string; value: unknown }[]
 }) {
   const router = useRouter()
+  const [isEditing, setIsEditing] = useState(false)
+  const [name, setName] = useState(company.name)
+  const [domain, setDomain] = useState(company.domain ?? '')
   const [actionError, setActionError] = useState('')
+
+  async function handleSaveEdit() {
+    const result = await updateCompany(company.id, { name, domain: domain || undefined })
+    if (!result.ok) { setActionError(result.message); return }
+    setIsEditing(false)
+    setActionError('')
+    router.refresh()
+  }
 
   async function handleCreateTagAndAttach(tagName: string) {
     const result = await createTag(organizationId, tagName)
@@ -40,28 +52,48 @@ export function CompanyDetailClient({
   return (
     <div className="grid grid-cols-3 gap-6">
       <div className="col-span-2 space-y-4">
-        <div>
-          <h1 className="text-lg font-semibold text-gray-900">{company.name}</h1>
-          {company.domain && <p className="text-sm text-gray-500">{company.domain}</p>}
-          {actionError && <p className="mt-1 text-xs text-danger-600">{actionError}</p>}
-          <div className="mt-2">
-            <TagPicker
-              availableTags={availableTags}
-              attachedTagIds={company.tags.map((t) => t.id)}
-              onAttach={async (tagId) => {
-                const result = await attachTag('company', company.id, tagId)
-                if (!result.ok) { setActionError(result.message); return }
-                setActionError('')
-                router.refresh()
-              }}
-              onDetach={async (tagId) => {
-                const result = await detachTag('company', company.id, tagId)
-                if (!result.ok) { setActionError(result.message); return }
-                setActionError('')
-                router.refresh()
-              }}
-              onCreateTag={handleCreateTagAndAttach}
-            />
+        <div className="flex items-start justify-between">
+          <div>
+            {isEditing ? (
+              <div className="space-y-2">
+                <label htmlFor="edit-name" className="block text-xs text-gray-500">Nome</label>
+                <input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-lg font-semibold" />
+                <label htmlFor="edit-domain" className="block text-xs text-gray-500">Domínio</label>
+                <input id="edit-domain" value={domain} onChange={(e) => setDomain(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
+                <button type="button" onClick={handleSaveEdit} className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-white">Salvar</button>
+              </div>
+            ) : (
+              <>
+                <h1 className="text-lg font-semibold text-gray-900">{company.name}</h1>
+                {company.domain && <p className="text-sm text-gray-500">{company.domain}</p>}
+              </>
+            )}
+            {actionError && <p className="mt-1 text-xs text-danger-600">{actionError}</p>}
+            <div className="mt-2">
+              <TagPicker
+                availableTags={availableTags}
+                attachedTagIds={company.tags.map((t) => t.id)}
+                onAttach={async (tagId) => {
+                  const result = await attachTag('company', company.id, tagId)
+                  if (!result.ok) { setActionError(result.message); return }
+                  setActionError('')
+                  router.refresh()
+                }}
+                onDetach={async (tagId) => {
+                  const result = await detachTag('company', company.id, tagId)
+                  if (!result.ok) { setActionError(result.message); return }
+                  setActionError('')
+                  router.refresh()
+                }}
+                onCreateTag={handleCreateTagAndAttach}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setIsEditing((v) => !v)} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+              {isEditing ? 'Cancelar' : 'Editar'}
+            </button>
           </div>
         </div>
 
