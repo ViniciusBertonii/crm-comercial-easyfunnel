@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -150,6 +150,97 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leads: {
+        Row: {
+          campaign: string | null
+          city: string | null
+          company_id: string | null
+          converted_at: string | null
+          converted_contact_id: string | null
+          country: string | null
+          created_at: string
+          description: string | null
+          email: string | null
+          id: string
+          name: string
+          organization_id: string
+          owner_id: string | null
+          phone: string | null
+          position: string | null
+          source: string | null
+          state: string | null
+          status: Database["public"]["Enums"]["lead_status"]
+          temperature: Database["public"]["Enums"]["lead_temperature"]
+          updated_at: string
+        }
+        Insert: {
+          campaign?: string | null
+          city?: string | null
+          company_id?: string | null
+          converted_at?: string | null
+          converted_contact_id?: string | null
+          country?: string | null
+          created_at?: string
+          description?: string | null
+          email?: string | null
+          id?: string
+          name: string
+          organization_id: string
+          owner_id?: string | null
+          phone?: string | null
+          position?: string | null
+          source?: string | null
+          state?: string | null
+          status?: Database["public"]["Enums"]["lead_status"]
+          temperature?: Database["public"]["Enums"]["lead_temperature"]
+          updated_at?: string
+        }
+        Update: {
+          campaign?: string | null
+          city?: string | null
+          company_id?: string | null
+          converted_at?: string | null
+          converted_contact_id?: string | null
+          country?: string | null
+          created_at?: string
+          description?: string | null
+          email?: string | null
+          id?: string
+          name?: string
+          organization_id?: string
+          owner_id?: string | null
+          phone?: string | null
+          position?: string | null
+          source?: string | null
+          state?: string | null
+          status?: Database["public"]["Enums"]["lead_status"]
+          temperature?: Database["public"]["Enums"]["lead_temperature"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leads_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -362,6 +453,13 @@ export type Database = {
       user_organization_ids: { Args: never; Returns: string[] }
     }
     Enums: {
+      lead_status:
+        | "novo"
+        | "contatado"
+        | "qualificado"
+        | "convertido"
+        | "descartado"
+      lead_temperature: "frio" | "morno" | "quente"
       membership_role: "admin" | "gestor" | "vendedor" | "sdr" | "visualizador"
     }
     CompositeTypes: {
@@ -493,6 +591,14 @@ export const Constants = {
   },
   public: {
     Enums: {
+      lead_status: [
+        "novo",
+        "contatado",
+        "qualificado",
+        "convertido",
+        "descartado",
+      ],
+      lead_temperature: ["frio", "morno", "quente"],
       membership_role: ["admin", "gestor", "vendedor", "sdr", "visualizador"],
     },
   },
