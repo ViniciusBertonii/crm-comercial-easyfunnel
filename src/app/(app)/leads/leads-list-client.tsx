@@ -93,19 +93,30 @@ export function LeadsListClient({
   const [formError, setFormError] = useState('')
   const [actionError, setActionError] = useState('')
 
-  // `?new=1` (vindo do menu "Criar" do header e do command palette) precisa abrir o drawer
-  // mesmo numa navegação soft para a rota em que já estamos — aí o componente não remonta e um
-  // inicializador de useState nunca rodaria de novo. Depois de abrir, o parâmetro é removido da
-  // URL: senão ele seria carregado adiante por cada atualização de filtro/ordenação e reabriria
-  // o drawer num reload ou num link compartilhado.
+  // `?new=1` (vindo do menu "Criar" do header e do command palette) precisa abrir o drawer mesmo
+  // numa navegação soft para a rota em que já estamos — aí o componente não remonta e um
+  // inicializador de useState nunca rodaria de novo. O ajuste é feito durante o render (padrão
+  // do React para derivar estado de uma prop que mudou) e não num efeito: num efeito seria um
+  // setState em cascata, que o lint da versão atual do React proíbe.
+  // `undefined` é sentinela: nenhum valor de searchParams.get() é undefined, então o bloco abaixo
+  // sempre roda uma vez na montagem e depois só quando o parâmetro muda de fato — inclusive na
+  // navegação soft de /leads para /leads?new=1, em que o componente não remonta.
+  const newParam = searchParams.get('new')
+  const [seenNewParam, setSeenNewParam] = useState<string | null | undefined>(undefined)
+  if (newParam !== seenNewParam) {
+    setSeenNewParam(newParam)
+    if (newParam === '1') setDrawerOpen(true)
+  }
+
+  // Depois de abrir, o parâmetro sai da URL: senão ele seria carregado adiante por cada
+  // atualização de filtro/ordenação e reabriria o drawer num reload ou num link compartilhado.
   useEffect(() => {
-    if (searchParams.get('new') !== '1') return
-    setDrawerOpen(true)
+    if (newParam !== '1') return
     const params = new URLSearchParams(searchParams.toString())
     params.delete('new')
     const query = params.toString()
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
-  }, [searchParams, pathname, router])
+  }, [newParam, searchParams, pathname, router])
 
   function applyFilter(nextFilter: FilterState) {
     setFilter(nextFilter)

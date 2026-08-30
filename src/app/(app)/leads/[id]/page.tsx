@@ -5,7 +5,6 @@ import { LeadDetailClient } from './lead-detail-client'
 export default async function LeadDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
 
   const { data: lead, error: recordError } = await supabase
     .from('leads')

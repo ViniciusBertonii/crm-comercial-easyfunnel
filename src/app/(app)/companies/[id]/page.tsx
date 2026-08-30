@@ -5,7 +5,6 @@ import { CompanyDetailClient } from './company-detail-client'
 export default async function CompanyDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
 
   const { data: company, error: recordError } = await supabase
     .from('companies')
