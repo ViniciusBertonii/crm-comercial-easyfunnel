@@ -15,6 +15,7 @@ vi.mock('@/server/notes.actions', () => ({
 }))
 vi.mock('@/server/custom-fields.actions', () => ({ upsertCustomFieldValue: vi.fn() }))
 vi.mock('@/server/tags.actions', () => ({ createTag: vi.fn(), attachTag: vi.fn(), detachTag: vi.fn() }))
+vi.mock('@/server/companies.actions', () => ({ createCompany: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }))
 
 const baseProps = {
@@ -25,6 +26,7 @@ const baseProps = {
     company: null, status: 'novo', temperature: 'morno', converted_contact_id: null, tags: [],
   },
   availableTags: [],
+  availableCompanies: [{ id: 'co-1', name: 'Acme Ltda' }],
   activityLog: [],
   notes: [],
   customFieldDefinitions: [],
@@ -64,5 +66,17 @@ describe('LeadDetailClient', () => {
     await userEvent.click(screen.getByRole('button', { name: /salvar/i }))
 
     await waitFor(() => expect(updateLead).toHaveBeenCalledWith('lead-1', expect.objectContaining({ name: 'Pedro Alves Jr.' })))
+  })
+
+  it('escolher uma empresa no formulário de edição envia company_id para updateLead', async () => {
+    updateLead.mockResolvedValue({ ok: true, data: {} })
+    render(<LeadDetailClient {...baseProps} />)
+
+    await userEvent.click(screen.getByRole('button', { name: /^editar$/i }))
+    await userEvent.click(screen.getByRole('button', { name: /selecionar empresa/i }))
+    await userEvent.click(screen.getByRole('option', { name: 'Acme Ltda' }))
+    await userEvent.click(screen.getByRole('button', { name: /^salvar$/i }))
+
+    await waitFor(() => expect(updateLead).toHaveBeenCalledWith('lead-1', expect.objectContaining({ company_id: 'co-1' })))
   })
 })

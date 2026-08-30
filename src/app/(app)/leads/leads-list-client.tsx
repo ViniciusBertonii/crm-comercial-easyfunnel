@@ -10,7 +10,9 @@ import { EntityTable, type ColumnConfig, type ColumnState } from '@/components/e
 import { FilterBuilder, type FilterableField } from '@/components/entity-table/filter-builder'
 import { BulkActionBar } from '@/components/entity-table/bulk-action-bar'
 import { TagPicker } from '@/components/tags/tag-picker'
+import { CompanyCombobox } from '@/components/companies/company-combobox'
 import { createLead, checkDuplicates } from '@/server/leads.actions'
+import { createCompany } from '@/server/companies.actions'
 import { createTag, attachTag, detachTag } from '@/server/tags.actions'
 import { bulkUpdateOwner, bulkAddTag, bulkRemoveTag, bulkDelete } from '@/server/bulk-actions.actions'
 import { createSavedView } from '@/server/saved-views.actions'
@@ -18,6 +20,7 @@ import { encodeFilterState, type FilterState } from '@/lib/filter-state'
 
 type Tag = { id: string; name: string; color: string }
 type Owner = { id: string; name: string }
+type Company = { id: string; name: string }
 type Lead = {
   id: string; name: string; email: string | null; phone: string | null
   status: string; temperature: string; owner_id: string | null; tags: Tag[]
@@ -56,13 +59,14 @@ const DEFAULT_COLUMN_STATE: ColumnState = {
 }
 
 export function LeadsListClient({
-  organizationId, currentUserId, leads, tags, owners, savedViews, initialFilter, initialSort,
+  organizationId, currentUserId, leads, tags, owners, companies, savedViews, initialFilter, initialSort,
 }: {
   organizationId: string
   currentUserId: string
   leads: Lead[]
   tags: Tag[]
   owners: Owner[]
+  companies: Company[]
   savedViews: SavedView[]
   initialFilter: FilterState | null
   initialSort: { field: string; direction: 'asc' | 'desc' }
@@ -80,6 +84,7 @@ export function LeadsListClient({
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [companyId, setCompanyId] = useState<string | null>(null)
   const [duplicates, setDuplicates] = useState<{ type: string; id: string; name: string }[]>([])
   const [formError, setFormError] = useState('')
   const [actionError, setActionError] = useState('')
@@ -110,15 +115,24 @@ export function LeadsListClient({
     event.preventDefault()
     setFormError('')
     startTransition(async () => {
-      const result = await createLead(organizationId, { name, email: email || undefined, phone: phone || undefined })
+      const result = await createLead(organizationId, {
+        name, email: email || undefined, phone: phone || undefined, company_id: companyId,
+      })
       if (!result.ok) {
         setFormError(result.message)
         return
       }
       setDrawerOpen(false)
-      setName(''); setEmail(''); setPhone(''); setDuplicates([])
+      setName(''); setEmail(''); setPhone(''); setCompanyId(null); setDuplicates([])
       router.refresh()
     })
+  }
+
+  async function handleCreateCompany(companyName: string) {
+    const result = await createCompany(organizationId, { name: companyName })
+    if (!result.ok) throw new Error(result.message)
+    router.refresh()
+    return { id: result.data.id, name: result.data.name }
   }
 
   async function handleAttachTag(leadId: string, tagId: string) {
@@ -279,6 +293,15 @@ export function LeadsListClient({
                 onChange={(e) => setPhone(e.target.value)}
                 onBlur={() => handleCheckDuplicates(email, phone)}
                 className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+              />
+            </div>
+            <div>
+              <span className="mb-1 block text-xs text-gray-500">Empresa</span>
+              <CompanyCombobox
+                availableCompanies={companies}
+                selectedCompanyId={companyId}
+                onSelect={setCompanyId}
+                onCreateCompany={handleCreateCompany}
               />
             </div>
 

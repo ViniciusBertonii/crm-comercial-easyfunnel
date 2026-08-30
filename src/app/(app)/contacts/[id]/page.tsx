@@ -20,6 +20,8 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   const organizationId = membership!.organization_id
 
   const { data: tags } = await supabase.from('tags').select('*').eq('organization_id', organizationId).order('name')
+  const { data: companies } = await supabase
+    .from('companies').select('id, name').eq('organization_id', organizationId).order('name')
   const { data: activityLog } = await supabase
     .from('activity_log').select('*').eq('record_id', id).order('created_at', { ascending: false })
   const { data: notesRaw } = await supabase
@@ -44,6 +46,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
         tags: (contact.contact_tags ?? []).map((ct: { tags: unknown }) => ct.tags) as never,
       }}
       availableTags={tags ?? []}
+      availableCompanies={companies ?? []}
       activityLog={(activityLog ?? []) as never}
       notes={notes}
       customFieldDefinitions={(customFieldDefinitions ?? []) as never}

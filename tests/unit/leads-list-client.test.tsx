@@ -13,6 +13,10 @@ vi.mock('@/server/leads.actions', () => ({
 vi.mock('@/server/tags.actions', () => ({
   createTag: vi.fn(), attachTag: vi.fn(), detachTag: vi.fn(),
 }))
+const createCompany = vi.fn()
+vi.mock('@/server/companies.actions', () => ({
+  createCompany: (...args: unknown[]) => createCompany(...args),
+}))
 const bulkUpdateOwner = vi.fn()
 const bulkAddTag = vi.fn()
 const bulkRemoveTag = vi.fn()
@@ -35,6 +39,7 @@ const baseProps = {
   leads: [{ id: 'lead-1', name: 'Maria Souza', email: 'maria@teste.local', phone: '11999990000', status: 'novo', temperature: 'morno', owner_id: null, tags: [] }],
   tags: [],
   owners: [{ id: 'user-1', name: 'Você' }],
+  companies: [{ id: 'co-1', name: 'Acme Ltda' }],
   savedViews: [],
   initialFilter: null,
   initialSort: { field: 'created_at', direction: 'desc' as const },
@@ -56,6 +61,41 @@ describe('LeadsListClient', () => {
     await userEvent.click(screen.getByRole('button', { name: /^criar lead$/i }))
 
     await waitFor(() => expect(createLead).toHaveBeenCalledWith('org-1', expect.objectContaining({ name: 'Novo Lead' })))
+  })
+
+  it('escolher uma empresa no drawer envia company_id para createLead', async () => {
+    checkDuplicates.mockResolvedValue({ ok: true, data: [] })
+    createLead.mockResolvedValue({ ok: true, data: { id: 'lead-2', name: 'Com Empresa' } })
+
+    render(<LeadsListClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: /novo lead/i }))
+    await userEvent.type(screen.getByLabelText('Nome'), 'Com Empresa')
+    await userEvent.click(screen.getByRole('button', { name: /selecionar empresa/i }))
+    await userEvent.click(screen.getByRole('option', { name: 'Acme Ltda' }))
+    await userEvent.click(screen.getByRole('button', { name: /^criar lead$/i }))
+
+    await waitFor(() => expect(createLead).toHaveBeenCalledWith(
+      'org-1', expect.objectContaining({ name: 'Com Empresa', company_id: 'co-1' })
+    ))
+  })
+
+  it('criar uma empresa inline no drawer chama createCompany e a associa ao lead', async () => {
+    checkDuplicates.mockResolvedValue({ ok: true, data: [] })
+    createCompany.mockResolvedValue({ ok: true, data: { id: 'co-2', name: 'Nova Empresa' } })
+    createLead.mockResolvedValue({ ok: true, data: { id: 'lead-3', name: 'Inline' } })
+
+    render(<LeadsListClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: /novo lead/i }))
+    await userEvent.type(screen.getByLabelText('Nome'), 'Inline')
+    await userEvent.click(screen.getByRole('button', { name: /selecionar empresa/i }))
+    await userEvent.type(screen.getByPlaceholderText('Buscar ou criar empresa...'), 'Nova Empresa')
+    await userEvent.click(screen.getByRole('option', { name: /criar empresa "nova empresa"/i }))
+    await userEvent.click(screen.getByRole('button', { name: /^criar lead$/i }))
+
+    expect(createCompany).toHaveBeenCalledWith('org-1', { name: 'Nova Empresa' })
+    await waitFor(() => expect(createLead).toHaveBeenCalledWith(
+      'org-1', expect.objectContaining({ company_id: 'co-2' })
+    ))
   })
 
   it('criar um lead com e-mail duplicado mostra aviso não-bloqueante', async () => {

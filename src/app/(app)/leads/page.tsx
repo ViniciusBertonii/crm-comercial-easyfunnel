@@ -44,6 +44,8 @@ export default async function LeadsPage({
     const profile = m.profiles as unknown as { id: string; full_name: string | null; email: string }
     return { id: profile.id, name: profile.full_name ?? profile.email }
   })
+  const { data: companies } = await supabase
+    .from('companies').select('id, name').eq('organization_id', organizationId).order('name')
   const { data: savedViews } = await supabase
     .from('saved_views').select('*').eq('owner_id', user!.id).eq('entity_type', 'lead').order('created_at')
 
@@ -54,6 +56,7 @@ export default async function LeadsPage({
       leads={leads as never}
       tags={tags ?? []}
       owners={owners}
+      companies={companies ?? []}
       savedViews={(savedViews ?? []) as never}
       initialFilter={filterState}
       initialSort={{ field: sortField, direction: sortDir }}

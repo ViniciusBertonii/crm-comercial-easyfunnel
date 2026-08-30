@@ -9,7 +9,9 @@ import {
 import { Timeline } from '@/components/timeline/timeline'
 import { CustomFieldsPanel } from '@/components/custom-fields/custom-fields-panel'
 import { TagPicker } from '@/components/tags/tag-picker'
+import { CompanyCombobox } from '@/components/companies/company-combobox'
 import { convertLeadToContact, updateLead } from '@/server/leads.actions'
+import { createCompany } from '@/server/companies.actions'
 import { createNote, deleteNote, togglePinNote } from '@/server/notes.actions'
 import { upsertCustomFieldValue } from '@/server/custom-fields.actions'
 import { createTag, attachTag, detachTag } from '@/server/tags.actions'
@@ -23,12 +25,14 @@ type Lead = {
 }
 
 export function LeadDetailClient({
-  organizationId, currentUserId, lead, availableTags, activityLog, notes, customFieldDefinitions, customFieldValues,
+  organizationId, currentUserId, lead, availableTags, availableCompanies,
+  activityLog, notes, customFieldDefinitions, customFieldValues,
 }: {
   organizationId: string
   currentUserId: string
   lead: Lead
   availableTags: Tag[]
+  availableCompanies: { id: string; name: string }[]
   activityLog: { id: string; event_type: string; payload: Record<string, unknown>; created_at: string }[]
   notes: { id: string; content: string; author_name: string; pinned: boolean; created_at: string }[]
   customFieldDefinitions: (CustomFieldDefinitionLike & { id: string })[]
@@ -40,6 +44,7 @@ export function LeadDetailClient({
   const [name, setName] = useState(lead.name)
   const [email, setEmail] = useState(lead.email ?? '')
   const [phone, setPhone] = useState(lead.phone ?? '')
+  const [companyId, setCompanyId] = useState<string | null>(lead.company?.id ?? null)
   const [actionError, setActionError] = useState('')
 
   async function handleConvert() {
@@ -51,11 +56,19 @@ export function LeadDetailClient({
   }
 
   async function handleSaveEdit() {
-    const result = await updateLead(lead.id, { name, email: email || undefined, phone: phone || undefined })
+    const result = await updateLead(lead.id, {
+      name, email: email || undefined, phone: phone || undefined, company_id: companyId,
+    })
     if (!result.ok) { setActionError(result.message); return }
     setIsEditing(false)
     setActionError('')
     router.refresh()
+  }
+
+  async function handleCreateCompany(companyName: string) {
+    const result = await createCompany(organizationId, { name: companyName })
+    if (!result.ok) throw new Error(result.message)
+    return { id: result.data.id, name: result.data.name }
   }
 
   async function handleCreateTagAndAttach(tagName: string) {
@@ -77,6 +90,13 @@ export function LeadDetailClient({
                 <input id="edit-email" value={email} onChange={(e) => setEmail(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
                 <label htmlFor="edit-phone" className="block text-xs text-gray-500">Telefone</label>
                 <input id="edit-phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
+                <span className="block text-xs text-gray-500">Empresa</span>
+                <CompanyCombobox
+                  availableCompanies={availableCompanies}
+                  selectedCompanyId={companyId}
+                  onSelect={setCompanyId}
+                  onCreateCompany={handleCreateCompany}
+                />
                 <button type="button" onClick={handleSaveEdit} className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-white">Salvar</button>
               </div>
             ) : (

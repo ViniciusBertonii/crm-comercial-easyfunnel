@@ -13,6 +13,10 @@ vi.mock('@/server/leads.actions', () => ({
   checkDuplicates: (...args: unknown[]) => checkDuplicates(...args),
 }))
 vi.mock('@/server/tags.actions', () => ({ createTag: vi.fn(), attachTag: vi.fn(), detachTag: vi.fn() }))
+const createCompany = vi.fn()
+vi.mock('@/server/companies.actions', () => ({
+  createCompany: (...args: unknown[]) => createCompany(...args),
+}))
 vi.mock('@/server/bulk-actions.actions', () => ({
   bulkUpdateOwner: vi.fn(), bulkAddTag: vi.fn(), bulkRemoveTag: vi.fn(), bulkDelete: vi.fn(),
 }))
@@ -28,6 +32,7 @@ const baseProps = {
   contacts: [{ id: 'c1', name: 'João Lima', email: 'joao@teste.local', phone: '11999990000', whatsapp: null, position: 'Gerente', owner_id: null, tags: [] }],
   tags: [],
   owners: [{ id: 'user-1', name: 'Você' }],
+  companies: [{ id: 'co-1', name: 'Acme Ltda' }],
   savedViews: [],
   initialFilter: null,
   initialSort: { field: 'created_at', direction: 'desc' as const },
@@ -49,5 +54,40 @@ describe('ContactsListClient', () => {
     await userEvent.click(screen.getByRole('button', { name: /^criar contato$/i }))
 
     await waitFor(() => expect(createContact).toHaveBeenCalledWith('org-1', expect.objectContaining({ name: 'Novo Contato' })))
+  })
+
+  it('escolher uma empresa no drawer envia company_id para createContact', async () => {
+    checkDuplicates.mockResolvedValue({ ok: true, data: [] })
+    createContact.mockResolvedValue({ ok: true, data: { id: 'c3', name: 'Com Empresa' } })
+
+    render(<ContactsListClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: /novo contato/i }))
+    await userEvent.type(screen.getByLabelText('Nome'), 'Com Empresa')
+    await userEvent.click(screen.getByRole('button', { name: /selecionar empresa/i }))
+    await userEvent.click(screen.getByRole('option', { name: 'Acme Ltda' }))
+    await userEvent.click(screen.getByRole('button', { name: /^criar contato$/i }))
+
+    await waitFor(() => expect(createContact).toHaveBeenCalledWith(
+      'org-1', expect.objectContaining({ name: 'Com Empresa', company_id: 'co-1' })
+    ))
+  })
+
+  it('criar uma empresa inline no drawer chama createCompany e a associa ao contato', async () => {
+    checkDuplicates.mockResolvedValue({ ok: true, data: [] })
+    createCompany.mockResolvedValue({ ok: true, data: { id: 'co-2', name: 'Nova Empresa' } })
+    createContact.mockResolvedValue({ ok: true, data: { id: 'c4', name: 'Inline' } })
+
+    render(<ContactsListClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: /novo contato/i }))
+    await userEvent.type(screen.getByLabelText('Nome'), 'Inline')
+    await userEvent.click(screen.getByRole('button', { name: /selecionar empresa/i }))
+    await userEvent.type(screen.getByPlaceholderText('Buscar ou criar empresa...'), 'Nova Empresa')
+    await userEvent.click(screen.getByRole('option', { name: /criar empresa "nova empresa"/i }))
+    await userEvent.click(screen.getByRole('button', { name: /^criar contato$/i }))
+
+    expect(createCompany).toHaveBeenCalledWith('org-1', { name: 'Nova Empresa' })
+    await waitFor(() => expect(createContact).toHaveBeenCalledWith(
+      'org-1', expect.objectContaining({ company_id: 'co-2' })
+    ))
   })
 })
