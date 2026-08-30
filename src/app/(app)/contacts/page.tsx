@@ -1,10 +1,55 @@
-import { PlaceholderPage } from '@/components/empty-states/placeholder-page'
+import { createClient } from '@/lib/supabase/server'
+import { decodeFilterState, applyFilterToQuery } from '@/lib/filter-state'
+import { ContactsListClient } from './contacts-list-client'
 
-export default function ContactsPage() {
+export default async function ContactsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>
+}) {
+  const params = await searchParams
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  const { data: membership } = await supabase
+    .from('memberships').select('organization_id').eq('user_id', user!.id).order('created_at').limit(1).maybeSingle()
+  const organizationId = membership!.organization_id
+
+  const filterState = decodeFilterState(params.filter)
+  const [sortField, sortDir] = (params.sort ?? 'created_at:desc').split(':') as [string, 'asc' | 'desc']
+
+  let query = supabase
+    .from('contacts')
+    .select('*, contact_tags(tag_id, tags(id, name, color))')
+    .eq('organization_id', organizationId)
+  query = applyFilterToQuery(query as never, filterState) as typeof query
+  const { data: contactsRaw } = await query.order(sortField, { ascending: sortDir === 'asc' })
+
+  const contacts = (contactsRaw ?? []).map((contact) => ({
+    ...contact,
+    tags: (contact.contact_tags ?? []).map((ct: { tags: { id: string; name: string; color: string } }) => ct.tags),
+  }))
+
+  const { data: tags } = await supabase.from('tags').select('*').eq('organization_id', organizationId).order('name')
+  const { data: members } = await supabase
+    .from('memberships').select('user_id, profiles(id, full_name, email)').eq('organization_id', organizationId)
+  const owners = (members ?? []).map((m) => {
+    const profile = m.profiles as unknown as { id: string; full_name: string | null; email: string }
+    return { id: profile.id, name: profile.full_name ?? profile.email }
+  })
+  const { data: savedViews } = await supabase
+    .from('saved_views').select('*').eq('owner_id', user!.id).eq('entity_type', 'contact').order('created_at')
+
   return (
-    <PlaceholderPage
-      title="Você ainda não tem contatos"
-      description="Cadastre ou importe contatos para começar a construir seu relacionamento comercial."
+    <ContactsListClient
+      organizationId={organizationId}
+      currentUserId={user!.id}
+      contacts={contacts as never}
+      tags={tags ?? []}
+      owners={owners}
+      savedViews={(savedViews ?? []) as never}
+      initialFilter={filterState}
+      initialSort={{ field: sortField, direction: sortDir }}
     />
   )
 }

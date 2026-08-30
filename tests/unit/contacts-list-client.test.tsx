@@ -1,0 +1,53 @@
+// tests/unit/contacts-list-client.test.tsx
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { ContactsListClient } from '@/app/(app)/contacts/contacts-list-client'
+
+const createContact = vi.fn()
+vi.mock('@/server/contacts.actions', () => ({
+  createContact: (...args: unknown[]) => createContact(...args),
+}))
+const checkDuplicates = vi.fn()
+vi.mock('@/server/leads.actions', () => ({
+  checkDuplicates: (...args: unknown[]) => checkDuplicates(...args),
+}))
+vi.mock('@/server/tags.actions', () => ({ createTag: vi.fn(), attachTag: vi.fn(), detachTag: vi.fn() }))
+vi.mock('@/server/bulk-actions.actions', () => ({
+  bulkUpdateOwner: vi.fn(), bulkAddTag: vi.fn(), bulkRemoveTag: vi.fn(), bulkDelete: vi.fn(),
+}))
+vi.mock('@/server/saved-views.actions', () => ({ createSavedView: vi.fn() }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}))
+
+const baseProps = {
+  organizationId: 'org-1',
+  currentUserId: 'user-1',
+  contacts: [{ id: 'c1', name: 'João Lima', email: 'joao@teste.local', phone: '11999990000', whatsapp: null, position: 'Gerente', owner_id: null, tags: [] }],
+  tags: [],
+  owners: [{ id: 'user-1', name: 'Você' }],
+  savedViews: [],
+  initialFilter: null,
+  initialSort: { field: 'created_at', direction: 'desc' as const },
+}
+
+describe('ContactsListClient', () => {
+  it('renderiza os contatos recebidos', () => {
+    render(<ContactsListClient {...baseProps} />)
+    expect(screen.getByText('João Lima')).toBeInTheDocument()
+  })
+
+  it('criar um contato sem duplicidade chama createContact', async () => {
+    checkDuplicates.mockResolvedValue({ ok: true, data: [] })
+    createContact.mockResolvedValue({ ok: true, data: { id: 'c2', name: 'Novo Contato' } })
+
+    render(<ContactsListClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: /novo contato/i }))
+    await userEvent.type(screen.getByLabelText('Nome'), 'Novo Contato')
+    await userEvent.click(screen.getByRole('button', { name: /^criar contato$/i }))
+
+    await waitFor(() => expect(createContact).toHaveBeenCalledWith('org-1', expect.objectContaining({ name: 'Novo Contato' })))
+  })
+})
