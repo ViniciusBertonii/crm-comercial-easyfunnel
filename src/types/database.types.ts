@@ -864,6 +864,36 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      convert_lead_to_contact: {
+        Args: { p_lead_id: string }
+        Returns: {
+          avatar_url: string | null
+          birthday: string | null
+          city: string | null
+          company_id: string | null
+          converted_from_lead_id: string | null
+          country: string | null
+          created_at: string
+          description: string | null
+          email: string | null
+          id: string
+          name: string
+          organization_id: string
+          owner_id: string | null
+          phone: string | null
+          position: string | null
+          source: string | null
+          state: string | null
+          updated_at: string
+          whatsapp: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "contacts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       create_invitation: {
         Args: {
           p_email: string
