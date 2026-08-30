@@ -2,10 +2,17 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { Plus } from 'lucide-react'
 import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
 } from '@/components/ui/command'
 import { NAV_ITEMS, SETTINGS_ITEM } from './nav-items'
+
+const CREATE_ACTIONS = [
+  { label: 'Criar lead', href: '/leads?new=1' },
+  { label: 'Criar contato', href: '/contacts?new=1' },
+  { label: 'Criar empresa', href: '/companies?new=1' },
+]
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false)
@@ -32,6 +39,14 @@ export function CommandPalette() {
       <CommandInput placeholder="Para onde você quer ir?" />
       <CommandList>
         <CommandEmpty>Nenhum resultado encontrado.</CommandEmpty>
+        <CommandGroup heading="Criar">
+          {CREATE_ACTIONS.map((action) => (
+            <CommandItem key={action.href} onSelect={() => navigateTo(action.href)}>
+              <Plus className="mr-2 h-4 w-4" />
+              {action.label}
+            </CommandItem>
+          ))}
+        </CommandGroup>
         <CommandGroup heading="Navegar">
           {[...NAV_ITEMS, SETTINGS_ITEM].map((item) => (
             <CommandItem key={item.href} onSelect={() => navigateTo(item.href)}>
