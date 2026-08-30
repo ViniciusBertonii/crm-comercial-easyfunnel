@@ -47,3 +47,6 @@ next-env.d.ts
 
 # subagent-driven-development workspace (has its own nested .gitignore too)
 .superpowers/
+
+# claude code runtime state (scheduled task locks etc.)
+.claude/
