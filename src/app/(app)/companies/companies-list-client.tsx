@@ -5,15 +5,19 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EntityTable, type ColumnConfig, type ColumnState } from '@/components/entity-table/entity-table'
+import { FilterBuilder, type FilterableField } from '@/components/entity-table/filter-builder'
 import { BulkActionBar } from '@/components/entity-table/bulk-action-bar'
 import { TagPicker } from '@/components/tags/tag-picker'
 import { createCompany } from '@/server/companies.actions'
 import { createTag, attachTag, detachTag } from '@/server/tags.actions'
 import { bulkUpdateOwner, bulkAddTag, bulkRemoveTag, bulkDelete } from '@/server/bulk-actions.actions'
+import { createSavedView } from '@/server/saved-views.actions'
+import { encodeFilterState, type FilterState } from '@/lib/filter-state'
 
 type Tag = { id: string; name: string; color: string }
 type Owner = { id: string; name: string }
 type Company = { id: string; name: string; domain: string | null; segment: string | null; owner_id: string | null; tags: Tag[] }
+type SavedView = { id: string; name: string; filters: FilterState; columns: ColumnState; sort: { field: string; direction: 'asc' | 'desc' } }
 
 const BASE_COLUMNS: Omit<ColumnConfig, 'render'>[] = [
   { key: 'name', label: 'Nome', sortable: true },
@@ -22,17 +26,26 @@ const BASE_COLUMNS: Omit<ColumnConfig, 'render'>[] = [
   { key: 'tags', label: 'Tags' },
 ]
 
+export const FILTERABLE_FIELDS: FilterableField[] = [
+  { key: 'name', label: 'Nome', type: 'text' },
+  { key: 'domain', label: 'Domínio', type: 'text' },
+  { key: 'segment', label: 'Segmento', type: 'text' },
+]
+
 const DEFAULT_COLUMN_STATE: ColumnState = {
   visible: ['name', 'domain', 'segment', 'tags'], order: ['name', 'domain', 'segment', 'tags'], widths: {},
 }
 
 export function CompaniesListClient({
-  organizationId, companies, tags, owners, initialSort,
+  organizationId, currentUserId, companies, tags, owners, savedViews, initialFilter, initialSort,
 }: {
   organizationId: string
+  currentUserId: string
   companies: Company[]
   tags: Tag[]
   owners: Owner[]
+  savedViews: SavedView[]
+  initialFilter: FilterState | null
   initialSort: { field: string; direction: 'asc' | 'desc' }
 }) {
   const router = useRouter()
@@ -40,11 +53,20 @@ export function CompaniesListClient({
   const [isPending, startTransition] = useTransition()
   const [columnState, setColumnState] = useState<ColumnState>(DEFAULT_COLUMN_STATE)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [filter, setFilter] = useState<FilterState>(initialFilter ?? { combinator: 'and', conditions: [] })
+  const [showFilters, setShowFilters] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(searchParams.get('new') === '1')
   const [name, setName] = useState('')
   const [domain, setDomain] = useState('')
   const [formError, setFormError] = useState('')
   const [actionError, setActionError] = useState('')
+
+  function applyFilter(nextFilter: FilterState) {
+    setFilter(nextFilter)
+    const params = new URLSearchParams(searchParams.toString())
+    params.set('filter', encodeFilterState(nextFilter))
+    router.push(`/companies?${params.toString()}`)
+  }
 
   function handleSortChange(sort: { field: string; direction: 'asc' | 'desc' }) {
     const params = new URLSearchParams(searchParams.toString())
@@ -62,6 +84,18 @@ export function CompaniesListClient({
       setName(''); setDomain('')
       router.refresh()
     })
+  }
+
+  async function handleSaveView() {
+    const viewName = window.prompt('Nome da view')
+    if (!viewName) return
+    const result = await createSavedView(
+      organizationId, currentUserId, 'company', viewName,
+      { filters: filter, columns: columnState, sort: initialSort } as never
+    )
+    if (!result.ok) { setActionError(result.message); return }
+    setActionError('')
+    router.refresh()
   }
 
   async function handleCreateTag(tagName: string) {
@@ -113,10 +147,20 @@ export function CompaniesListClient({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold text-gray-900">Empresas</h1>
-        <button type="button" onClick={() => setDrawerOpen(true)} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
-          Nova empresa
-        </button>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => setShowFilters((v) => !v)} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+            Filtros
+          </button>
+          <button type="button" onClick={handleSaveView} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+            Salvar view
+          </button>
+          <button type="button" onClick={() => setDrawerOpen(true)} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+            Nova empresa
+          </button>
+        </div>
       </div>
+
+      {showFilters && <FilterBuilder fields={FILTERABLE_FIELDS} value={filter} onChange={applyFilter} />}
 
       {selectedIds.length > 0 && (
         <BulkActionBar

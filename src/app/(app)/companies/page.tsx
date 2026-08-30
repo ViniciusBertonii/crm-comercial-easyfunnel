@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { decodeFilterState, applyFilterToQuery } from '@/lib/filter-state'
 
 import { CompaniesListClient } from './companies-list-client'
 
@@ -15,13 +16,15 @@ export default async function CompaniesPage({
     .from('memberships').select('organization_id').eq('user_id', user!.id).order('created_at').limit(1).maybeSingle()
   const organizationId = membership!.organization_id
 
+  const filterState = decodeFilterState(params.filter)
   const [sortField, sortDir] = (params.sort ?? 'created_at:desc').split(':') as [string, 'asc' | 'desc']
 
-  const { data: companiesRaw } = await supabase
+  let query = supabase
     .from('companies')
     .select('*, company_tags(tag_id, tags(id, name, color))')
     .eq('organization_id', organizationId)
-    .order(sortField, { ascending: sortDir === 'asc' })
+  query = applyFilterToQuery(query as never, filterState) as typeof query
+  const { data: companiesRaw } = await query.order(sortField, { ascending: sortDir === 'asc' })
 
   const companies = (companiesRaw ?? []).map((company) => ({
     ...company,
@@ -35,13 +38,18 @@ export default async function CompaniesPage({
     const profile = m.profiles as unknown as { id: string; full_name: string | null; email: string }
     return { id: profile.id, name: profile.full_name ?? profile.email }
   })
+  const { data: savedViews } = await supabase
+    .from('saved_views').select('*').eq('owner_id', user!.id).eq('entity_type', 'company').order('created_at')
 
   return (
     <CompaniesListClient
       organizationId={organizationId}
+      currentUserId={user!.id}
       companies={companies as never}
       tags={tags ?? []}
       owners={owners}
+      savedViews={(savedViews ?? []) as never}
+      initialFilter={filterState}
       initialSort={{ field: sortField, direction: sortDir }}
     />
   )
