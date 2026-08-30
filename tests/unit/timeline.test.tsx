@@ -43,3 +43,26 @@ describe('Timeline', () => {
     expect(onTogglePin).toHaveBeenCalledWith('n1', true)
   })
 })
+
+describe('Timeline — ordenação', () => {
+  const activityLog = [
+    { id: 'a1', event_type: 'created', payload: {}, created_at: '2026-08-30T12:00:00Z' },
+  ]
+  const notes = [
+    { id: 'n1', content: 'Nota antiga fixada', author_name: 'Ana', pinned: true, created_at: '2026-08-01T09:00:00Z' },
+    { id: 'n2', content: 'Nota recente', author_name: 'Ana', pinned: false, created_at: '2026-08-30T18:00:00Z' },
+  ]
+
+  it('nota fixada aparece antes de tudo, mesmo sendo a mais antiga', () => {
+    const { container } = render(
+      <Timeline
+        activityLog={activityLog} notes={notes}
+        onAddNote={vi.fn()} onDeleteNote={vi.fn()} onTogglePin={vi.fn()}
+      />
+    )
+    const items = Array.from(container.querySelectorAll('ul > li')).map((li) => li.textContent ?? '')
+    expect(items[0]).toContain('Nota antiga fixada')
+    expect(items[1]).toContain('Nota recente')
+    expect(items[2]).toContain('Registro criado')
+  })
+})

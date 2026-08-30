@@ -84,6 +84,21 @@ describe('convert_lead_to_contact', () => {
     expect(data).toHaveLength(1)
   })
 
+  it('grava um evento "converted" também no activity_log do contato criado', async () => {
+    const { data: lead } = await clientA.from('leads').select('converted_contact_id').eq('id', leadAId).single()
+    const contactId = lead!.converted_contact_id as string
+
+    const { data } = await clientA
+      .from('activity_log')
+      .select('*')
+      .eq('record_id', contactId)
+      .eq('event_type', 'converted')
+
+    expect(data).toHaveLength(1)
+    expect(data![0].record_type).toBe('contact')
+    expect((data![0].payload as { lead_id: string }).lead_id).toBe(leadAId)
+  })
+
   it('usuário B não consegue converter um lead da organização A', async () => {
     const { error } = await clientB.rpc('convert_lead_to_contact', { p_lead_id: leadAId })
     expect(error).not.toBeNull()

@@ -35,10 +35,16 @@ export function Timeline({
   const [draft, setDraft] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  // Notas fixadas primeiro, depois todo o resto por data decrescente — mesma ordenação que
+  // `listNotesWithClient` já faz no servidor (`.order('pinned', desc).order('created_at', desc)`).
+  // Sem isso o botão de fixar gravava o estado mas não tinha nenhum efeito visível.
   const merged = [
-    ...activityLog.map((a) => ({ kind: 'activity' as const, timestamp: a.created_at, data: a })),
-    ...notes.map((n) => ({ kind: 'note' as const, timestamp: n.created_at, data: n })),
-  ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+    ...activityLog.map((a) => ({ kind: 'activity' as const, timestamp: a.created_at, pinned: false, data: a })),
+    ...notes.map((n) => ({ kind: 'note' as const, timestamp: n.created_at, pinned: n.pinned, data: n })),
+  ].sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
+    return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+  })
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
