@@ -5568,7 +5568,7 @@ function describeActivity(item: ActivityItem): string {
   switch (item.event_type) {
     case 'created': return 'Registro criado'
     case 'owner_changed': return 'Responsável alterado'
-    case 'status_changed': return `Status mudou de "${item.payload.old_value}" para "${item.payload.new_value}"`
+    case 'status_changed': return `Registro mudou o status de "${item.payload.old_value}" para "${item.payload.new_value}"`
     case 'tag_added': return 'Tag adicionada'
     case 'tag_removed': return 'Tag removida'
     case 'converted': return 'Convertido em contato'
