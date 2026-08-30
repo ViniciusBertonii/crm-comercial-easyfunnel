@@ -16,7 +16,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
   if (!lead) notFound()
 
   const { data: membership } = await supabase
-    .from('memberships').select('organization_id').eq('user_id', user!.id).limit(1).maybeSingle()
+    .from('memberships').select('organization_id').eq('user_id', user!.id).order('created_at').limit(1).maybeSingle()
   const organizationId = membership!.organization_id
 
   const { data: tags } = await supabase.from('tags').select('*').eq('organization_id', organizationId).order('name')
