@@ -13,7 +13,9 @@ vi.mock('@/server/notes.actions', () => ({
   createNote: vi.fn().mockResolvedValue({ ok: true, data: {} }),
   deleteNote: vi.fn(), togglePinNote: vi.fn(),
 }))
-vi.mock('@/server/custom-fields.actions', () => ({ upsertCustomFieldValue: vi.fn() }))
+vi.mock('@/server/custom-fields.actions', () => ({
+  upsertCustomFieldValue: vi.fn(), createCustomFieldDefinition: vi.fn(),
+}))
 vi.mock('@/server/tags.actions', () => ({ createTag: vi.fn(), attachTag: vi.fn(), detachTag: vi.fn() }))
 vi.mock('@/server/companies.actions', () => ({ createCompany: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }))

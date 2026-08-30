@@ -13,7 +13,7 @@ import { CompanyCombobox } from '@/components/companies/company-combobox'
 import { convertLeadToContact, updateLead } from '@/server/leads.actions'
 import { createCompany } from '@/server/companies.actions'
 import { createNote, deleteNote, togglePinNote } from '@/server/notes.actions'
-import { upsertCustomFieldValue } from '@/server/custom-fields.actions'
+import { upsertCustomFieldValue, createCustomFieldDefinition } from '@/server/custom-fields.actions'
 import { createTag, attachTag, detachTag } from '@/server/tags.actions'
 import type { CustomFieldDefinitionLike } from '@/components/custom-fields/custom-field-input'
 
@@ -188,6 +188,12 @@ export function LeadDetailClient({
             values={customFieldValues}
             onSave={async (definitionId, value) => {
               const result = await upsertCustomFieldValue(organizationId, definitionId, lead.id, value)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+            onCreateDefinition={async (input) => {
+              const result = await createCustomFieldDefinition(organizationId, { entity_type: 'lead', ...input })
               if (!result.ok) { setActionError(result.message); return }
               setActionError('')
               router.refresh()
