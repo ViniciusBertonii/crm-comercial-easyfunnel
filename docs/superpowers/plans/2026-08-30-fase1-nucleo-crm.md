@@ -1015,6 +1015,8 @@ git commit -m "feat: custom fields com validacao de tipo por trigger"
 - Produces: `notes (id, organization_id, record_type, record_id, author_id, content, pinned,
   created_at, updated_at)`. Reusa o enum `custom_field_entity` (`lead`/`contact`/`company`) criado
   na Task 5 para `record_type` — mesmo conjunto de valores, sem necessidade de um enum duplicado.
+  Trigger `validate_note_record_ownership` garante que `organization_id` bate com o dono real de
+  `record_id` (mesmo princípio de defesa em profundidade da Task 5 para `custom_field_values`).
 
 - [ ] **Step 1: Escrever o teste (falha primeiro)**
 
@@ -1047,7 +1049,9 @@ describe('notes: CRUD e isolamento', () => {
   let clientA: ReturnType<typeof createClient>
   let clientB: ReturnType<typeof createClient>
   let orgAId: string
+  let orgBId: string
   let leadAId: string
+  let leadBId: string
   let noteAId: string
 
   beforeAll(async () => {
@@ -1062,10 +1066,14 @@ describe('notes: CRUD e isolamento', () => {
     })
     if (errA) throw errA
     orgAId = (orgA as { id: string }).id
-    await clientB.rpc('create_organization', { org_name: 'Note B Org', org_slug: `note-b-org-${suffix}` })
+    const { data: orgB } = await clientB.rpc('create_organization', { org_name: 'Note B Org', org_slug: `note-b-org-${suffix}` })
+    orgBId = (orgB as { id: string }).id
 
     const { data: lead } = await clientA.from('leads').insert({ organization_id: orgAId, name: 'Lead Nota' }).select().single()
     leadAId = lead!.id
+
+    const { data: leadB } = await clientB.from('leads').insert({ organization_id: orgBId, name: 'Lead Nota B' }).select().single()
+    leadBId = leadB!.id
 
     const { data: authUser } = await clientA.auth.getUser()
 
@@ -1103,6 +1111,17 @@ describe('notes: CRUD e isolamento', () => {
       .insert({
         organization_id: orgAId, record_type: 'lead', record_id: leadAId,
         author_id: authUserB.user!.id, content: 'Nota falsa',
+      })
+    expect(error).not.toBeNull()
+  })
+
+  it('usuário A não consegue inserir nota com organization_id próprio apontando para lead da organização B', async () => {
+    const { data: authUserA } = await clientA.auth.getUser()
+    const { error } = await clientA
+      .from('notes')
+      .insert({
+        organization_id: orgAId, record_type: 'lead', record_id: leadBId,
+        author_id: authUserA.user!.id, content: 'Tentativa de associação cruzada',
       })
     expect(error).not.toBeNull()
   })
@@ -1148,6 +1167,40 @@ create policy "notes_update_org" on notes
   for update using (organization_id in (select public.user_organization_ids()));
 create policy "notes_delete_org" on notes
   for delete using (organization_id in (select public.user_organization_ids()));
+
+-- A RLS acima só garante que o organization_id fornecido pelo cliente pertence a uma organização
+-- do usuário — não que esse organization_id realmente corresponde ao lead/contato/empresa apontado
+-- por record_id. Sem essa checagem, um membro da organização A poderia inserir uma nota com
+-- organization_id da própria organização mas record_id de um registro de outra organização (se
+-- conhecesse o UUID), associando indevidamente as duas. Mesmo princípio já usado nas tabelas de
+-- junção de tags (Task 4): derivar a validação da relação real, não confiar só na coluna fornecida
+-- pelo cliente.
+create function public.validate_note_record_ownership()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  actual_org_id uuid;
+begin
+  actual_org_id := case new.record_type
+    when 'lead' then (select organization_id from leads where id = new.record_id)
+    when 'contact' then (select organization_id from contacts where id = new.record_id)
+    when 'company' then (select organization_id from companies where id = new.record_id)
+  end;
+
+  if actual_org_id is distinct from new.organization_id then
+    raise exception 'Registro relacionado não pertence a esta organização';
+  end if;
+
+  return new;
+end;
+$$;
+
+create trigger notes_validate_record_ownership
+  before insert or update on notes
+  for each row execute function public.validate_note_record_ownership();
 ```
 
 - [ ] **Step 4: Aplicar e rodar o teste**
