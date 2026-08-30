@@ -2029,19 +2029,30 @@ export async function findDuplicatesWithClient(
   if (!criteria.email && !criteria.phone) return []
 
   const matches: DuplicateMatch[] = []
+  const seen = new Set<string>()
 
   for (const [table, type] of [['leads', 'lead'], ['contacts', 'contact']] as const) {
-    let query = supabase.from(table).select('id, name, email, phone').eq('organization_id', organizationId)
-    if (criteria.email && criteria.phone) {
-      query = query.or(`email.eq.${criteria.email},phone.eq.${criteria.phone}`)
-    } else if (criteria.email) {
-      query = query.eq('email', criteria.email)
-    } else if (criteria.phone) {
-      query = query.eq('phone', criteria.phone)
+    const queries: Array<ReturnType<typeof supabase.from>> = []
+    if (criteria.email) {
+      queries.push(
+        supabase.from(table).select('id, name').eq('organization_id', organizationId).eq('email', criteria.email)
+      )
     }
-    const { data } = await query
-    for (const row of data ?? []) {
-      matches.push({ type, id: row.id, name: row.name })
+    if (criteria.phone) {
+      queries.push(
+        supabase.from(table).select('id, name').eq('organization_id', organizationId).eq('phone', criteria.phone)
+      )
+    }
+
+    for (const query of queries) {
+      const { data, error } = await query
+      if (error) throw new Error(`Não foi possível checar duplicidade em ${table}.`)
+      for (const row of (data ?? []) as { id: string; name: string }[]) {
+        const key = `${type}:${row.id}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        matches.push({ type, id: row.id, name: row.name })
+      }
     }
   }
 
@@ -2109,8 +2120,9 @@ export async function updateLeadWithClient(
 }
 
 export async function deleteLeadWithClient(supabase: SupabaseClient<Database>, leadId: string) {
-  const { error } = await supabase.from('leads').delete().eq('id', leadId)
+  const { data, error } = await supabase.from('leads').delete().eq('id', leadId).select()
   if (error) throw new Error('Não foi possível excluir o lead.')
+  if (!data || data.length === 0) throw new Error('Lead não encontrado.')
 }
 ```
 
@@ -2227,8 +2239,9 @@ export async function updateContactWithClient(
 }
 
 export async function deleteContactWithClient(supabase: SupabaseClient<Database>, contactId: string) {
-  const { error } = await supabase.from('contacts').delete().eq('id', contactId)
+  const { data, error } = await supabase.from('contacts').delete().eq('id', contactId).select()
   if (error) throw new Error('Não foi possível excluir o contato.')
+  if (!data || data.length === 0) throw new Error('Contato não encontrado.')
 }
 ```
 
@@ -2328,8 +2341,9 @@ export async function updateCompanyWithClient(
 }
 
 export async function deleteCompanyWithClient(supabase: SupabaseClient<Database>, companyId: string) {
-  const { error } = await supabase.from('companies').delete().eq('id', companyId)
+  const { data, error } = await supabase.from('companies').delete().eq('id', companyId).select()
   if (error) throw new Error('Não foi possível excluir a empresa.')
+  if (!data || data.length === 0) throw new Error('Empresa não encontrada.')
 }
 ```
 
@@ -2942,8 +2956,9 @@ export async function updateNoteWithClient(supabase: SupabaseClient<Database>, n
 }
 
 export async function deleteNoteWithClient(supabase: SupabaseClient<Database>, noteId: string) {
-  const { error } = await supabase.from('notes').delete().eq('id', noteId)
+  const { data, error } = await supabase.from('notes').delete().eq('id', noteId).select()
   if (error) throw new Error('Não foi possível excluir a nota.')
+  if (!data || data.length === 0) throw new Error('Nota não encontrada.')
 }
 
 export async function togglePinNoteWithClient(supabase: SupabaseClient<Database>, noteId: string, pinned: boolean) {
@@ -3164,8 +3179,9 @@ export async function updateSavedViewWithClient(
 }
 
 export async function deleteSavedViewWithClient(supabase: SupabaseClient<Database>, viewId: string) {
-  const { error } = await supabase.from('saved_views').delete().eq('id', viewId)
+  const { data, error } = await supabase.from('saved_views').delete().eq('id', viewId).select()
   if (error) throw new Error('Não foi possível excluir a view.')
+  if (!data || data.length === 0) throw new Error('View não encontrada.')
 }
 
 export async function listSavedViewsWithClient(
@@ -3202,7 +3218,7 @@ import type { ActionResult } from './action-result'
 import type { Database } from '@/types/database.types'
 
 type SavedView = Database['public']['Tables']['saved_views']['Row']
-type SavedViewState = Parameters<typeof createSavedViewWithClient>[4]
+type SavedViewState = Parameters<typeof createSavedViewWithClient>[5]
 
 export async function createSavedView(
   organizationId: string, ownerId: string, entityType: EntityType, name: string, state: SavedViewState
