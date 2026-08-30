@@ -42,6 +42,10 @@ declare
 begin
   select * into def from custom_field_definitions where id = new.definition_id;
 
+  if def.organization_id is distinct from new.organization_id then
+    raise exception 'Definição de campo personalizado não pertence a esta organização';
+  end if;
+
   case def.field_type
     when 'number', 'currency' then
       if jsonb_typeof(new.value) <> 'number' then

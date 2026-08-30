@@ -26,9 +26,11 @@ describe('custom fields: validação de tipo e isolamento', () => {
   let clientA: ReturnType<typeof createClient>
   let clientB: ReturnType<typeof createClient>
   let orgAId: string
+  let orgBId: string
   let leadAId: string
   let numberDefId: string
   let selectDefId: string
+  let orgBDefId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
@@ -42,7 +44,9 @@ describe('custom fields: validação de tipo e isolamento', () => {
     })
     if (errA) throw errA
     orgAId = (orgA as { id: string }).id
-    await clientB.rpc('create_organization', { org_name: 'CF B Org', org_slug: `cf-b-org-${suffix}` })
+    const { data: orgB, error: errB } = await clientB.rpc('create_organization', { org_name: 'CF B Org', org_slug: `cf-b-org-${suffix}` })
+    if (errB) throw errB
+    orgBId = (orgB as { id: string }).id
 
     const { data: lead } = await clientA.from('leads').insert({ organization_id: orgAId, name: 'Lead CF' }).select().single()
     leadAId = lead!.id
@@ -65,6 +69,14 @@ describe('custom fields: validação de tipo e isolamento', () => {
       .single()
     if (errSelectDef) throw errSelectDef
     selectDefId = selectDef.id
+
+    const { data: orgBDef, error: errOrgBDef } = await clientB
+      .from('custom_field_definitions')
+      .insert({ organization_id: orgBId, entity_type: 'lead', name: 'Porte B', field_type: 'text' })
+      .select()
+      .single()
+    if (errOrgBDef) throw errOrgBDef
+    orgBDefId = orgBDef.id
   })
 
   it('aceita um valor number para campo do tipo number', async () => {
@@ -104,5 +116,12 @@ describe('custom fields: validação de tipo e isolamento', () => {
     await clientB.from('custom_field_definitions').delete().eq('id', numberDefId)
     const { data } = await clientA.from('custom_field_definitions').select('*').eq('id', numberDefId)
     expect(data).toHaveLength(1)
+  })
+
+  it('usuário A não consegue inserir valor customizado apontando para definição da organização B', async () => {
+    const { error } = await clientA
+      .from('custom_field_values')
+      .insert({ organization_id: orgAId, definition_id: orgBDefId, record_id: leadAId, value: 'teste' })
+    expect(error).not.toBeNull()
   })
 })
