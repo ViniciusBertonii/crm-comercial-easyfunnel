@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -254,6 +254,95 @@ export type Database = {
             columns: ["owner_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      custom_field_definitions: {
+        Row: {
+          created_at: string
+          entity_type: Database["public"]["Enums"]["custom_field_entity"]
+          field_type: Database["public"]["Enums"]["custom_field_type"]
+          id: string
+          name: string
+          options: Json | null
+          organization_id: string
+          position: number
+          required: boolean
+        }
+        Insert: {
+          created_at?: string
+          entity_type: Database["public"]["Enums"]["custom_field_entity"]
+          field_type: Database["public"]["Enums"]["custom_field_type"]
+          id?: string
+          name: string
+          options?: Json | null
+          organization_id: string
+          position?: number
+          required?: boolean
+        }
+        Update: {
+          created_at?: string
+          entity_type?: Database["public"]["Enums"]["custom_field_entity"]
+          field_type?: Database["public"]["Enums"]["custom_field_type"]
+          id?: string
+          name?: string
+          options?: Json | null
+          organization_id?: string
+          position?: number
+          required?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_field_definitions_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      custom_field_values: {
+        Row: {
+          created_at: string
+          definition_id: string
+          id: string
+          organization_id: string
+          record_id: string
+          updated_at: string
+          value: Json
+        }
+        Insert: {
+          created_at?: string
+          definition_id: string
+          id?: string
+          organization_id: string
+          record_id: string
+          updated_at?: string
+          value: Json
+        }
+        Update: {
+          created_at?: string
+          definition_id?: string
+          id?: string
+          organization_id?: string
+          record_id?: string
+          updated_at?: string
+          value?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_field_values_definition_id_fkey"
+            columns: ["definition_id"]
+            isOneToOne: false
+            referencedRelation: "custom_field_definitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "custom_field_values_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -677,6 +766,20 @@ export type Database = {
       user_organization_ids: { Args: never; Returns: string[] }
     }
     Enums: {
+      custom_field_entity: "lead" | "contact" | "company"
+      custom_field_type:
+        | "text"
+        | "textarea"
+        | "number"
+        | "currency"
+        | "date"
+        | "datetime"
+        | "checkbox"
+        | "select"
+        | "multiselect"
+        | "phone"
+        | "email"
+        | "url"
       lead_status:
         | "novo"
         | "contatado"
@@ -815,6 +918,21 @@ export const Constants = {
   },
   public: {
     Enums: {
+      custom_field_entity: ["lead", "contact", "company"],
+      custom_field_type: [
+        "text",
+        "textarea",
+        "number",
+        "currency",
+        "date",
+        "datetime",
+        "checkbox",
+        "select",
+        "multiselect",
+        "phone",
+        "email",
+        "url",
+      ],
       lead_status: [
         "novo",
         "contatado",
