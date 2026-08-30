@@ -23,10 +23,11 @@ export async function inviteMemberWithClient(
     redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/invite/${invitation!.token}`,
   })
 
-  if (inviteEmailError) {
-    throw new Error(
-      'Não foi possível enviar o convite por e-mail. Verifique se o e-mail já não está cadastrado.'
-    )
+  // "email_exists" não é uma falha real: a pessoa já tem conta na plataforma
+  // (fluxo normal em multi-tenant — convidar alguém para uma segunda
+  // organização) e o link do convite continua válido para ela usar.
+  if (inviteEmailError && inviteEmailError.code !== 'email_exists') {
+    throw new Error('Não foi possível enviar o convite por e-mail. Tente novamente.')
   }
 
   return invitation!

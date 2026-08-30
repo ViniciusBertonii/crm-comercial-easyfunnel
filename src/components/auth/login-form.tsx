@@ -5,8 +5,13 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 
 function safeRedirect(value: string | null): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//')) return '/'
-  return value
+  if (!value) return '/'
+  // Navegadores removem tab/CR/LF antes de resolver a URL, então "/\t/evil.com"
+  // vira "//evil.com" (protocol-relative) depois da normalização — precisa
+  // ser removido antes da checagem, não depois.
+  const normalized = value.replace(/[\t\n\r]/g, '')
+  if (!/^\/(?!\/|\\)/.test(normalized)) return '/'
+  return normalized
 }
 
 export function LoginForm() {
