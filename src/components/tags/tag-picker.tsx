@@ -1,0 +1,88 @@
+'use client'
+
+import { useState } from 'react'
+import { X } from 'lucide-react'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+
+type Tag = { id: string; name: string; color: string }
+
+export function TagPicker({
+  availableTags, attachedTagIds, onAttach, onDetach, onCreateTag,
+}: {
+  availableTags: Tag[]
+  attachedTagIds: string[]
+  onAttach: (tagId: string) => void
+  onDetach: (tagId: string) => void
+  onCreateTag: (name: string) => Promise<Tag>
+}) {
+  const [query, setQuery] = useState('')
+  const attached = availableTags.filter((t) => attachedTagIds.includes(t.id))
+  const matches = availableTags.filter(
+    (t) => !attachedTagIds.includes(t.id) && t.name.toLowerCase().includes(query.toLowerCase())
+  )
+  const exactMatch = availableTags.some((t) => t.name.toLowerCase() === query.trim().toLowerCase())
+
+  async function handleCreate() {
+    const name = query.trim()
+    if (!name) return
+    const tag = await onCreateTag(name)
+    onAttach(tag.id)
+    setQuery('')
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {attached.map((tag) => (
+        <span
+          key={tag.id}
+          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-white"
+          style={{ backgroundColor: tag.color }}
+        >
+          {tag.name}
+          <button type="button" aria-label={`Remover tag ${tag.name}`} onClick={() => onDetach(tag.id)}>
+            <X className="h-3 w-3" />
+          </button>
+        </span>
+      ))}
+
+      <Popover>
+        <PopoverTrigger aria-label="Adicionar tag" className="rounded-full border border-dashed border-gray-300 px-2 py-0.5 text-xs text-gray-500 hover:bg-gray-50">
+          + Tag
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-56">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar ou criar tag..."
+            className="mb-2 w-full rounded-md border border-gray-200 px-2 py-1 text-sm"
+          />
+          <ul role="listbox" className="max-h-48 space-y-1 overflow-y-auto">
+            {matches.map((tag) => (
+              <li key={tag.id}>
+                <button
+                  type="button" role="option" aria-selected="false"
+                  onClick={() => onAttach(tag.id)}
+                  className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-gray-50"
+                >
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tag.color }} />
+                  {tag.name}
+                </button>
+              </li>
+            ))}
+            {query.trim() && !exactMatch && (
+              <li>
+                <button
+                  type="button" role="option" aria-selected="false"
+                  onClick={handleCreate}
+                  className="w-full rounded px-2 py-1 text-left text-sm text-accent hover:bg-gray-50"
+                >
+                  Criar tag &quot;{query.trim()}&quot;
+                </button>
+              </li>
+            )}
+          </ul>
+        </PopoverContent>
+      </Popover>
+    </div>
+  )
+}
