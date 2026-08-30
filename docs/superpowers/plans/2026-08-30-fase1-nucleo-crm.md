@@ -5929,16 +5929,21 @@ export function LeadDetailClient({
   const [name, setName] = useState(lead.name)
   const [email, setEmail] = useState(lead.email ?? '')
   const [phone, setPhone] = useState(lead.phone ?? '')
+  const [actionError, setActionError] = useState('')
 
   async function handleConvert() {
     const result = await convertLeadToContact(lead.id)
     setConvertOpen(false)
-    if (result.ok) router.push(`/contacts/${result.data.id}`)
+    if (!result.ok) { setActionError(result.message); return }
+    setActionError('')
+    router.push(`/contacts/${result.data.id}`)
   }
 
   async function handleSaveEdit() {
-    await updateLead(lead.id, { name, email: email || undefined, phone: phone || undefined })
+    const result = await updateLead(lead.id, { name, email: email || undefined, phone: phone || undefined })
+    if (!result.ok) { setActionError(result.message); return }
     setIsEditing(false)
+    setActionError('')
     router.refresh()
   }
 
@@ -5976,11 +5981,22 @@ export function LeadDetailClient({
               <TagPicker
                 availableTags={availableTags}
                 attachedTagIds={lead.tags.map((t) => t.id)}
-                onAttach={async (tagId) => { await attachTag('lead', lead.id, tagId); router.refresh() }}
-                onDetach={async (tagId) => { await detachTag('lead', lead.id, tagId); router.refresh() }}
+                onAttach={async (tagId) => {
+                  const result = await attachTag('lead', lead.id, tagId)
+                  if (!result.ok) { setActionError(result.message); return }
+                  setActionError('')
+                  router.refresh()
+                }}
+                onDetach={async (tagId) => {
+                  const result = await detachTag('lead', lead.id, tagId)
+                  if (!result.ok) { setActionError(result.message); return }
+                  setActionError('')
+                  router.refresh()
+                }}
                 onCreateTag={handleCreateTagAndAttach}
               />
             </div>
+            {actionError && <p className="mt-1 text-xs text-danger-600">{actionError}</p>}
           </div>
 
           <div className="flex items-center gap-2">
@@ -6011,9 +6027,24 @@ export function LeadDetailClient({
           <Timeline
             activityLog={activityLog}
             notes={notes}
-            onAddNote={async (content) => { await createNote(organizationId, 'lead', lead.id, currentUserId, content); router.refresh() }}
-            onDeleteNote={async (noteId) => { await deleteNote(noteId); router.refresh() }}
-            onTogglePin={async (noteId, pinned) => { await togglePinNote(noteId, pinned); router.refresh() }}
+            onAddNote={async (content) => {
+              const result = await createNote(organizationId, 'lead', lead.id, currentUserId, content)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+            onDeleteNote={async (noteId) => {
+              const result = await deleteNote(noteId)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+            onTogglePin={async (noteId, pinned) => {
+              const result = await togglePinNote(noteId, pinned)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
           />
         </section>
       </div>
@@ -6024,7 +6055,12 @@ export function LeadDetailClient({
           <CustomFieldsPanel
             definitions={customFieldDefinitions}
             values={customFieldValues}
-            onSave={async (definitionId, value) => { await upsertCustomFieldValue(organizationId, definitionId, lead.id, value); router.refresh() }}
+            onSave={async (definitionId, value) => {
+              const result = await upsertCustomFieldValue(organizationId, definitionId, lead.id, value)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
           />
         </section>
       </div>
@@ -6667,10 +6703,13 @@ export function ContactDetailClient({
   const [name, setName] = useState(contact.name)
   const [email, setEmail] = useState(contact.email ?? '')
   const [phone, setPhone] = useState(contact.phone ?? '')
+  const [actionError, setActionError] = useState('')
 
   async function handleSaveEdit() {
-    await updateContact(contact.id, { name, email: email || undefined, phone: phone || undefined })
+    const result = await updateContact(contact.id, { name, email: email || undefined, phone: phone || undefined })
+    if (!result.ok) { setActionError(result.message); return }
     setIsEditing(false)
+    setActionError('')
     router.refresh()
   }
 
@@ -6713,11 +6752,22 @@ export function ContactDetailClient({
               <TagPicker
                 availableTags={availableTags}
                 attachedTagIds={contact.tags.map((t) => t.id)}
-                onAttach={async (tagId) => { await attachTag('contact', contact.id, tagId); router.refresh() }}
-                onDetach={async (tagId) => { await detachTag('contact', contact.id, tagId); router.refresh() }}
+                onAttach={async (tagId) => {
+                  const result = await attachTag('contact', contact.id, tagId)
+                  if (!result.ok) { setActionError(result.message); return }
+                  setActionError('')
+                  router.refresh()
+                }}
+                onDetach={async (tagId) => {
+                  const result = await detachTag('contact', contact.id, tagId)
+                  if (!result.ok) { setActionError(result.message); return }
+                  setActionError('')
+                  router.refresh()
+                }}
                 onCreateTag={handleCreateTagAndAttach}
               />
             </div>
+            {actionError && <p className="mt-1 text-xs text-danger-600">{actionError}</p>}
           </div>
 
           <div className="flex items-center gap-2">
@@ -6739,9 +6789,24 @@ export function ContactDetailClient({
           <Timeline
             activityLog={activityLog}
             notes={notes}
-            onAddNote={async (content) => { await createNote(organizationId, 'contact', contact.id, currentUserId, content); router.refresh() }}
-            onDeleteNote={async (noteId) => { await deleteNote(noteId); router.refresh() }}
-            onTogglePin={async (noteId, pinned) => { await togglePinNote(noteId, pinned); router.refresh() }}
+            onAddNote={async (content) => {
+              const result = await createNote(organizationId, 'contact', contact.id, currentUserId, content)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+            onDeleteNote={async (noteId) => {
+              const result = await deleteNote(noteId)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+            onTogglePin={async (noteId, pinned) => {
+              const result = await togglePinNote(noteId, pinned)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
           />
         </section>
       </div>
@@ -6752,7 +6817,12 @@ export function ContactDetailClient({
           <CustomFieldsPanel
             definitions={customFieldDefinitions}
             values={customFieldValues}
-            onSave={async (definitionId, value) => { await upsertCustomFieldValue(organizationId, definitionId, contact.id, value); router.refresh() }}
+            onSave={async (definitionId, value) => {
+              const result = await upsertCustomFieldValue(organizationId, definitionId, contact.id, value)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
           />
         </section>
       </div>
@@ -7289,9 +7359,24 @@ export function CompanyDetailClient({
           <Timeline
             activityLog={activityLog}
             notes={notes}
-            onAddNote={async (content) => { await createNote(organizationId, 'company', company.id, currentUserId, content); router.refresh() }}
-            onDeleteNote={async (noteId) => { await deleteNote(noteId); router.refresh() }}
-            onTogglePin={async (noteId, pinned) => { await togglePinNote(noteId, pinned); router.refresh() }}
+            onAddNote={async (content) => {
+              const result = await createNote(organizationId, 'company', company.id, currentUserId, content)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+            onDeleteNote={async (noteId) => {
+              const result = await deleteNote(noteId)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+            onTogglePin={async (noteId, pinned) => {
+              const result = await togglePinNote(noteId, pinned)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
           />
         </section>
       </div>
@@ -7302,7 +7387,12 @@ export function CompanyDetailClient({
           <CustomFieldsPanel
             definitions={customFieldDefinitions}
             values={customFieldValues}
-            onSave={async (definitionId, value) => { await upsertCustomFieldValue(organizationId, definitionId, company.id, value); router.refresh() }}
+            onSave={async (definitionId, value) => {
+              const result = await upsertCustomFieldValue(organizationId, definitionId, company.id, value)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
           />
         </section>
       </div>
