@@ -1,5 +1,5 @@
 // tests/unit/leads-list-client.test.tsx
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LeadsListClient } from '@/app/(app)/leads/leads-list-client'
@@ -28,10 +28,18 @@ vi.mock('@/server/bulk-actions.actions', () => ({
   bulkDelete: (...args: unknown[]) => bulkDelete(...args),
 }))
 vi.mock('@/server/saved-views.actions', () => ({ createSavedView: vi.fn() }))
+let searchParamsValue = new URLSearchParams()
+const routerReplace = vi.fn()
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: routerReplace }),
+  useSearchParams: () => searchParamsValue,
+  usePathname: () => '/leads',
 }))
+
+beforeEach(() => {
+  searchParamsValue = new URLSearchParams()
+  routerReplace.mockClear()
+})
 
 const baseProps = {
   organizationId: 'org-1',
@@ -44,6 +52,29 @@ const baseProps = {
   initialFilter: null,
   initialSort: { field: 'created_at', direction: 'desc' as const },
 }
+
+describe('LeadsListClient — ?new=1', () => {
+  it('abre o drawer de criação e limpa o parâmetro da URL', async () => {
+    searchParamsValue = new URLSearchParams('new=1')
+    render(<LeadsListClient {...baseProps} />)
+
+    expect(await screen.findByRole('heading', { name: /novo lead/i })).toBeInTheDocument()
+    expect(routerReplace).toHaveBeenCalledWith('/leads', { scroll: false })
+  })
+
+  it('preserva os outros parâmetros ao limpar new=1', async () => {
+    searchParamsValue = new URLSearchParams('new=1&sort=name:asc')
+    render(<LeadsListClient {...baseProps} />)
+
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith('/leads?sort=name%3Aasc', { scroll: false }))
+  })
+
+  it('sem new=1 o drawer começa fechado e a URL não é reescrita', () => {
+    render(<LeadsListClient {...baseProps} />)
+    expect(screen.queryByRole('heading', { name: /novo lead/i })).not.toBeInTheDocument()
+    expect(routerReplace).not.toHaveBeenCalled()
+  })
+})
 
 describe('LeadsListClient', () => {
   it('renderiza os leads recebidos', () => {

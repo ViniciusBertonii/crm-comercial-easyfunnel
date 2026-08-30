@@ -1,5 +1,5 @@
 // tests/unit/companies-list-client.test.tsx
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CompaniesListClient } from '@/app/(app)/companies/companies-list-client'
@@ -14,10 +14,18 @@ const createSavedView = vi.fn()
 vi.mock('@/server/saved-views.actions', () => ({
   createSavedView: (...args: unknown[]) => createSavedView(...args),
 }))
+let searchParamsValue = new URLSearchParams()
+const routerReplace = vi.fn()
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: routerReplace }),
+  useSearchParams: () => searchParamsValue,
+  usePathname: () => '/companies',
 }))
+
+beforeEach(() => {
+  searchParamsValue = new URLSearchParams()
+  routerReplace.mockClear()
+})
 
 const baseProps = {
   organizationId: 'org-1',
@@ -29,6 +37,16 @@ const baseProps = {
   initialFilter: null,
   initialSort: { field: 'created_at', direction: 'desc' as const },
 }
+
+describe('CompaniesListClient — ?new=1', () => {
+  it('abre o drawer de criação e limpa o parâmetro da URL', async () => {
+    searchParamsValue = new URLSearchParams('new=1')
+    render(<CompaniesListClient {...baseProps} />)
+
+    expect(await screen.findByRole('heading', { name: /nova empresa/i })).toBeInTheDocument()
+    expect(routerReplace).toHaveBeenCalledWith('/companies', { scroll: false })
+  })
+})
 
 describe('CompaniesListClient', () => {
   it('renderiza as empresas recebidas', () => {

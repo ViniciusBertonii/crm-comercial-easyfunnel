@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
@@ -73,6 +73,7 @@ export function LeadsListClient({
 }) {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const pathname = usePathname()
   const [isPending, startTransition] = useTransition()
 
   const [columnState, setColumnState] = useState<ColumnState>(DEFAULT_COLUMN_STATE)
@@ -80,7 +81,7 @@ export function LeadsListClient({
   const [filter, setFilter] = useState<FilterState>(initialFilter ?? { combinator: 'and', conditions: [] })
   const [showFilters, setShowFilters] = useState(false)
 
-  const [drawerOpen, setDrawerOpen] = useState(searchParams.get('new') === '1')
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
@@ -88,6 +89,20 @@ export function LeadsListClient({
   const [duplicates, setDuplicates] = useState<{ type: string; id: string; name: string }[]>([])
   const [formError, setFormError] = useState('')
   const [actionError, setActionError] = useState('')
+
+  // `?new=1` (vindo do menu "Criar" do header e do command palette) precisa abrir o drawer
+  // mesmo numa navegação soft para a rota em que já estamos — aí o componente não remonta e um
+  // inicializador de useState nunca rodaria de novo. Depois de abrir, o parâmetro é removido da
+  // URL: senão ele seria carregado adiante por cada atualização de filtro/ordenação e reabriria
+  // o drawer num reload ou num link compartilhado.
+  useEffect(() => {
+    if (searchParams.get('new') !== '1') return
+    setDrawerOpen(true)
+    const params = new URLSearchParams(searchParams.toString())
+    params.delete('new')
+    const query = params.toString()
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+  }, [searchParams, pathname, router])
 
   function applyFilter(nextFilter: FilterState) {
     setFilter(nextFilter)

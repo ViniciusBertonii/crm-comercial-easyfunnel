@@ -1,5 +1,5 @@
 // tests/unit/contacts-list-client.test.tsx
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ContactsListClient } from '@/app/(app)/contacts/contacts-list-client'
@@ -21,10 +21,18 @@ vi.mock('@/server/bulk-actions.actions', () => ({
   bulkUpdateOwner: vi.fn(), bulkAddTag: vi.fn(), bulkRemoveTag: vi.fn(), bulkDelete: vi.fn(),
 }))
 vi.mock('@/server/saved-views.actions', () => ({ createSavedView: vi.fn() }))
+let searchParamsValue = new URLSearchParams()
+const routerReplace = vi.fn()
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: routerReplace }),
+  useSearchParams: () => searchParamsValue,
+  usePathname: () => '/contacts',
 }))
+
+beforeEach(() => {
+  searchParamsValue = new URLSearchParams()
+  routerReplace.mockClear()
+})
 
 const baseProps = {
   organizationId: 'org-1',
@@ -37,6 +45,16 @@ const baseProps = {
   initialFilter: null,
   initialSort: { field: 'created_at', direction: 'desc' as const },
 }
+
+describe('ContactsListClient — ?new=1', () => {
+  it('abre o drawer de criação e limpa o parâmetro da URL', async () => {
+    searchParamsValue = new URLSearchParams('new=1')
+    render(<ContactsListClient {...baseProps} />)
+
+    expect(await screen.findByRole('heading', { name: /novo contato/i })).toBeInTheDocument()
+    expect(routerReplace).toHaveBeenCalledWith('/contacts', { scroll: false })
+  })
+})
 
 describe('ContactsListClient', () => {
   it('renderiza os contatos recebidos', () => {
