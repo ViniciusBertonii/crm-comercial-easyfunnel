@@ -24,6 +24,7 @@ async function signIn(email: string, password: string) {
 describe('isolamento de companies entre organizações', () => {
   let clientA: ReturnType<typeof createClient>
   let clientB: ReturnType<typeof createClient>
+  let orgAId: string
   let companyAId: string
 
   beforeAll(async () => {
@@ -37,13 +38,14 @@ describe('isolamento de companies entre organizações', () => {
       org_name: 'Empresa A Org', org_slug: `comp-a-org-${suffix}`,
     })
     if (errA) throw errA
+    orgAId = (orgA as { id: string }).id
     await clientB.rpc('create_organization', {
       org_name: 'Empresa B Org', org_slug: `comp-b-org-${suffix}`,
     })
 
     const { data: company, error: errCompany } = await clientA
       .from('companies')
-      .insert({ organization_id: (orgA as { id: string }).id, name: 'Acme Ltda' })
+      .insert({ organization_id: orgAId, name: 'Acme Ltda' })
       .select()
       .single()
     if (errCompany) throw errCompany
@@ -72,7 +74,13 @@ describe('isolamento de companies entre organizações', () => {
   it('usuário B não consegue inserir empresa na organização A', async () => {
     const { error } = await clientB
       .from('companies')
-      .insert({ organization_id: companyAId, name: 'Empresa Falsa' })
+      .insert({ organization_id: orgAId, name: 'Empresa Falsa' })
     expect(error).not.toBeNull()
+  })
+
+  it('usuário B não consegue excluir a empresa da organização A', async () => {
+    await clientB.from('companies').delete().eq('id', companyAId)
+    const { data } = await clientA.from('companies').select('*').eq('id', companyAId)
+    expect(data).toHaveLength(1)
   })
 })

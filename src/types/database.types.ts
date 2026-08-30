@@ -1,11 +1,4 @@
-﻿node.exe : Connecting to db 5432
-No linha:1 caractere:1
-+ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
-+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : NotSpecified: (Connecting to db 5432:String) [], RemoteException
-    + FullyQualifiedErrorId : NativeCommandError
- 
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
