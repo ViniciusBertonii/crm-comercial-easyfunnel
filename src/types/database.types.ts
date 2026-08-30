@@ -34,6 +34,44 @@ export type Database = {
   }
   public: {
     Tables: {
+      activity_log: {
+        Row: {
+          created_at: string
+          event_type: Database["public"]["Enums"]["activity_event_type"]
+          id: string
+          organization_id: string
+          payload: Json
+          record_id: string
+          record_type: Database["public"]["Enums"]["custom_field_entity"]
+        }
+        Insert: {
+          created_at?: string
+          event_type: Database["public"]["Enums"]["activity_event_type"]
+          id?: string
+          organization_id: string
+          payload?: Json
+          record_id: string
+          record_type: Database["public"]["Enums"]["custom_field_entity"]
+        }
+        Update: {
+          created_at?: string
+          event_type?: Database["public"]["Enums"]["activity_event_type"]
+          id?: string
+          organization_id?: string
+          payload?: Json
+          record_id?: string
+          record_type?: Database["public"]["Enums"]["custom_field_entity"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_log_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       companies: {
         Row: {
           address: string | null
@@ -817,6 +855,14 @@ export type Database = {
       user_organization_ids: { Args: never; Returns: string[] }
     }
     Enums: {
+      activity_event_type:
+        | "created"
+        | "owner_changed"
+        | "tag_added"
+        | "tag_removed"
+        | "field_changed"
+        | "status_changed"
+        | "converted"
       custom_field_entity: "lead" | "contact" | "company"
       custom_field_type:
         | "text"
@@ -969,6 +1015,15 @@ export const Constants = {
   },
   public: {
     Enums: {
+      activity_event_type: [
+        "created",
+        "owner_changed",
+        "tag_added",
+        "tag_removed",
+        "field_changed",
+        "status_changed",
+        "converted",
+      ],
       custom_field_entity: ["lead", "contact", "company"],
       custom_field_type: [
         "text",
