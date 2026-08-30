@@ -57,18 +57,48 @@ function quoteForOrExpression(value: unknown): string {
   return `"${str.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 }
 
-export function applyFilterToQuery<T extends PostgrestQueryLike>(query: T, state: FilterState | null): T {
+/**
+ * Aplica um estado de filtro a uma query, descartando qualquer condição cujo `field` não esteja
+ * em `allowedFields`.
+ *
+ * A allowlist não é opcional porque `state` vem de `decodeFilterState(searchParams.filter)` — ou
+ * seja, da URL, sem nenhuma validação de que `field` é uma coluna real e filtrável. No caminho
+ * `or` isso é injeção direta: o nome do campo é interpolado cru na string da expressão da
+ * PostgREST (mesma superfície já corrigida duas vezes do lado do *valor*), e um `field` como
+ * `id.neq.0,organization_id` acrescentaria condições próprias. No caminho `and` o campo vai como
+ * argumento de `.eq()/.ilike()/...` e não é interpolado, mas um campo não validado ainda
+ * permitiria filtrar por coluna interna que não deveria ser filtrável — por isso a mesma
+ * validação vale para os dois caminhos.
+ */
+export function applyFilterToQuery<T extends PostgrestQueryLike>(
+  query: T,
+  state: FilterState | null,
+  allowedFields: readonly string[]
+): T {
   if (!state || state.conditions.length === 0) return query
 
+  const allowed = new Set(allowedFields)
+  const conditions = state.conditions.filter((c) => allowed.has(c.field))
+  if (conditions.length === 0) return query
+
   if (state.combinator === 'and') {
-    return state.conditions.reduce((q, c) => {
+    return conditions.reduce((q, c) => {
       const method = OPERATOR_TO_METHOD[c.operator] ?? 'eq'
       return q[method](c.field, filterValue(c.operator, c.value)) as T
     }, query)
   }
 
-  const expr = state.conditions
+  const expr = conditions
     .map((c) => `${c.field}.${OPERATOR_TO_METHOD[c.operator] ?? 'eq'}.${quoteForOrExpression(filterValue(c.operator, c.value))}`)
     .join(',')
   return query.or(expr) as T
+}
+
+/**
+ * Valida o campo de ordenação vindo da URL contra as colunas ordenáveis da tela. `.order()` recebe
+ * o nome da coluna como string e um valor arbitrário devolveria um 400 da PostgREST (ou ordenaria
+ * por uma coluna interna); cai para `created_at`, o padrão de todas as listas.
+ */
+export function resolveSortField(field: string | undefined, sortableFields: readonly string[]): string {
+  return field && sortableFields.includes(field) ? field : 'created_at'
 }

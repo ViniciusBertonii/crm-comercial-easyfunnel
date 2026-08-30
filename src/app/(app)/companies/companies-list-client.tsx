@@ -32,6 +32,9 @@ export const FILTERABLE_FIELDS: FilterableField[] = [
   { key: 'segment', label: 'Segmento', type: 'text' },
 ]
 
+/** Colunas que a tabela permite ordenar — usada também para validar o `sort` vindo da URL. */
+export const SORTABLE_FIELDS = BASE_COLUMNS.filter((c) => c.sortable).map((c) => c.key)
+
 const DEFAULT_COLUMN_STATE: ColumnState = {
   visible: ['name', 'domain', 'segment', 'tags'], order: ['name', 'domain', 'segment', 'tags'], widths: {},
 }

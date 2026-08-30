@@ -36,7 +36,7 @@ const BASE_COLUMNS: Omit<ColumnConfig, 'render'>[] = [
   { key: 'tags', label: 'Tags' },
 ]
 
-const FILTERABLE_FIELDS: FilterableField[] = [
+export const FILTERABLE_FIELDS: FilterableField[] = [
   { key: 'name', label: 'Nome', type: 'text' },
   { key: 'email', label: 'E-mail', type: 'text' },
   {
@@ -51,6 +51,9 @@ const FILTERABLE_FIELDS: FilterableField[] = [
     ],
   },
 ]
+
+/** Colunas que a tabela permite ordenar — usada também para validar o `sort` vindo da URL. */
+export const SORTABLE_FIELDS = BASE_COLUMNS.filter((c) => c.sortable).map((c) => c.key)
 
 const DEFAULT_COLUMN_STATE: ColumnState = {
   visible: ['name', 'email', 'phone', 'status', 'temperature', 'tags'],

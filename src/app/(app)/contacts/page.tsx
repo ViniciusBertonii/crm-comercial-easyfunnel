@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
-import { decodeFilterState, applyFilterToQuery } from '@/lib/filter-state'
-import { ContactsListClient } from './contacts-list-client'
+import { decodeFilterState, applyFilterToQuery, resolveSortField } from '@/lib/filter-state'
+import { ContactsListClient, FILTERABLE_FIELDS, SORTABLE_FIELDS } from './contacts-list-client'
 
 export default async function ContactsPage({
   searchParams,
@@ -16,13 +16,18 @@ export default async function ContactsPage({
   const organizationId = membership!.organization_id
 
   const filterState = decodeFilterState(params.filter)
-  const [sortField, sortDir] = (params.sort ?? 'created_at:desc').split(':') as [string, 'asc' | 'desc']
+  // `sort` e `filter` vêm da URL: o campo de ordenação é validado contra as colunas ordenáveis
+  // da tela (senão `.order()` recebe uma coluna arbitrária) e as condições de filtro contra
+  // FILTERABLE_FIELDS, dentro de applyFilterToQuery.
+  const [rawSortField, rawSortDir] = (params.sort ?? 'created_at:desc').split(':')
+  const sortField = resolveSortField(rawSortField, SORTABLE_FIELDS)
+  const sortDir: 'asc' | 'desc' = rawSortDir === 'asc' ? 'asc' : 'desc'
 
   let query = supabase
     .from('contacts')
     .select('*, contact_tags(tag_id, tags(id, name, color))')
     .eq('organization_id', organizationId)
-  query = applyFilterToQuery(query as never, filterState) as typeof query
+  query = applyFilterToQuery(query as never, filterState, FILTERABLE_FIELDS.map((f) => f.key)) as typeof query
   const { data: contactsRaw } = await query.order(sortField, { ascending: sortDir === 'asc' })
 
   const contacts = (contactsRaw ?? []).map((contact) => ({
