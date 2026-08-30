@@ -72,4 +72,23 @@ describe('TagPicker', () => {
     expect(onCreateTag).toHaveBeenCalledWith('Novo Lote')
     expect(onAttach).toHaveBeenCalledWith('t3')
   })
+
+  it('erro ao criar tag mostra mensagem e não chama onAttach', async () => {
+    const onCreateTag = vi.fn().mockRejectedValue(new Error('falhou'))
+    const onAttach = vi.fn()
+    render(
+      <TagPicker
+        availableTags={availableTags}
+        attachedTagIds={[]}
+        onAttach={onAttach}
+        onDetach={vi.fn()}
+        onCreateTag={onCreateTag}
+      />
+    )
+    await userEvent.click(screen.getByRole('button', { name: /adicionar tag/i }))
+    await userEvent.type(screen.getByPlaceholderText('Buscar ou criar tag...'), 'Novo Lote')
+    await userEvent.click(screen.getByRole('option', { name: /criar tag "novo lote"/i }))
+    expect(await screen.findByText('Não foi possível criar a tag.')).toBeInTheDocument()
+    expect(onAttach).not.toHaveBeenCalled()
+  })
 })

@@ -16,6 +16,7 @@ export function TagPicker({
   onCreateTag: (name: string) => Promise<Tag>
 }) {
   const [query, setQuery] = useState('')
+  const [createError, setCreateError] = useState<string | null>(null)
   const attached = availableTags.filter((t) => attachedTagIds.includes(t.id))
   const matches = availableTags.filter(
     (t) => !attachedTagIds.includes(t.id) && t.name.toLowerCase().includes(query.toLowerCase())
@@ -25,9 +26,14 @@ export function TagPicker({
   async function handleCreate() {
     const name = query.trim()
     if (!name) return
-    const tag = await onCreateTag(name)
-    onAttach(tag.id)
-    setQuery('')
+    setCreateError(null)
+    try {
+      const tag = await onCreateTag(name)
+      onAttach(tag.id)
+      setQuery('')
+    } catch {
+      setCreateError('Não foi possível criar a tag.')
+    }
   }
 
   return (
@@ -56,6 +62,7 @@ export function TagPicker({
             placeholder="Buscar ou criar tag..."
             className="mb-2 w-full rounded-md border border-gray-200 px-2 py-1 text-sm"
           />
+          {createError && <p className="mb-2 text-xs text-danger-600">{createError}</p>}
           <ul role="listbox" className="max-h-48 space-y-1 overflow-y-auto">
             {matches.map((tag) => (
               <li key={tag.id}>
