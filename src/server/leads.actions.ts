@@ -51,3 +51,16 @@ export async function checkDuplicates(
     return { ok: false, message: error instanceof Error ? error.message : 'Erro desconhecido.' }
   }
 }
+
+type Contact = Database['public']['Tables']['contacts']['Row']
+
+export async function convertLeadToContact(leadId: string): Promise<ActionResult<Contact>> {
+  try {
+    const supabase = await createClient()
+    const { data, error } = await supabase.rpc('convert_lead_to_contact', { p_lead_id: leadId })
+    if (error) throw new Error(error.message)
+    return { ok: true, data: data as Contact }
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : 'Erro desconhecido.' }
+  }
+}

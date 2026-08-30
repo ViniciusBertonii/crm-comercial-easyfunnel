@@ -1,0 +1,194 @@
+'use client'
+
+import { useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+} from '@/components/ui/dialog'
+import { Timeline } from '@/components/timeline/timeline'
+import { CustomFieldsPanel } from '@/components/custom-fields/custom-fields-panel'
+import { TagPicker } from '@/components/tags/tag-picker'
+import { convertLeadToContact, updateLead } from '@/server/leads.actions'
+import { createNote, deleteNote, togglePinNote } from '@/server/notes.actions'
+import { upsertCustomFieldValue } from '@/server/custom-fields.actions'
+import { createTag, attachTag, detachTag } from '@/server/tags.actions'
+import type { CustomFieldDefinitionLike } from '@/components/custom-fields/custom-field-input'
+
+type Tag = { id: string; name: string; color: string }
+type Lead = {
+  id: string; name: string; email: string | null; phone: string | null
+  company: { id: string; name: string } | null
+  status: string; temperature: string; converted_contact_id: string | null; tags: Tag[]
+}
+
+export function LeadDetailClient({
+  organizationId, currentUserId, lead, availableTags, activityLog, notes, customFieldDefinitions, customFieldValues,
+}: {
+  organizationId: string
+  currentUserId: string
+  lead: Lead
+  availableTags: Tag[]
+  activityLog: { id: string; event_type: string; payload: Record<string, unknown>; created_at: string }[]
+  notes: { id: string; content: string; author_name: string; pinned: boolean; created_at: string }[]
+  customFieldDefinitions: (CustomFieldDefinitionLike & { id: string })[]
+  customFieldValues: { definition_id: string; value: unknown }[]
+}) {
+  const router = useRouter()
+  const [convertOpen, setConvertOpen] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
+  const [name, setName] = useState(lead.name)
+  const [email, setEmail] = useState(lead.email ?? '')
+  const [phone, setPhone] = useState(lead.phone ?? '')
+  const [actionError, setActionError] = useState('')
+
+  async function handleConvert() {
+    const result = await convertLeadToContact(lead.id)
+    setConvertOpen(false)
+    if (!result.ok) { setActionError(result.message); return }
+    setActionError('')
+    router.push(`/contacts/${result.data.id}`)
+  }
+
+  async function handleSaveEdit() {
+    const result = await updateLead(lead.id, { name, email: email || undefined, phone: phone || undefined })
+    if (!result.ok) { setActionError(result.message); return }
+    setIsEditing(false)
+    setActionError('')
+    router.refresh()
+  }
+
+  async function handleCreateTagAndAttach(tagName: string) {
+    const result = await createTag(organizationId, tagName)
+    if (!result.ok) throw new Error(result.message)
+    return result.data
+  }
+
+  return (
+    <div className="grid grid-cols-3 gap-6">
+      <div className="col-span-2 space-y-4">
+        <div className="flex items-start justify-between">
+          <div>
+            {isEditing ? (
+              <div className="space-y-2">
+                <label htmlFor="edit-name" className="block text-xs text-gray-500">Nome</label>
+                <input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-lg font-semibold" />
+                <label htmlFor="edit-email" className="block text-xs text-gray-500">E-mail</label>
+                <input id="edit-email" value={email} onChange={(e) => setEmail(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
+                <label htmlFor="edit-phone" className="block text-xs text-gray-500">Telefone</label>
+                <input id="edit-phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
+                <button type="button" onClick={handleSaveEdit} className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-white">Salvar</button>
+              </div>
+            ) : (
+              <>
+                <h1 className="text-lg font-semibold text-gray-900">{lead.name}</h1>
+                {lead.company && (
+                  <Link href={`/companies/${lead.company.id}`} className="text-sm text-gray-500 hover:underline">{lead.company.name}</Link>
+                )}
+                <p className="text-sm text-gray-500">{lead.email} · {lead.phone}</p>
+              </>
+            )}
+            <div className="mt-2">
+              <TagPicker
+                availableTags={availableTags}
+                attachedTagIds={lead.tags.map((t) => t.id)}
+                onAttach={async (tagId) => {
+                  const result = await attachTag('lead', lead.id, tagId)
+                  if (!result.ok) { setActionError(result.message); return }
+                  setActionError('')
+                  router.refresh()
+                }}
+                onDetach={async (tagId) => {
+                  const result = await detachTag('lead', lead.id, tagId)
+                  if (!result.ok) { setActionError(result.message); return }
+                  setActionError('')
+                  router.refresh()
+                }}
+                onCreateTag={handleCreateTagAndAttach}
+              />
+            </div>
+            {actionError && <p className="mt-1 text-xs text-danger-600">{actionError}</p>}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button type="button" disabled title="Em breve" className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-400">Ligar</button>
+            <button type="button" disabled title="Em breve" className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-400">Agendar</button>
+            <button type="button" onClick={() => setIsEditing((v) => !v)} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+              {isEditing ? 'Cancelar' : 'Editar'}
+            </button>
+            {lead.converted_contact_id ? (
+              <Link href={`/contacts/${lead.converted_contact_id}`} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+                Ver contato convertido
+              </Link>
+            ) : (
+              <button type="button" onClick={() => setConvertOpen(true)} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+                Converter em contato
+              </button>
+            )}
+          </div>
+        </div>
+
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-gray-700">Negócios</h2>
+          <p className="rounded-lg border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">Nenhum negócio ainda.</p>
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-gray-700">Histórico</h2>
+          <Timeline
+            activityLog={activityLog}
+            notes={notes}
+            onAddNote={async (content) => {
+              const result = await createNote(organizationId, 'lead', lead.id, currentUserId, content)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+            onDeleteNote={async (noteId) => {
+              const result = await deleteNote(noteId)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+            onTogglePin={async (noteId, pinned) => {
+              const result = await togglePinNote(noteId, pinned)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+          />
+        </section>
+      </div>
+
+      <div className="space-y-4">
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-gray-700">Campos personalizados</h2>
+          <CustomFieldsPanel
+            definitions={customFieldDefinitions}
+            values={customFieldValues}
+            onSave={async (definitionId, value) => {
+              const result = await upsertCustomFieldValue(organizationId, definitionId, lead.id, value)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+          />
+        </section>
+      </div>
+
+      <Dialog open={convertOpen} onOpenChange={setConvertOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Converter {lead.name} em contato?</DialogTitle>
+            <DialogDescription>O lead fica marcado como convertido e um novo contato é criado com os mesmos dados.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <button type="button" onClick={handleConvert} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+              Confirmar conversão
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

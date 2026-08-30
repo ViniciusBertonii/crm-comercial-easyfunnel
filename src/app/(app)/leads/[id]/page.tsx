@@ -1,0 +1,53 @@
+import { notFound } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+import { LeadDetailClient } from './lead-detail-client'
+
+export default async function LeadDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  const { data: lead } = await supabase
+    .from('leads')
+    .select('*, companies(id, name), lead_tags(tags(id, name, color))')
+    .eq('id', id)
+    .maybeSingle()
+
+  if (!lead) notFound()
+
+  const { data: membership } = await supabase
+    .from('memberships').select('organization_id').eq('user_id', user!.id).limit(1).maybeSingle()
+  const organizationId = membership!.organization_id
+
+  const { data: tags } = await supabase.from('tags').select('*').eq('organization_id', organizationId).order('name')
+  const { data: activityLog } = await supabase
+    .from('activity_log').select('*').eq('record_id', id).order('created_at', { ascending: false })
+  const { data: notesRaw } = await supabase
+    .from('notes').select('*, profiles(full_name, email)').eq('record_id', id).order('created_at', { ascending: false })
+  const { data: customFieldDefinitions } = await supabase
+    .from('custom_field_definitions').select('*').eq('organization_id', organizationId).eq('entity_type', 'lead').order('position')
+  const { data: customFieldValues } = await supabase.from('custom_field_values').select('*').eq('record_id', id)
+
+  const notes = (notesRaw ?? []).map((note) => {
+    const profile = note.profiles as unknown as { full_name: string | null; email: string }
+    return { id: note.id, content: note.content, author_name: profile.full_name ?? profile.email, pinned: note.pinned, created_at: note.created_at }
+  })
+
+  return (
+    <LeadDetailClient
+      organizationId={organizationId}
+      currentUserId={user!.id}
+      lead={{
+        id: lead.id, name: lead.name, email: lead.email, phone: lead.phone,
+        company: lead.companies as unknown as { id: string; name: string } | null,
+        status: lead.status, temperature: lead.temperature, converted_contact_id: lead.converted_contact_id,
+        tags: (lead.lead_tags ?? []).map((lt: { tags: unknown }) => lt.tags) as never,
+      }}
+      availableTags={tags ?? []}
+      activityLog={(activityLog ?? []) as never}
+      notes={notes}
+      customFieldDefinitions={(customFieldDefinitions ?? []) as never}
+      customFieldValues={customFieldValues ?? []}
+    />
+  )
+}
