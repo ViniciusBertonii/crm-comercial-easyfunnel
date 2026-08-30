@@ -27,8 +27,9 @@ export async function updateNoteWithClient(supabase: SupabaseClient<Database>, n
 }
 
 export async function deleteNoteWithClient(supabase: SupabaseClient<Database>, noteId: string) {
-  const { error } = await supabase.from('notes').delete().eq('id', noteId)
+  const { data, error } = await supabase.from('notes').delete().eq('id', noteId).select()
   if (error) throw new Error('Não foi possível excluir a nota.')
+  if (!data || data.length === 0) throw new Error('Nota não encontrada.')
 }
 
 export async function togglePinNoteWithClient(supabase: SupabaseClient<Database>, noteId: string, pinned: boolean) {
