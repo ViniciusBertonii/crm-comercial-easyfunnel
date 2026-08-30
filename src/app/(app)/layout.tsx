@@ -21,7 +21,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex h-screen bg-gray-25">
       <Sidebar />
       <div className="flex flex-1 flex-col overflow-hidden">
-        <Header userEmail={user.email!} organizationName={memberships[0].organizations?.name ?? ''} />
+        <Header
+          userEmail={user.email!}
+          organizationName={memberships[0].organizations?.name ?? ''}
+          organizationId={memberships[0].organization_id}
+        />
         <main className="flex-1 overflow-y-auto p-6">{children}</main>
       </div>
       <CommandPalette />
