@@ -1,0 +1,46 @@
+import { createClient } from '@/lib/supabase/server'
+import { InviteMemberForm } from '@/components/settings/invite-member-form'
+
+export default async function SettingsPage() {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  const { data: membership } = await supabase
+    .from('memberships')
+    .select('organization_id, role, organizations(id, name)')
+    .eq('user_id', user!.id)
+    .single()
+
+  const { data: members } = await supabase
+    .from('memberships')
+    .select('id, role, profiles(email, full_name)')
+    .eq('organization_id', membership!.organization_id)
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-8">
+      <section>
+        <h1 className="text-lg font-semibold text-gray-900">{membership?.organizations?.name}</h1>
+        <p className="text-sm text-gray-500">Sua função: {membership?.role}</p>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-sm font-semibold text-gray-700">Membros</h2>
+        <ul className="divide-y divide-gray-100">
+          {members?.map((member) => (
+            <li key={member.id} className="flex items-center justify-between py-2 text-sm">
+              <span>{member.profiles?.full_name ?? member.profiles?.email}</span>
+              <span className="text-gray-500">{member.role}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {membership?.role === 'admin' && (
+        <section>
+          <h2 className="mb-3 text-sm font-semibold text-gray-700">Convidar membro</h2>
+          <InviteMemberForm organizationId={membership.organization_id} />
+        </section>
+      )}
+    </div>
+  )
+}
