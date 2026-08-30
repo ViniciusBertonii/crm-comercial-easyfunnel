@@ -3498,6 +3498,265 @@ git commit -m "feat: server actions de bulk operations"
 
 ---
 
+## Task 15b: Correção cross-cutting — trigger de activity_log falha ao excluir registro com tag anexada
+
+**Contexto (por que esta task existe):** a review da Task 15 descobriu um bug real e já presente em
+código mesclado (Task 10, `deleteLeadWithClient`/`deleteContactWithClient`/`deleteCompanyWithClient`
+em `src/server/leads.ts`/`contacts.ts`/`companies.ts`): excluir um lead/contato/empresa que tem
+qualquer tag anexada falha com violação de `NOT NULL` em `activity_log.organization_id`. Causa raiz:
+o `ON DELETE CASCADE` das FKs de `lead_tags`/`contact_tags`/`company_tags` para
+`leads`/`contacts`/`companies` (`supabase/migrations/20260830140300_tags.sql`) dispara os triggers
+`log_lead_tag_activity`/`log_contact_tag_activity`/`log_company_tag_activity`
+(`supabase/migrations/20260830140600_activity_log.sql`) num momento em que a linha pai já não é
+visível para o `select organization_id from leads where id = old.lead_id` dentro do próprio
+trigger (comportamento documentado do Postgres: a ação RI de cascade roda como sub-comando após a
+linha pai já ter sido removida do heap) — `org_id` vem `NULL`, e o `insert into activity_log`
+seguinte viola a constraint. A Task 15 contornou isso só no bulk-delete (deletando as junções antes
+dos registros, em duas chamadas separadas — não atômico); esta task corrige a causa raiz no
+trigger, o que também resolve o bug já ativo nas 3 funções de delete de entidade única da Task 10
+sem precisar tocar nelas.
+
+**Files:**
+- Create: `supabase/migrations/20260830140900_fix_tag_activity_cascade_delete.sql`
+- Modify: `src/server/bulk-actions.ts` (reverter `bulkDeleteWithClient` para a query única do brief
+  original da Task 15 — o workaround de duas etapas deixa de ser necessário)
+- Modify: `tests/integration/bulk-actions.test.ts` (tornar deliberado o teste que hoje só cobre o
+  cenário por acidente de ordem de execução)
+- Create: `tests/integration/delete-cascade-tags.test.ts` (teste de regressão para as 3 funções de
+  delete de entidade única da Task 10, que hoje não têm nenhum teste cobrindo delete)
+
+**Interfaces:**
+- Consumes: `deleteLeadWithClient`/`deleteContactWithClient`/`deleteCompanyWithClient` (Task 10),
+  `bulkDeleteWithClient` (Task 15), `createTagWithClient`/`attachTagWithClient` (Task 11).
+- Produces: nada novo — só corrige comportamento existente. Nenhuma assinatura muda.
+
+- [ ] **Step 1: Escrever o teste de regressão (falha primeiro, contra o código atual)**
+
+```ts
+// tests/integration/delete-cascade-tags.test.ts
+import { describe, it, expect, beforeAll } from 'vitest'
+import { createClient } from '@supabase/supabase-js'
+import { deleteLeadWithClient } from '@/server/leads'
+import { deleteContactWithClient } from '@/server/contacts'
+import { deleteCompanyWithClient } from '@/server/companies'
+import { createTagWithClient, attachTagWithClient } from '@/server/tags'
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
+const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
+const admin = createClient(url, serviceKey)
+
+async function createConfirmedUser(email: string, password: string) {
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
+  if (error) throw error
+  return data.user!
+}
+
+async function signIn(email: string, password: string) {
+  const client = createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  const { error } = await client.auth.signInWithPassword({ email, password })
+  if (error) throw error
+  return client
+}
+
+describe('excluir registro com tag anexada não viola activity_log.organization_id', () => {
+  let clientA: ReturnType<typeof createClient>
+  let orgAId: string
+  let tagId: string
+
+  beforeAll(async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`delcascade-a-${suffix}@teste.local`, 'senha-teste-123')
+    clientA = await signIn(`delcascade-a-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: orgA, error } = await clientA.rpc('create_organization', {
+      org_name: 'DelCascade Org', org_slug: `delcascade-org-${suffix}`,
+    })
+    if (error) throw error
+    orgAId = (orgA as { id: string }).id
+    const tag = await createTagWithClient(clientA as never, orgAId, 'Tag Cascade')
+    tagId = tag.id
+  })
+
+  it('exclui um lead com tag anexada sem erro', async () => {
+    const { data: lead } = await clientA.from('leads').insert({ organization_id: orgAId, name: 'Lead Cascade' }).select().single()
+    await attachTagWithClient(clientA as never, 'lead', lead!.id, tagId)
+    await expect(deleteLeadWithClient(clientA as never, lead!.id)).resolves.not.toThrow()
+  })
+
+  it('exclui um contato com tag anexada sem erro', async () => {
+    const { data: contact } = await clientA.from('contacts').insert({ organization_id: orgAId, name: 'Contato Cascade' }).select().single()
+    await attachTagWithClient(clientA as never, 'contact', contact!.id, tagId)
+    await expect(deleteContactWithClient(clientA as never, contact!.id)).resolves.not.toThrow()
+  })
+
+  it('exclui uma empresa com tag anexada sem erro', async () => {
+    const { data: company } = await clientA.from('companies').insert({ organization_id: orgAId, name: 'Empresa Cascade' }).select().single()
+    await attachTagWithClient(clientA as never, 'company', company!.id, tagId)
+    await expect(deleteCompanyWithClient(clientA as never, company!.id)).resolves.not.toThrow()
+  })
+})
+```
+
+- [ ] **Step 2: Confirmar que falha**
+
+Run: `npm run test -- tests/integration/delete-cascade-tags.test.ts`
+Expected: FAIL — as 3 asserções `resolves.not.toThrow()` devem rejeitar, com mensagem de erro do
+Postgres mencionando violação de `not-null constraint` em `activity_log.organization_id` (o erro
+genérico em português das `*WithClient` mascara isso, mas a promise deve rejeitar).
+
+- [ ] **Step 3: Criar a migration com o fix**
+
+```sql
+-- supabase/migrations/20260830140900_fix_tag_activity_cascade_delete.sql
+-- Quando um lead/contato/empresa é excluído e tem tags anexadas, o ON DELETE CASCADE das FKs de
+-- lead_tags/contact_tags/company_tags dispara estes triggers num momento em que a linha pai já
+-- não é visível para o SELECT abaixo (comportamento documentado do Postgres: a ação de cascade
+-- roda como sub-comando após a linha pai já ter sido removida do heap). org_id vem NULL e o INSERT
+-- em activity_log violava a constraint NOT NULL. Corrigido pulando o registro do evento nesse caso
+-- específico — o registro pai inteiro está sendo excluído, então não há timeline para mostrar esse
+-- evento de qualquer forma.
+
+create or replace function public.log_lead_tag_activity()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  org_id uuid;
+begin
+  if TG_OP = 'INSERT' then
+    select organization_id into org_id from leads where id = new.lead_id;
+    insert into activity_log (organization_id, record_type, record_id, event_type, payload)
+    values (org_id, 'lead', new.lead_id, 'tag_added', jsonb_build_object('actor_id', auth.uid(), 'tag_id', new.tag_id));
+    return new;
+  end if;
+
+  select organization_id into org_id from leads where id = old.lead_id;
+  if org_id is not null then
+    insert into activity_log (organization_id, record_type, record_id, event_type, payload)
+    values (org_id, 'lead', old.lead_id, 'tag_removed', jsonb_build_object('actor_id', auth.uid(), 'tag_id', old.tag_id));
+  end if;
+  return old;
+end;
+$$;
+
+create or replace function public.log_contact_tag_activity()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  org_id uuid;
+begin
+  if TG_OP = 'INSERT' then
+    select organization_id into org_id from contacts where id = new.contact_id;
+    insert into activity_log (organization_id, record_type, record_id, event_type, payload)
+    values (org_id, 'contact', new.contact_id, 'tag_added', jsonb_build_object('actor_id', auth.uid(), 'tag_id', new.tag_id));
+    return new;
+  end if;
+
+  select organization_id into org_id from contacts where id = old.contact_id;
+  if org_id is not null then
+    insert into activity_log (organization_id, record_type, record_id, event_type, payload)
+    values (org_id, 'contact', old.contact_id, 'tag_removed', jsonb_build_object('actor_id', auth.uid(), 'tag_id', old.tag_id));
+  end if;
+  return old;
+end;
+$$;
+
+create or replace function public.log_company_tag_activity()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  org_id uuid;
+begin
+  if TG_OP = 'INSERT' then
+    select organization_id into org_id from companies where id = new.company_id;
+    insert into activity_log (organization_id, record_type, record_id, event_type, payload)
+    values (org_id, 'company', new.company_id, 'tag_added', jsonb_build_object('actor_id', auth.uid(), 'tag_id', new.tag_id));
+    return new;
+  end if;
+
+  select organization_id into org_id from companies where id = old.company_id;
+  if org_id is not null then
+    insert into activity_log (organization_id, record_type, record_id, event_type, payload)
+    values (org_id, 'company', old.company_id, 'tag_removed', jsonb_build_object('actor_id', auth.uid(), 'tag_id', old.tag_id));
+  end if;
+  return old;
+end;
+$$;
+```
+
+Aplicar com `npx supabase db reset` (roda todas as migrations do zero, incluindo esta).
+
+- [ ] **Step 4: Rodar o teste de regressão**
+
+Run: `npm run test -- tests/integration/delete-cascade-tags.test.ts`
+Expected: PASS (3/3)
+
+- [ ] **Step 5: Reverter `bulkDeleteWithClient` para a query única (o workaround não é mais necessário)**
+
+Em `src/server/bulk-actions.ts`, substitua a versão de duas etapas por:
+
+```ts
+export async function bulkDeleteWithClient(
+  supabase: SupabaseClient<Database>,
+  entityType: EntityType,
+  ids: string[]
+) {
+  const table = tableForEntity(entityType)
+  const { error } = await supabase.from(table).delete().in('id', ids)
+  if (error) throw new Error('Não foi possível excluir os registros selecionados.')
+}
+```
+
+- [ ] **Step 6: Tornar deliberado o teste de bulk-delete com tag**
+
+Em `tests/integration/bulk-actions.test.ts`, o teste `'exclui vários leads de uma vez'` hoje só
+exercita o cenário de leads com tag anexada por acidente (o teste anterior deixa `lead_tags` sem
+limpar). Adicione um comentário e uma chamada explícita de `bulkAddTagWithClient` logo antes do
+delete, para que a cobertura não dependa da ordem dos testes:
+
+```ts
+  it('exclui vários leads de uma vez, mesmo com tags anexadas', async () => {
+    // Regressão: cascade delete de lead_tags não pode violar activity_log.organization_id
+    // (ver supabase/migrations/20260830140900_fix_tag_activity_cascade_delete.sql).
+    await bulkAddTagWithClient(clientA as never, 'lead', leadIds, tagId)
+    await bulkDeleteWithClient(clientA as never, 'lead', leadIds)
+    const { data } = await clientA.from('leads').select('*').in('id', leadIds)
+    expect(data).toEqual([])
+  })
+```
+
+- [ ] **Step 7: Rodar toda a suíte de testes**
+
+Run: `npm run test`
+Expected: PASS — todos os testes, incluindo `bulk-actions.test.ts`, `delete-cascade-tags.test.ts`, e
+todos os testes de schema/RLS das Tasks 1-9 que não devem ser afetados por esta mudança (o guard
+`if org_id is not null` só muda comportamento no caminho de cascade, o caminho normal de
+tag_added/tag_removed continua idêntico).
+
+- [ ] **Step 8: Rodar `tsc --noEmit`**
+
+Run: `npx tsc --noEmit -p tsconfig.json`
+Expected: zero erros
+
+- [ ] **Step 9: Commit**
+
+```bash
+git add supabase/migrations/20260830140900_fix_tag_activity_cascade_delete.sql src/server/bulk-actions.ts tests/integration/bulk-actions.test.ts tests/integration/delete-cascade-tags.test.ts
+git commit -m "fix: trigger de activity_log nao falha mais ao excluir registro com tag anexada (cascade)"
+```
+
+---
+
 ## Task 16: Componente `<EntityTable>` (ordenar, mostrar/ocultar/reordenar/redimensionar coluna, seleção)
 
 **Files:**
