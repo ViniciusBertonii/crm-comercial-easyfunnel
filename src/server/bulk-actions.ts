@@ -45,15 +45,7 @@ export async function bulkDeleteWithClient(
   entityType: EntityType,
   ids: string[]
 ) {
-  const junction = tagJunctionForEntity(entityType)
-  const column = tagColumnForEntity(entityType)
   const table = tableForEntity(entityType)
-
-  // First, delete all tags for these records to prevent cascade delete issues with activity_log triggers
-  const { error: tagError } = await supabase.from(junction).delete().in(column, ids)
-  if (tagError) throw new Error('Não foi possível excluir os registros selecionados.')
-
-  // Then delete the records
   const { error } = await supabase.from(table).delete().in('id', ids)
   if (error) throw new Error('Não foi possível excluir os registros selecionados.')
 }

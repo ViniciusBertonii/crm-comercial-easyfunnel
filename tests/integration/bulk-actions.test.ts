@@ -79,7 +79,10 @@ describe('bulk actions: trocar responsável, tag, excluir', () => {
     expect(data).toHaveLength(3)
   })
 
-  it('exclui vários leads de uma vez', async () => {
+  it('exclui vários leads de uma vez, mesmo com tags anexadas', async () => {
+    // Regressão: cascade delete de lead_tags não pode violar activity_log.organization_id
+    // (ver supabase/migrations/20260830140900_fix_tag_activity_cascade_delete.sql).
+    await bulkAddTagWithClient(clientA as never, 'lead', leadIds, tagId)
     await bulkDeleteWithClient(clientA as never, 'lead', leadIds)
     const { data } = await clientA.from('leads').select('*').in('id', leadIds)
     expect(data).toEqual([])
