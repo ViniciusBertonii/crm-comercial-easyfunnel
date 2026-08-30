@@ -11,6 +11,12 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      // 'server-only' é um marcador de bundler (Next.js webpack/turbopack); fora desse
+      // bundler (aqui, Vite/Vitest) ele sempre resolve para a variante que lança erro,
+      // já que a condição de export 'react-server' nunca é setada. Os testes de
+      // integração importam módulos de servidor de verdade (não passam por RSC), então
+      // apontamos para o shim vazio que o próprio pacote expõe para esse cenário.
+      'server-only': path.resolve(__dirname, 'node_modules/server-only/empty.js'),
     },
   },
   test: {

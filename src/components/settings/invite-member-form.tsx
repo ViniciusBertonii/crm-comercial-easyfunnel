@@ -21,13 +21,13 @@ export function InviteMemberForm({ organizationId }: { organizationId: string })
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     startTransition(async () => {
-      try {
-        await inviteMember(organizationId, email, role)
-        setFeedback(`Convite enviado para ${email}.`)
-        setEmail('')
-      } catch (error) {
-        setFeedback(error instanceof Error ? error.message : 'Erro ao enviar convite.')
+      const result = await inviteMember(organizationId, email, role)
+      if (!result.ok) {
+        setFeedback(result.message)
+        return
       }
+      setFeedback(`Convite enviado para ${email}.`)
+      setEmail('')
     })
   }
 

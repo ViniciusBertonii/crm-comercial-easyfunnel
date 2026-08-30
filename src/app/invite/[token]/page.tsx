@@ -24,14 +24,14 @@ export default function AcceptInvitationPage() {
       }
 
       setStatus('accepting')
-      try {
-        await acceptInvitation(token)
-        setStatus('accepted')
-        setTimeout(() => router.push('/'), 1500)
-      } catch (error) {
+      const result = await acceptInvitation(token)
+      if (!result.ok) {
         setStatus('error')
-        setErrorMessage(error instanceof Error ? error.message : 'Erro desconhecido.')
+        setErrorMessage(result.message)
+        return
       }
+      setStatus('accepted')
+      setTimeout(() => router.push('/'), 1500)
     }
 
     run()

@@ -28,7 +28,7 @@ describe('AcceptInvitationPage', () => {
 
   it('aceita o convite e redireciona quando ha sessao', async () => {
     getUser.mockResolvedValue({ data: { user: { id: 'user-1' } } })
-    acceptInvitation.mockResolvedValue({ organization_id: 'org-1', role: 'vendedor' })
+    acceptInvitation.mockResolvedValue({ ok: true, data: { organization_id: 'org-1', role: 'vendedor' } })
     render(<AcceptInvitationPage />)
     await waitFor(() => expect(acceptInvitation).toHaveBeenCalledWith('abc-token'))
     expect(await screen.findByText(/convite aceito/i)).toBeInTheDocument()

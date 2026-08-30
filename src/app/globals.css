@@ -27,8 +27,8 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
   --color-accent: #0f766e;
+  --color-accent-foreground: #ffffff;
   --color-accent-hover: #0c5f58;
   --color-accent-press: #0a4f49;
   --color-accent-soft: #edf5f3;

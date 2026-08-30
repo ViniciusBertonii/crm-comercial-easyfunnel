@@ -5,16 +5,20 @@ export default async function SettingsPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  const { data: membership } = await supabase
+  const { data: memberships } = await supabase
     .from('memberships')
     .select('organization_id, role, organizations(id, name)')
     .eq('user_id', user!.id)
-    .single()
+    .order('created_at', { ascending: true })
 
-  const { data: members } = await supabase
-    .from('memberships')
-    .select('id, role, profiles(email, full_name)')
-    .eq('organization_id', membership!.organization_id)
+  const membership = memberships?.[0] ?? null
+
+  const { data: members } = membership
+    ? await supabase
+        .from('memberships')
+        .select('id, role, profiles(email, full_name)')
+        .eq('organization_id', membership.organization_id)
+    : { data: null }
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">

@@ -21,8 +21,8 @@ vi.mock('@/server/invitations.actions', () => ({ inviteMember: vi.fn() }))
 
 describe('OnboardingFlow', () => {
   it('percorre organizacao -> pipeline -> pula o convite e vai para a home', async () => {
-    createOrganization.mockResolvedValue({ id: 'org-1', name: 'Steel Fit', slug: 'steel-fit' })
-    createDefaultPipeline.mockResolvedValue({ id: 'pipeline-1' })
+    createOrganization.mockResolvedValue({ ok: true, data: { id: 'org-1', name: 'Steel Fit', slug: 'steel-fit' } })
+    createDefaultPipeline.mockResolvedValue({ ok: true, data: { id: 'pipeline-1' } })
 
     render(<OnboardingFlow />)
 

@@ -4,6 +4,11 @@ import { useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 
+function safeRedirect(value: string | null): string {
+  if (!value || !value.startsWith('/') || value.startsWith('//')) return '/'
+  return value
+}
+
 export function LoginForm() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -26,14 +31,14 @@ export function LoginForm() {
       return
     }
 
-    router.push(searchParams.get('redirect') ?? '/')
+    router.push(safeRedirect(searchParams.get('redirect')))
   }
 
   async function handleGoogleSignIn() {
     const supabase = createClient()
     await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}${searchParams.get('redirect') ?? '/'}` },
+      options: { redirectTo: `${window.location.origin}${safeRedirect(searchParams.get('redirect'))}` },
     })
   }
 

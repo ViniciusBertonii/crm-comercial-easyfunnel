@@ -11,7 +11,7 @@ vi.mock('@/server/invitations.actions', () => ({
 
 describe('InviteMemberForm', () => {
   it('envia o e-mail e o papel selecionado', async () => {
-    inviteMember.mockResolvedValue(undefined)
+    inviteMember.mockResolvedValue({ ok: true, data: { id: 'invitation-1' } })
     render(<InviteMemberForm organizationId="org-1" />)
 
     await userEvent.type(screen.getByLabelText('E-mail'), 'novo@empresa.com')

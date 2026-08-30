@@ -19,9 +19,15 @@ export async function inviteMemberWithClient(
   if (error) throw new Error('Não foi possível criar o convite. Verifique se você é administrador.')
 
   const admin = createAdminClient()
-  await admin.auth.admin.inviteUserByEmail(email, {
+  const { error: inviteEmailError } = await admin.auth.admin.inviteUserByEmail(email, {
     redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/invite/${invitation!.token}`,
   })
+
+  if (inviteEmailError) {
+    throw new Error(
+      'Não foi possível enviar o convite por e-mail. Verifique se o e-mail já não está cadastrado.'
+    )
+  }
 
   return invitation!
 }
