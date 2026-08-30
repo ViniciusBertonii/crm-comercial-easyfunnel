@@ -15,9 +15,12 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
 
   if (!contact) notFound()
 
-  const { data: membership } = await supabase
-    .from('memberships').select('organization_id').eq('user_id', user!.id).order('created_at').limit(1).maybeSingle()
-  const organizationId = membership!.organization_id
+  // A organização vem do próprio registro carregado, não da primeira membership do usuário: a
+  // RLS deixa carregar um registro de qualquer organização do usuário, então um usuário em duas
+  // organizações abrindo um registro da segunda receberia o organization_id da primeira — e
+  // passaria a ler tags/campos personalizados da organização errada e a gravar tags e valores de
+  // campo com organization_id que não bate com o do registro.
+  const organizationId = contact.organization_id
 
   const { data: tags } = await supabase.from('tags').select('*').eq('organization_id', organizationId).order('name')
   const { data: companies } = await supabase
