@@ -1,0 +1,133 @@
+'use client'
+
+import { useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { Timeline } from '@/components/timeline/timeline'
+import { CustomFieldsPanel } from '@/components/custom-fields/custom-fields-panel'
+import { TagPicker } from '@/components/tags/tag-picker'
+import { createNote, deleteNote, togglePinNote } from '@/server/notes.actions'
+import { upsertCustomFieldValue } from '@/server/custom-fields.actions'
+import { createTag, attachTag, detachTag } from '@/server/tags.actions'
+import type { CustomFieldDefinitionLike } from '@/components/custom-fields/custom-field-input'
+
+type Tag = { id: string; name: string; color: string }
+type Company = { id: string; name: string; domain: string | null; tags: Tag[] }
+type ContactSummary = { id: string; name: string; email: string | null }
+
+export function CompanyDetailClient({
+  organizationId, currentUserId, company, contacts, availableTags, activityLog, notes, customFieldDefinitions, customFieldValues,
+}: {
+  organizationId: string
+  currentUserId: string
+  company: Company
+  contacts: ContactSummary[]
+  availableTags: Tag[]
+  activityLog: { id: string; event_type: string; payload: Record<string, unknown>; created_at: string }[]
+  notes: { id: string; content: string; author_name: string; pinned: boolean; created_at: string }[]
+  customFieldDefinitions: (CustomFieldDefinitionLike & { id: string })[]
+  customFieldValues: { definition_id: string; value: unknown }[]
+}) {
+  const router = useRouter()
+  const [actionError, setActionError] = useState('')
+
+  async function handleCreateTagAndAttach(tagName: string) {
+    const result = await createTag(organizationId, tagName)
+    if (!result.ok) throw new Error(result.message)
+    return result.data
+  }
+
+  return (
+    <div className="grid grid-cols-3 gap-6">
+      <div className="col-span-2 space-y-4">
+        <div>
+          <h1 className="text-lg font-semibold text-gray-900">{company.name}</h1>
+          {company.domain && <p className="text-sm text-gray-500">{company.domain}</p>}
+          {actionError && <p className="mt-1 text-xs text-danger-600">{actionError}</p>}
+          <div className="mt-2">
+            <TagPicker
+              availableTags={availableTags}
+              attachedTagIds={company.tags.map((t) => t.id)}
+              onAttach={async (tagId) => {
+                const result = await attachTag('company', company.id, tagId)
+                if (!result.ok) { setActionError(result.message); return }
+                setActionError('')
+                router.refresh()
+              }}
+              onDetach={async (tagId) => {
+                const result = await detachTag('company', company.id, tagId)
+                if (!result.ok) { setActionError(result.message); return }
+                setActionError('')
+                router.refresh()
+              }}
+              onCreateTag={handleCreateTagAndAttach}
+            />
+          </div>
+        </div>
+
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-gray-700">Contatos</h2>
+          {contacts.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">Nenhum contato vinculado ainda.</p>
+          ) : (
+            <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200">
+              {contacts.map((contact) => (
+                <li key={contact.id} className="p-3 text-sm">
+                  <Link href={`/contacts/${contact.id}`} className="font-medium text-gray-900 hover:underline">{contact.name}</Link>
+                  <span className="ml-2 text-gray-500">{contact.email}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-gray-700">Negócios</h2>
+          <p className="rounded-lg border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">Nenhum negócio ainda.</p>
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-gray-700">Histórico</h2>
+          <Timeline
+            activityLog={activityLog}
+            notes={notes}
+            onAddNote={async (content) => {
+              const result = await createNote(organizationId, 'company', company.id, currentUserId, content)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+            onDeleteNote={async (noteId) => {
+              const result = await deleteNote(noteId)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+            onTogglePin={async (noteId, pinned) => {
+              const result = await togglePinNote(noteId, pinned)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+          />
+        </section>
+      </div>
+
+      <div className="space-y-4">
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-gray-700">Campos personalizados</h2>
+          <CustomFieldsPanel
+            definitions={customFieldDefinitions}
+            values={customFieldValues}
+            onSave={async (definitionId, value) => {
+              const result = await upsertCustomFieldValue(organizationId, definitionId, company.id, value)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+          />
+        </section>
+      </div>
+    </div>
+  )
+}
