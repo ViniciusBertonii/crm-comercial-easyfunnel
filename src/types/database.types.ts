@@ -760,6 +760,57 @@ export type Database = {
         }
         Relationships: []
       }
+      saved_views: {
+        Row: {
+          columns: Json
+          created_at: string
+          entity_type: Database["public"]["Enums"]["custom_field_entity"]
+          filters: Json
+          id: string
+          name: string
+          organization_id: string
+          owner_id: string
+          sort: Json
+        }
+        Insert: {
+          columns?: Json
+          created_at?: string
+          entity_type: Database["public"]["Enums"]["custom_field_entity"]
+          filters?: Json
+          id?: string
+          name: string
+          organization_id: string
+          owner_id: string
+          sort?: Json
+        }
+        Update: {
+          columns?: Json
+          created_at?: string
+          entity_type?: Database["public"]["Enums"]["custom_field_entity"]
+          filters?: Json
+          id?: string
+          name?: string
+          organization_id?: string
+          owner_id?: string
+          sort?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_views_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "saved_views_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tags: {
         Row: {
           color: string
