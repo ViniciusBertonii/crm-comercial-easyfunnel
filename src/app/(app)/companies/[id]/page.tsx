@@ -7,12 +7,16 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  const { data: company } = await supabase
+  const { data: company, error: recordError } = await supabase
     .from('companies')
     .select('*, company_tags(tags(id, name, color))')
     .eq('id', id)
     .maybeSingle()
 
+  // `.maybeSingle()` devolve data: null / error: null quando não há linha (que é o notFound()
+  // logo abaixo) e um error de verdade só quando a query em si falhou — os dois casos não podem
+  // ser confundidos, então o erro é lançado antes do notFound.
+  if (recordError) throw recordError
   if (!company) notFound()
 
   // A organização vem do próprio registro carregado, não da primeira membership do usuário: a

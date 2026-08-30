@@ -28,7 +28,11 @@ export default async function ContactsPage({
     .select('*, contact_tags(tag_id, tags(id, name, color))')
     .eq('organization_id', organizationId)
   query = applyFilterToQuery(query as never, filterState, FILTERABLE_FIELDS.map((f) => f.key)) as typeof query
-  const { data: contactsRaw } = await query.order(sortField, { ascending: sortDir === 'asc' })
+  const { data: contactsRaw, error: listError } = await query.order(sortField, { ascending: sortDir === 'asc' })
+  // Um erro real da query (filtro/ordenação inválidos, coluna inexistente) não pode virar lista
+  // vazia: para o usuário de um CRM isso é indistinguível de perda de dados. Lançar deixa o
+  // error boundary do Next.js aparecer em vez do empty state.
+  if (listError) throw listError
 
   const contacts = (contactsRaw ?? []).map((contact) => ({
     ...contact,

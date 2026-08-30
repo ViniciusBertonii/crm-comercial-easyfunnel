@@ -10,10 +10,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (!user) redirect('/login')
 
+  // `.order('created_at')` (mesma correção já propagada para todas as páginas): sem ordem
+  // explícita o Postgres não garante qual membership vem primeiro, então o organizationId que
+  // alimenta o <Header> — e com ele a busca global — poderia alternar entre as organizações do
+  // usuário de uma requisição para outra.
   const { data: memberships } = await supabase
     .from('memberships')
     .select('organization_id, role, organizations(name)')
     .eq('user_id', user.id)
+    .order('created_at')
 
   if (!memberships || memberships.length === 0) redirect('/onboarding')
 
