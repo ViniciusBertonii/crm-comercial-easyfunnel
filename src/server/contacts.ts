@@ -50,6 +50,7 @@ export async function updateContactWithClient(
 }
 
 export async function deleteContactWithClient(supabase: SupabaseClient<Database>, contactId: string) {
-  const { error } = await supabase.from('contacts').delete().eq('id', contactId)
+  const { data, error } = await supabase.from('contacts').delete().eq('id', contactId).select()
   if (error) throw new Error('Não foi possível excluir o contato.')
+  if (!data || data.length === 0) throw new Error('Contato não encontrado.')
 }

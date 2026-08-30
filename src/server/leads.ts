@@ -50,6 +50,7 @@ export async function updateLeadWithClient(
 }
 
 export async function deleteLeadWithClient(supabase: SupabaseClient<Database>, leadId: string) {
-  const { error } = await supabase.from('leads').delete().eq('id', leadId)
+  const { data, error } = await supabase.from('leads').delete().eq('id', leadId).select()
   if (error) throw new Error('Não foi possível excluir o lead.')
+  if (!data || data.length === 0) throw new Error('Lead não encontrado.')
 }

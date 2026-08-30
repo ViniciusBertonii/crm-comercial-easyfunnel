@@ -47,6 +47,7 @@ export async function updateCompanyWithClient(
 }
 
 export async function deleteCompanyWithClient(supabase: SupabaseClient<Database>, companyId: string) {
-  const { error } = await supabase.from('companies').delete().eq('id', companyId)
+  const { data, error } = await supabase.from('companies').delete().eq('id', companyId).select()
   if (error) throw new Error('Não foi possível excluir a empresa.')
+  if (!data || data.length === 0) throw new Error('Empresa não encontrada.')
 }

@@ -11,19 +11,30 @@ export async function findDuplicatesWithClient(
   if (!criteria.email && !criteria.phone) return []
 
   const matches: DuplicateMatch[] = []
+  const seen = new Set<string>()
 
   for (const [table, type] of [['leads', 'lead'], ['contacts', 'contact']] as const) {
-    let query = supabase.from(table).select('id, name, email, phone').eq('organization_id', organizationId)
-    if (criteria.email && criteria.phone) {
-      query = query.or(`email.eq.${criteria.email},phone.eq.${criteria.phone}`)
-    } else if (criteria.email) {
-      query = query.eq('email', criteria.email)
-    } else if (criteria.phone) {
-      query = query.eq('phone', criteria.phone)
+    const queries: Array<ReturnType<typeof supabase.from>> = []
+    if (criteria.email) {
+      queries.push(
+        supabase.from(table).select('id, name').eq('organization_id', organizationId).eq('email', criteria.email)
+      )
     }
-    const { data } = await query
-    for (const row of data ?? []) {
-      matches.push({ type, id: row.id, name: row.name })
+    if (criteria.phone) {
+      queries.push(
+        supabase.from(table).select('id, name').eq('organization_id', organizationId).eq('phone', criteria.phone)
+      )
+    }
+
+    for (const query of queries) {
+      const { data, error } = await query
+      if (error) throw new Error(`Não foi possível checar duplicidade em ${table}.`)
+      for (const row of (data ?? []) as { id: string; name: string }[]) {
+        const key = `${type}:${row.id}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        matches.push({ type, id: row.id, name: row.name })
+      }
     }
   }
 
