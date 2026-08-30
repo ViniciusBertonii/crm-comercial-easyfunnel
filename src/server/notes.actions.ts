@@ -10,12 +10,20 @@ import type { Database } from '@/types/database.types'
 
 type Note = Database['public']['Tables']['notes']['Row']
 
+/**
+ * O autor é derivado da sessão, nunca recebido do cliente: com um `authorId` vindo do componente,
+ * qualquer membro autenticado da organização podia atribuir uma nota a um colega adulterando a
+ * requisição. A função pura `createNoteWithClient` continua recebendo `authorId` explícito — é
+ * assim que ela é testável direto contra o Postgres local.
+ */
 export async function createNote(
-  organizationId: string, recordType: EntityType, recordId: string, authorId: string, content: string
+  organizationId: string, recordType: EntityType, recordId: string, content: string
 ): Promise<ActionResult<Note>> {
   try {
     const supabase = await createClient()
-    const data = await createNoteWithClient(supabase, organizationId, recordType, recordId, authorId, content)
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { ok: false, message: 'Sessão expirada. Entre novamente.' }
+    const data = await createNoteWithClient(supabase, organizationId, recordType, recordId, user.id, content)
     return { ok: true, data }
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : 'Erro desconhecido.' }

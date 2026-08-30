@@ -27,11 +27,10 @@ type Lead = {
 }
 
 export function LeadDetailClient({
-  organizationId, currentUserId, lead, availableTags, availableCompanies,
+  organizationId, lead, availableTags, availableCompanies,
   activityLog, notes, customFieldDefinitions, customFieldValues,
 }: {
   organizationId: string
-  currentUserId: string
   lead: Lead
   availableTags: Tag[]
   availableCompanies: { id: string; name: string }[]
@@ -161,7 +160,7 @@ export function LeadDetailClient({
             activityLog={activityLog}
             notes={notes}
             onAddNote={async (content) => {
-              const result = await createNote(organizationId, 'lead', lead.id, currentUserId, content)
+              const result = await createNote(organizationId, 'lead', lead.id, content)
               if (!result.ok) { setActionError(result.message); return }
               setActionError('')
               router.refresh()

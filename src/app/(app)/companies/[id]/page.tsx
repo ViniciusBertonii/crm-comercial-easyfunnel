@@ -44,7 +44,6 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
   return (
     <CompanyDetailClient
       organizationId={organizationId}
-      currentUserId={user!.id}
       company={{
         id: company.id, name: company.name, domain: company.domain,
         tags: (company.company_tags ?? []).map((ct: { tags: unknown }) => ct.tags) as never,

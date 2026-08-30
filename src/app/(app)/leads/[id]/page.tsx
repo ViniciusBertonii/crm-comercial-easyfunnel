@@ -45,7 +45,6 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
   return (
     <LeadDetailClient
       organizationId={organizationId}
-      currentUserId={user!.id}
       lead={{
         id: lead.id, name: lead.name, email: lead.email, phone: lead.phone,
         company: lead.companies as unknown as { id: string; name: string } | null,

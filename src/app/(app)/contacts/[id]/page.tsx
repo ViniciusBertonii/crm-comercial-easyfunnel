@@ -45,7 +45,6 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   return (
     <ContactDetailClient
       organizationId={organizationId}
-      currentUserId={user!.id}
       contact={{
         id: contact.id, name: contact.name, email: contact.email, phone: contact.phone,
         company: contact.companies as unknown as { id: string; name: string } | null,

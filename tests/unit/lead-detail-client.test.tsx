@@ -22,7 +22,6 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 
 const baseProps = {
   organizationId: 'org-1',
-  currentUserId: 'user-1',
   lead: {
     id: 'lead-1', name: 'Pedro Alves', email: 'pedro@acme.com', phone: '11999990000',
     company: null, status: 'novo', temperature: 'morno', converted_contact_id: null, tags: [],

@@ -19,10 +19,9 @@ type Company = { id: string; name: string; domain: string | null; tags: Tag[] }
 type ContactSummary = { id: string; name: string; email: string | null }
 
 export function CompanyDetailClient({
-  organizationId, currentUserId, company, contacts, availableTags, activityLog, notes, customFieldDefinitions, customFieldValues,
+  organizationId, company, contacts, availableTags, activityLog, notes, customFieldDefinitions, customFieldValues,
 }: {
   organizationId: string
-  currentUserId: string
   company: Company
   contacts: ContactSummary[]
   availableTags: Tag[]
@@ -126,7 +125,7 @@ export function CompanyDetailClient({
             activityLog={activityLog}
             notes={notes}
             onAddNote={async (content) => {
-              const result = await createNote(organizationId, 'company', company.id, currentUserId, content)
+              const result = await createNote(organizationId, 'company', company.id, content)
               if (!result.ok) { setActionError(result.message); return }
               setActionError('')
               router.refresh()

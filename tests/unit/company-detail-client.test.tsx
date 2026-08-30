@@ -20,7 +20,6 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 
 const baseProps = {
   organizationId: 'org-1',
-  currentUserId: 'user-1',
   company: { id: 'co1', name: 'Acme Ltda', domain: 'acme.com', tags: [] },
   contacts: [{ id: 'c1', name: 'João Lima', email: 'joao@teste.local' }],
   availableTags: [],
