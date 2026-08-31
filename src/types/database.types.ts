@@ -150,6 +150,61 @@ export type Database = {
           },
         ]
       }
+      calendar_events: {
+        Row: {
+          created_at: string
+          id: string
+          organization_id: string
+          owner_id: string | null
+          starts_at: string
+          task_id: string
+          title: string
+          type: Database["public"]["Enums"]["task_type"]
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          organization_id: string
+          owner_id?: string | null
+          starts_at: string
+          task_id: string
+          title: string
+          type: Database["public"]["Enums"]["task_type"]
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          organization_id?: string
+          owner_id?: string | null
+          starts_at?: string
+          task_id?: string
+          title?: string
+          type?: Database["public"]["Enums"]["task_type"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_events_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_events_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: true
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       companies: {
         Row: {
           address: string | null
