@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -563,6 +563,7 @@ export type Database = {
           pipeline_id: string
           probability: number | null
           source: string | null
+          stage_entered_at: string
           stage_id: string
           title: string
           updated_at: string
@@ -582,6 +583,7 @@ export type Database = {
           pipeline_id: string
           probability?: number | null
           source?: string | null
+          stage_entered_at?: string
           stage_id: string
           title: string
           updated_at?: string
@@ -601,6 +603,7 @@ export type Database = {
           pipeline_id?: string
           probability?: number | null
           source?: string | null
+          stage_entered_at?: string
           stage_id?: string
           title?: string
           updated_at?: string
@@ -1393,6 +1396,7 @@ export type Database = {
           pipeline_id: string
           probability: number | null
           source: string | null
+          stage_entered_at: string
           stage_id: string
           title: string
           updated_at: string
@@ -1677,3 +1681,4 @@ export const Constants = {
     },
   },
 } as const
+
