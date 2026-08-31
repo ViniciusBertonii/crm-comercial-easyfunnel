@@ -1,5 +1,5 @@
 // tests/unit/calendar-client.test.tsx
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CalendarClient } from '@/app/(app)/calendar/calendar-client'
@@ -22,6 +22,20 @@ const baseProps = {
 }
 
 describe('CalendarClient', () => {
+  // Achado 5 da revisão final da Fase 3: desde essa correção, o componente roda um `useEffect`
+  // que substitui `referenceDate` pelo "hoje" real do relógio do navegador assim que monta (ver
+  // teste dedicado mais abaixo). Sem fixar o relógio do sistema aqui, esse efeito rodaria com a
+  // data real da máquina que executa a suíte — quase sempre diferente de "2026-09-01" — e
+  // quebraria todos os testes abaixo que dependem do calendário mostrar setembro/2026. Fixamos o
+  // relógio exatamente em `initialReferenceDate` para que o efeito seja um no-op nesses testes.
+  beforeEach(() => {
+    vi.setSystemTime(new Date(2026, 8, 1, 12, 0, 0))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('clicar num slot vazio e submeter cria uma tarefa com a data/hora do slot', async () => {
     createTask.mockResolvedValue({ ok: true, data: { id: 'task-2' } })
     render(<CalendarClient {...baseProps} />)
@@ -87,5 +101,30 @@ describe('CalendarClient', () => {
     // combinado sem exigir mudança na implementação do CalendarView.
     await userEvent.click(screen.getByText(/Reunião com Ana/))
     await waitFor(() => expect(screen.getByLabelText('Título')).toHaveValue('Reunião com Ana'))
+  })
+
+  // Achado 5 da revisão final da Fase 3: `calendar/page.tsx` calcula `initialReferenceDate` com
+  // `new Date()` num Server Component, que roda em UTC em produção — depois de ~21h no horário de
+  // Brasília o servidor já "virou o dia" e a Agenda abriria no mês/dia errado até a virada real.
+  // Reproduz exatamente o cenário da Task 1 (mesmo padrão de `tests/unit/dates.test.ts`): 22h
+  // locais em America/Sao_Paulo (UTC-3) já é 01h UTC do dia seguinte, então um servidor UTC
+  // calcularia "hoje" como 2026-09-01 — o valor propositalmente errado que simulamos via
+  // `initialReferenceDate`, enquanto o relógio do "navegador" (mockado abaixo) ainda marca
+  // 2026-08-31. Confirma que o componente se autocorrige para o dia local certo assim que monta.
+  it('corrige sozinho o "hoje" para o dia local real quando o servidor (UTC) calculou o dia seguinte', async () => {
+    const originalTz = process.env.TZ
+    process.env.TZ = 'America/Sao_Paulo'
+    try {
+      vi.setSystemTime(new Date(2026, 7, 31, 22, 0, 0)) // 31/08/2026 22:00 local
+      render(<CalendarClient {...baseProps} initialReferenceDate="2026-09-01" />)
+
+      // A visão padrão é "Mês". Antes da correção, o grid mostraria setembro/2026 (a data errada
+      // vinda do servidor) e a célula de 31/08 apareceria só como preenchimento do mês anterior
+      // (`opacity-40`). Depois que o `useEffect` corrige `referenceDate` para 2026-08-31 (o "hoje"
+      // real), o grid passa a mostrar agosto/2026 e essa mesma célula vira parte do mês corrente.
+      await waitFor(() => expect(screen.getByLabelText('2026-08-31')).not.toHaveClass('opacity-40'))
+    } finally {
+      process.env.TZ = originalTz
+    }
   })
 })

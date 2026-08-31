@@ -61,4 +61,31 @@ describe('TaskFormDialog', () => {
     expect(screen.getByText('Editar tarefa')).toBeInTheDocument()
     expect(screen.getByLabelText('Título')).toHaveValue('Reunião existente')
   })
+
+  // Achado 1 da revisão final da Fase 3: editar uma tarefa que já tem due_date/due_time mostrava
+  // os campos "Data"/"Horário" em branco e editáveis, mas `updateTask` (Task 9) descarta esses
+  // campos por desenho — reagendar só acontece via RPC `reschedule_task`. Salvar parecia
+  // reagendar sem reagendar de verdade. `dueFieldsDisabled` desabilita os dois campos e mostra os
+  // valores reais (não em branco), com uma dica apontando para a ação correta.
+  it('com dueFieldsDisabled, mostra os valores reais de data/horário mas desabilita os campos', () => {
+    render(
+      <TaskFormDialog
+        open owners={owners} onOpenChange={vi.fn()} onSubmit={vi.fn()}
+        initialValues={{ title: 'Reunião existente', type: 'meeting', dueDate: '2026-09-10', dueTime: '14:00' }}
+        title="Editar tarefa"
+        dueFieldsDisabled
+      />
+    )
+    expect(screen.getByLabelText('Data')).toHaveValue('2026-09-10')
+    expect(screen.getByLabelText('Data')).toBeDisabled()
+    expect(screen.getByLabelText('Horário')).toHaveValue('14:00')
+    expect(screen.getByLabelText('Horário')).toBeDisabled()
+    expect(screen.getByText(/use a ação "Reagendar"/i)).toBeInTheDocument()
+  })
+
+  it('sem dueFieldsDisabled (padrão), os campos de data/horário continuam editáveis', () => {
+    render(<TaskFormDialog open owners={owners} onOpenChange={vi.fn()} onSubmit={vi.fn()} />)
+    expect(screen.getByLabelText('Data')).not.toBeDisabled()
+    expect(screen.getByLabelText('Horário')).not.toBeDisabled()
+  })
 })

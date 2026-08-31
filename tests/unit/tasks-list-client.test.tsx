@@ -100,6 +100,24 @@ describe('TasksListClient', () => {
     expect(screen.getByLabelText('Título')).toHaveValue('Enviar proposta')
   })
 
+  // Achado 1 da revisão final da Fase 3: editar uma tarefa mostrava "Data"/"Horário" em branco e
+  // editáveis mesmo quando a tarefa já tinha due_date/due_time — `updateTask` descarta esses
+  // campos por desenho (reagendar é só via RPC `reschedule_task`), então salvar parecia reagendar
+  // sem reagendar de fato. Confirma que o modo edição mostra os valores reais e desabilita os
+  // campos, apontando para a ação correta.
+  it('editar uma tarefa com due_date/due_time mostra os valores reais e desabilita os campos', async () => {
+    const taskWithDueTime = {
+      ...baseProps,
+      tasks: [{ ...baseProps.tasks[0], due_date: '2026-09-10', due_time: '14:00:00' }],
+    }
+    render(<TasksListClient {...taskWithDueTime} />)
+    await userEvent.click(screen.getByRole('button', { name: /^editar$/i }))
+    expect(screen.getByLabelText('Data')).toHaveValue('2026-09-10')
+    expect(screen.getByLabelText('Data')).toBeDisabled()
+    expect(screen.getByLabelText('Horário')).toHaveValue('14:00')
+    expect(screen.getByLabelText('Horário')).toBeDisabled()
+  })
+
   it('abre o diálogo de criação automaticamente quando a URL tem ?new=1', () => {
     searchParamsValue = new URLSearchParams('new=1')
     render(<TasksListClient {...baseProps} />)
