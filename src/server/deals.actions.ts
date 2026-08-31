@@ -39,12 +39,12 @@ export async function deleteDeal(dealId: string): Promise<ActionResult<null>> {
 }
 
 export async function moveDealToStage(
-  dealId: string, stageId: string, lossReasonId?: string | null
+  dealId: string, stageId: string, lossReasonId?: string
 ): Promise<ActionResult<Deal>> {
   try {
     const supabase = await createClient()
     const { data, error } = await supabase.rpc('move_deal_to_stage', {
-      p_deal_id: dealId, p_stage_id: stageId, p_loss_reason_id: lossReasonId ?? null,
+      p_deal_id: dealId, p_stage_id: stageId, p_loss_reason_id: lossReasonId,
     })
     if (error) throw new Error(error.message)
     return { ok: true, data: data as Deal }
