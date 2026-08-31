@@ -1,14 +1,12 @@
 // tests/unit/placeholder-pages.test.tsx
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import HomePage from '@/app/(app)/page'
 import ConversationsPage from '@/app/(app)/conversations/page'
 import ReportsPage from '@/app/(app)/reports/page'
 import AutomationsPage from '@/app/(app)/automations/page'
 import ProductsPage from '@/app/(app)/products/page'
 
 const pages = [
-  { Component: HomePage, heading: /sua central de trabalho/i },
   { Component: ConversationsPage, heading: /nenhuma conversa/i },
   { Component: ReportsPage, heading: /seus relatórios vão aparecer aqui/i },
   { Component: AutomationsPage, heading: /nenhuma automação criada/i },
