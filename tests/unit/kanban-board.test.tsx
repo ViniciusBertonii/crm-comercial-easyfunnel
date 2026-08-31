@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { KanbanBoard, type KanbanStage, type KanbanDeal, type LossReason } from '@/components/kanban/kanban-board'
+import { getLocalDateISO } from '@/lib/dates'
 
 const stages: KanbanStage[] = [
   { id: 'stage-open', name: 'Novo Lead', position: 0, stage_type: 'open' },
@@ -59,7 +60,7 @@ describe('KanbanBoard', () => {
   })
 
   it('não mostra indicador de atraso quando a previsão de fechamento é hoje', () => {
-    const todayDeal: KanbanDeal = { ...deals[0], expected_close_date: new Date().toISOString().slice(0, 10) }
+    const todayDeal: KanbanDeal = { ...deals[0], expected_close_date: getLocalDateISO() }
     render(<KanbanBoard stages={stages} deals={[todayDeal]} lossReasons={lossReasons} onMoveDeal={vi.fn()} />)
     expect(screen.queryByLabelText('Atrasado')).not.toBeInTheDocument()
   })
