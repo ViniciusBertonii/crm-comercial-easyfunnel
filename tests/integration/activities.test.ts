@@ -91,4 +91,16 @@ describe('isolamento e ownership de activities entre organizações', () => {
       .insert({ organization_id: orgAId, type: 'call', occurred_at: new Date().toISOString(), contact_id: contactB!.id })
     expect(error).not.toBeNull()
   })
+
+  it('rejeita source_task_id de outra organização', async () => {
+    const { data: taskB } = await clientB
+      .from('tasks')
+      .insert({ organization_id: orgBId, title: 'Tarefa B', type: 'general' })
+      .select()
+      .single()
+    const { error } = await clientA
+      .from('activities')
+      .insert({ organization_id: orgAId, type: 'note', occurred_at: new Date().toISOString(), source_task_id: taskB!.id })
+    expect(error).not.toBeNull()
+  })
 })
