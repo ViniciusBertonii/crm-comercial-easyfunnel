@@ -34,5 +34,5 @@ export default async function TasksPage() {
   const { data: pipelinesRaw } = await supabase
     .from('pipelines').select('id, name').eq('organization_id', organizationId).order('created_at')
 
-  return <TasksListClient organizationId={organizationId} tasks={tasks as never} owners={owners} pipelines={pipelinesRaw ?? []} />
+  return <TasksListClient organizationId={organizationId} tasks={tasks} owners={owners} pipelines={pipelinesRaw ?? []} />
 }
