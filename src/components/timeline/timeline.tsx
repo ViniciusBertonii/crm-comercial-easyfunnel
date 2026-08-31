@@ -16,6 +16,12 @@ function describeActivity(item: ActivityItem): string {
     case 'converted': return 'Convertido em contato'
     case 'field_changed': return 'Campo atualizado'
     case 'stage_changed': return 'Negócio mudou de etapa'
+    case 'task_created': {
+      const due = item.payload.due_date ? ` — ${item.payload.due_date}${item.payload.due_time ? ` ${String(item.payload.due_time).slice(0, 5)}` : ''}` : ''
+      return `Tarefa criada: "${item.payload.title}"${due}`
+    }
+    case 'task_completed': return `Tarefa concluída: "${item.payload.title}"`
+    case 'activity_logged': return item.payload.result ? `Atividade registrada: ${item.payload.result}` : 'Atividade registrada'
     default: return 'Atividade registrada'
   }
 }

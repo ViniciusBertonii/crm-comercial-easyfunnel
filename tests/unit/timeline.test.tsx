@@ -48,6 +48,30 @@ describe('Timeline', () => {
     render(<Timeline activityLog={activityLog} notes={[]} onAddNote={vi.fn()} onDeleteNote={vi.fn()} onTogglePin={vi.fn()} />)
     expect(screen.getByText('Negócio mudou de etapa')).toBeInTheDocument()
   })
+
+  it('descreve o evento task_created com título e prazo', () => {
+    const activityLog = [{ id: 'a1', event_type: 'task_created', payload: { title: 'Ligar', due_date: '2026-09-10', due_time: '14:00:00' }, created_at: '2026-08-30T12:00:00Z' }]
+    render(<Timeline activityLog={activityLog} notes={[]} onAddNote={vi.fn()} onDeleteNote={vi.fn()} onTogglePin={vi.fn()} />)
+    expect(screen.getByText('Tarefa criada: "Ligar" — 2026-09-10 14:00')).toBeInTheDocument()
+  })
+
+  it('descreve o evento task_completed', () => {
+    const activityLog = [{ id: 'a1', event_type: 'task_completed', payload: { title: 'Ligar' }, created_at: '2026-08-30T12:00:00Z' }]
+    render(<Timeline activityLog={activityLog} notes={[]} onAddNote={vi.fn()} onDeleteNote={vi.fn()} onTogglePin={vi.fn()} />)
+    expect(screen.getByText('Tarefa concluída: "Ligar"')).toBeInTheDocument()
+  })
+
+  it('descreve o evento activity_logged com o resultado quando presente', () => {
+    const activityLog = [{ id: 'a1', event_type: 'activity_logged', payload: { result: 'Atendeu e agendou reunião' }, created_at: '2026-08-30T12:00:00Z' }]
+    render(<Timeline activityLog={activityLog} notes={[]} onAddNote={vi.fn()} onDeleteNote={vi.fn()} onTogglePin={vi.fn()} />)
+    expect(screen.getByText('Atividade registrada: Atendeu e agendou reunião')).toBeInTheDocument()
+  })
+
+  it('descreve o evento activity_logged sem resultado', () => {
+    const activityLog = [{ id: 'a1', event_type: 'activity_logged', payload: {}, created_at: '2026-08-30T12:00:00Z' }]
+    render(<Timeline activityLog={activityLog} notes={[]} onAddNote={vi.fn()} onDeleteNote={vi.fn()} onTogglePin={vi.fn()} />)
+    expect(screen.getByText('Atividade registrada')).toBeInTheDocument()
+  })
 })
 
 describe('Timeline — ordenação', () => {

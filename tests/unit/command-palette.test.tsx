@@ -51,4 +51,15 @@ describe('CommandPalette', () => {
 
     expect(push).toHaveBeenCalledWith('/deals?new=1')
   })
+
+  it('lista a ação de criar tarefa e navega com o parâmetro new=1', async () => {
+    render(<CommandPalette />)
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+
+    const input = await screen.findByPlaceholderText(/para onde você quer ir/i)
+    await userEvent.type(input, 'Criar tarefa')
+    await userEvent.click(screen.getByText('Criar tarefa'))
+
+    expect(push).toHaveBeenCalledWith('/tasks?new=1')
+  })
 })

@@ -16,8 +16,14 @@ vi.mock('@/server/tasks.actions', () => ({
   completeTask: (...args: unknown[]) => completeTask(...args),
   rescheduleTask: (...args: unknown[]) => rescheduleTask(...args),
 }))
+let searchParamsValue = new URLSearchParams()
 const routerRefresh = vi.fn()
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: routerRefresh, push: vi.fn() }) }))
+const routerReplace = vi.fn()
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: routerRefresh, push: vi.fn(), replace: routerReplace }),
+  useSearchParams: () => searchParamsValue,
+  usePathname: () => '/tasks',
+}))
 
 const baseProps = {
   organizationId: 'org-1',
@@ -92,5 +98,12 @@ describe('TasksListClient', () => {
     await userEvent.keyboard('{Escape}')
     await userEvent.click(screen.getAllByRole('button', { name: /^editar$/i })[1])
     expect(screen.getByLabelText('Título')).toHaveValue('Enviar proposta')
+  })
+
+  it('abre o diálogo de criação automaticamente quando a URL tem ?new=1', () => {
+    searchParamsValue = new URLSearchParams('new=1')
+    render(<TasksListClient {...baseProps} />)
+    expect(screen.getByText('Nova tarefa')).toBeInTheDocument()
+    searchParamsValue = new URLSearchParams()
   })
 })

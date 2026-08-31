@@ -1,8 +1,8 @@
 // src/app/(app)/tasks/tasks-list-client.tsx
 'use client'
 
-import { useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useMemo, useState } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { createTask, updateTask, deleteTask, completeTask, rescheduleTask } from '@/server/tasks.actions'
 import { TaskFormDialog, type TaskFormValues } from '@/components/tasks/task-form-dialog'
 import { TaskCompleteDialog } from '@/components/tasks/task-complete-dialog'
@@ -47,6 +47,8 @@ export function TasksListClient({
   pipelines: { id: string; name: string }[]
 }) {
   const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const [ownerFilter, setOwnerFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
   const [priorityFilter, setPriorityFilter] = useState('')
@@ -59,6 +61,21 @@ export function TasksListClient({
   const [rescheduleDate, setRescheduleDate] = useState('')
   const [rescheduleTime, setRescheduleTime] = useState('')
   const [actionError, setActionError] = useState('')
+
+  const newParam = searchParams.get('new')
+  const [seenNewParam, setSeenNewParam] = useState<string | null | undefined>(undefined)
+  if (newParam !== seenNewParam) {
+    setSeenNewParam(newParam)
+    if (newParam === '1') openCreateDialog()
+  }
+
+  useEffect(() => {
+    if (newParam !== '1') return
+    const params = new URLSearchParams(searchParams.toString())
+    params.delete('new')
+    const query = params.toString()
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+  }, [newParam, searchParams, pathname, router])
 
   const filtered = tasks.filter((task) => {
     if (ownerFilter && task.owner_id !== ownerFilter) return false
