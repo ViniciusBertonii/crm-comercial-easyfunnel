@@ -103,3 +103,181 @@ describe('isolamento de deals entre organizações', () => {
     expect(error).toBeNull()
   })
 })
+
+describe('validação cross-org de ownership em deals', () => {
+  let userBothOrgs: ReturnType<typeof createClient>
+  let orgCId: string
+  let orgDId: string
+  let pipelineCId: string
+  let stageCId: string
+  let contactCId: string
+  let companyCId: string
+  let lossReasonCId: string
+  let pipelineDId: string
+  let stageDId: string
+  let contactDId: string
+
+  beforeAll(async () => {
+    const suffix = Date.now()
+    const email = `cross-org-user-${suffix}@teste.local`
+    await createConfirmedUser(email, 'senha-teste-123')
+    userBothOrgs = await signIn(email, 'senha-teste-123')
+
+    // Criar organização C
+    const { data: orgC, error: errC } = await userBothOrgs.rpc('create_organization', {
+      org_name: 'Cross Org C', org_slug: `cross-org-c-${suffix}`,
+    })
+    if (errC) throw errC
+    orgCId = (orgC as { id: string }).id
+
+    // Criar organização D (usuário já é membro de ambas)
+    const { data: orgD, error: errD } = await userBothOrgs.rpc('create_organization', {
+      org_name: 'Cross Org D', org_slug: `cross-org-d-${suffix}`,
+    })
+    if (errD) throw errD
+    orgDId = (orgD as { id: string }).id
+
+    // Em Org C: pipeline, stage, contact, company, loss_reason
+    const { data: pipelineC } = await userBothOrgs
+      .from('pipelines').insert({ organization_id: orgCId, name: 'Pipeline C' }).select().single()
+    pipelineCId = pipelineC!.id
+    const { data: stageC } = await userBothOrgs
+      .from('pipeline_stages').insert({ pipeline_id: pipelineCId, name: 'Stage C', position: 0 }).select().single()
+    stageCId = stageC!.id
+    const { data: contactC } = await userBothOrgs
+      .from('contacts').insert({ organization_id: orgCId, name: 'Contact C' }).select().single()
+    contactCId = contactC!.id
+    const { data: companyC } = await userBothOrgs
+      .from('companies').insert({ organization_id: orgCId, name: 'Company C' }).select().single()
+    companyCId = companyC!.id
+    const { data: lossReasonC } = await userBothOrgs
+      .from('loss_reasons').insert({ organization_id: orgCId, label: 'Lost to competitor' }).select().single()
+    lossReasonCId = lossReasonC!.id
+
+    // Em Org D: pipeline, stage, contact
+    const { data: pipelineD } = await userBothOrgs
+      .from('pipelines').insert({ organization_id: orgDId, name: 'Pipeline D' }).select().single()
+    pipelineDId = pipelineD!.id
+    const { data: stageD } = await userBothOrgs
+      .from('pipeline_stages').insert({ pipeline_id: pipelineDId, name: 'Stage D', position: 0 }).select().single()
+    stageDId = stageD!.id
+    const { data: contactD } = await userBothOrgs
+      .from('contacts').insert({ organization_id: orgDId, name: 'Contact D' }).select().single()
+    contactDId = contactD!.id
+  })
+
+  it('aceita um negócio com pipeline/stage/contato/empresa/motivo todos da mesma organização', async () => {
+    const { error } = await userBothOrgs
+      .from('deals')
+      .insert({
+        organization_id: orgCId,
+        title: 'Deal C - valido',
+        pipeline_id: pipelineCId,
+        stage_id: stageCId,
+        contact_id: contactCId,
+        company_id: companyCId,
+        loss_reason_id: lossReasonCId,
+      })
+    expect(error).toBeNull()
+  })
+
+  it('rejeita um negócio se pipeline_id for de organização diferente', async () => {
+    const { error } = await userBothOrgs
+      .from('deals')
+      .insert({
+        organization_id: orgCId,
+        title: 'Deal cross-org pipeline',
+        pipeline_id: pipelineDId, // pipeline da org D
+        stage_id: stageCId,
+        contact_id: contactCId,
+      })
+    expect(error).not.toBeNull()
+    expect(error?.message).toMatch(/Pipeline não pertence a esta organização|não pertence/i)
+  })
+
+  it('rejeita um negócio se stage_id for de pipeline diferente', async () => {
+    const { error } = await userBothOrgs
+      .from('deals')
+      .insert({
+        organization_id: orgCId,
+        title: 'Deal cross-pipeline stage',
+        pipeline_id: pipelineCId,
+        stage_id: stageDId, // stage da pipeline D
+        contact_id: contactCId,
+      })
+    expect(error).not.toBeNull()
+    expect(error?.message).toMatch(/Etapa não pertence ao pipeline|não pertence/i)
+  })
+
+  it('rejeita um negócio se contact_id for de organização diferente', async () => {
+    const { error } = await userBothOrgs
+      .from('deals')
+      .insert({
+        organization_id: orgCId,
+        title: 'Deal cross-org contact',
+        pipeline_id: pipelineCId,
+        stage_id: stageCId,
+        contact_id: contactDId, // contato da org D
+      })
+    expect(error).not.toBeNull()
+    expect(error?.message).toMatch(/Contato não pertence a esta organização|não pertence/i)
+  })
+
+  it('rejeita um negócio se company_id for de organização diferente', async () => {
+    const { data: companyD } = await userBothOrgs
+      .from('companies').insert({ organization_id: orgDId, name: 'Company D' }).select().single()
+
+    const { error } = await userBothOrgs
+      .from('deals')
+      .insert({
+        organization_id: orgCId,
+        title: 'Deal cross-org company',
+        pipeline_id: pipelineCId,
+        stage_id: stageCId,
+        contact_id: contactCId,
+        company_id: companyD!.id, // empresa da org D
+      })
+    expect(error).not.toBeNull()
+    expect(error?.message).toMatch(/Empresa não pertence a esta organização|não pertence/i)
+  })
+
+  it('rejeita um negócio se loss_reason_id for de organização diferente', async () => {
+    const { data: lossReasonD } = await userBothOrgs
+      .from('loss_reasons').insert({ organization_id: orgDId, label: 'Lost in D' }).select().single()
+
+    const { error } = await userBothOrgs
+      .from('deals')
+      .insert({
+        organization_id: orgCId,
+        title: 'Deal cross-org loss reason',
+        pipeline_id: pipelineCId,
+        stage_id: stageCId,
+        contact_id: contactCId,
+        loss_reason_id: lossReasonD!.id, // motivo da org D
+      })
+    expect(error).not.toBeNull()
+    expect(error?.message).toMatch(/Motivo de perda não pertence a esta organização|não pertence/i)
+  })
+
+  it('validação de ownership também funciona em UPDATE', async () => {
+    const { data: deal } = await userBothOrgs
+      .from('deals')
+      .insert({
+        organization_id: orgCId,
+        title: 'Deal to update',
+        pipeline_id: pipelineCId,
+        stage_id: stageCId,
+        contact_id: contactCId,
+      })
+      .select()
+      .single()
+
+    const { error } = await userBothOrgs
+      .from('deals')
+      .update({ pipeline_id: pipelineDId })
+      .eq('id', deal!.id)
+
+    expect(error).not.toBeNull()
+    expect(error?.message).toMatch(/Pipeline não pertence a esta organização|não pertence/i)
+  })
+})
