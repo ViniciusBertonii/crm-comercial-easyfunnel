@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SettingsPipelinesClient } from '@/app/(app)/settings/pipelines/settings-pipelines-client'
 
@@ -43,6 +43,7 @@ describe('SettingsPipelinesClient', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     deleteLossReason.mockClear()
     deleteStage.mockClear()
+    deletePipeline.mockClear()
   })
 
   it('mostra os pipelines e suas etapas', () => {
@@ -59,11 +60,43 @@ describe('SettingsPipelinesClient', () => {
     await waitFor(() => expect(deleteStage).toHaveBeenCalledWith('stage-1'))
   })
 
+  it('excluir uma etapa pede confirmação antes de chamar deleteStage', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    deleteStage.mockResolvedValue({ ok: true, data: null })
+    render(<SettingsPipelinesClient {...baseProps} />)
+    await userEvent.click(screen.getAllByRole('button', { name: /^excluir$/i })[0])
+    expect(window.confirm).toHaveBeenCalledWith('Excluir esta etapa?')
+    expect(deleteStage).not.toHaveBeenCalled()
+  })
+
+  it('não mostra botão de excluir para etapas won/lost', () => {
+    render(<SettingsPipelinesClient {...baseProps} />)
+    // Só a etapa "open" (Novo Lead) tem botão de excluir — Ganho e Perdido não podem ser
+    // excluídas por esta tela (banco também rejeita via prevent_delete_terminal_stage).
+    const openStageItem = screen.getByText('Novo Lead').closest('li')!
+    expect(within(openStageItem).getByRole('button', { name: /^excluir$/i })).toBeInTheDocument()
+
+    const wonStageItem = screen.getByText('Ganho').closest('li')!
+    expect(within(wonStageItem).queryByRole('button', { name: /^excluir$/i })).not.toBeInTheDocument()
+
+    const lostStageItem = screen.getByText('Perdido').closest('li')!
+    expect(within(lostStageItem).queryByRole('button', { name: /^excluir$/i })).not.toBeInTheDocument()
+  })
+
   it('excluir um pipeline chama deletePipeline', async () => {
     deletePipeline.mockResolvedValue({ ok: true, data: null })
     render(<SettingsPipelinesClient {...baseProps} />)
     await userEvent.click(screen.getByRole('button', { name: /excluir pipeline/i }))
     await waitFor(() => expect(deletePipeline).toHaveBeenCalledWith('pipe-1'))
+  })
+
+  it('excluir um pipeline pede confirmação antes de chamar deletePipeline', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    deletePipeline.mockResolvedValue({ ok: true, data: null })
+    render(<SettingsPipelinesClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: /excluir pipeline/i }))
+    expect(window.confirm).toHaveBeenCalledWith('Excluir este pipeline? Esta ação não pode ser desfeita.')
+    expect(deletePipeline).not.toHaveBeenCalled()
   })
 
   it('falha ao excluir pipeline mostra mensagem de erro', async () => {

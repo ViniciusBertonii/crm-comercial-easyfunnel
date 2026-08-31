@@ -43,6 +43,7 @@ export function SettingsPipelinesClient({
   }
 
   async function handleDeletePipeline(pipelineId: string) {
+    if (!window.confirm('Excluir este pipeline? Esta ação não pode ser desfeita.')) return
     const result = await deletePipeline(pipelineId)
     if (!result.ok) { setActionError(result.message); return }
     setActionError('')
@@ -59,6 +60,7 @@ export function SettingsPipelinesClient({
   }
 
   async function handleDeleteStage(stageId: string) {
+    if (!window.confirm('Excluir esta etapa?')) return
     const result = await deleteStage(stageId)
     if (!result.ok) { setActionError(result.message); return }
     setActionError('')
@@ -138,9 +140,11 @@ export function SettingsPipelinesClient({
                 {[...pipeline.pipeline_stages].sort((a, b) => a.position - b.position).map((stage) => (
                   <li key={stage.id} className="flex items-center justify-between py-1.5 text-sm">
                     <span>{stage.name} <span className="text-xs text-gray-400">({STAGE_TYPE_LABELS[stage.stage_type]})</span></span>
-                    <button type="button" onClick={() => handleDeleteStage(stage.id)} className="text-xs text-gray-400 hover:text-danger-600">
-                      Excluir
-                    </button>
+                    {stage.stage_type === 'open' && (
+                      <button type="button" onClick={() => handleDeleteStage(stage.id)} className="text-xs text-gray-400 hover:text-danger-600">
+                        Excluir
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>

@@ -107,4 +107,27 @@ describe('pipelines/pipeline_stages: update/delete e invariantes de stage_type',
   it('etapas "won" e "lost" existem e são únicas', () => {
     expect(wonStageId).not.toBe(lostStageId)
   })
+
+  it('bloqueia excluir a etapa "won" do pipeline', async () => {
+    const { error } = await clientA.from('pipeline_stages').delete().eq('id', wonStageId)
+    expect(error).not.toBeNull()
+    expect(error!.message).toContain('Não é possível excluir a etapa de fechamento do pipeline')
+    const { data } = await clientA.from('pipeline_stages').select('*').eq('id', wonStageId)
+    expect(data).toHaveLength(1)
+  })
+
+  it('bloqueia excluir a etapa "lost" do pipeline', async () => {
+    const { error } = await clientA.from('pipeline_stages').delete().eq('id', lostStageId)
+    expect(error).not.toBeNull()
+    expect(error!.message).toContain('Não é possível excluir a etapa de fechamento do pipeline')
+    const { data } = await clientA.from('pipeline_stages').select('*').eq('id', lostStageId)
+    expect(data).toHaveLength(1)
+  })
+
+  it('permite excluir uma etapa "open" sem negócios vinculados', async () => {
+    const { data: extraStage } = await clientA
+      .from('pipeline_stages').insert({ pipeline_id: pipelineAId, name: 'Extra', position: 3 }).select().single()
+    const { error } = await clientA.from('pipeline_stages').delete().eq('id', extraStage!.id)
+    expect(error).toBeNull()
+  })
 })
