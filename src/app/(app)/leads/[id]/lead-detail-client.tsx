@@ -309,8 +309,12 @@ export function LeadDetailClient({
         owners={owners}
         title={editingTask ? 'Editar tarefa' : 'Nova tarefa'}
         initialValues={editingTask
-          ? { title: editingTask.title, type: editingTask.type, priority: editingTask.priority, ownerId: editingTask.owner_id }
+          ? {
+              title: editingTask.title, type: editingTask.type, priority: editingTask.priority, ownerId: editingTask.owner_id,
+              dueDate: editingTask.due_date ?? '', dueTime: editingTask.due_time ? editingTask.due_time.slice(0, 5) : '',
+            }
           : { type: prefilledType }}
+        dueFieldsDisabled={!!editingTask}
         onSubmit={handleTaskSubmit}
       />
       <TaskCompleteDialog

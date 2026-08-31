@@ -28,7 +28,7 @@ const EMPTY_VALUES: TaskFormValues = {
 }
 
 export function TaskFormDialog({
-  open, onOpenChange, owners, initialValues, onSubmit, title = 'Nova tarefa',
+  open, onOpenChange, owners, initialValues, onSubmit, title = 'Nova tarefa', dueFieldsDisabled = false,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -36,6 +36,7 @@ export function TaskFormDialog({
   initialValues?: Partial<TaskFormValues>
   onSubmit: (values: TaskFormValues) => Promise<{ ok: true } | { ok: false; message: string }>
   title?: string
+  dueFieldsDisabled?: boolean
 }) {
   const [values, setValues] = useState<TaskFormValues>({ ...EMPTY_VALUES, ...initialValues })
   const [error, setError] = useState('')
@@ -94,17 +95,22 @@ export function TaskFormDialog({
               <label htmlFor="task-due-date" className="block text-xs text-gray-500">Data</label>
               <input
                 id="task-due-date" type="date" value={values.dueDate} onChange={(e) => update('dueDate', e.target.value)}
-                className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+                disabled={dueFieldsDisabled}
+                className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm disabled:bg-gray-50 disabled:text-gray-400"
               />
             </div>
             <div>
               <label htmlFor="task-due-time" className="block text-xs text-gray-500">Horário</label>
               <input
                 id="task-due-time" type="time" value={values.dueTime} onChange={(e) => update('dueTime', e.target.value)}
-                className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+                disabled={dueFieldsDisabled}
+                className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm disabled:bg-gray-50 disabled:text-gray-400"
               />
             </div>
           </div>
+          {dueFieldsDisabled && (
+            <p className="text-xs text-gray-400">Para alterar data/horário, use a ação &quot;Reagendar&quot; na Central de Tarefas.</p>
+          )}
           <div>
             <label htmlFor="task-owner" className="block text-xs text-gray-500">Responsável</label>
             <select
