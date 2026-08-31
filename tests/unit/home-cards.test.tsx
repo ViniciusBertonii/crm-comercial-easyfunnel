@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { TodayTasksCard } from '@/components/home/today-tasks-card'
+import type { HomeTaskItem } from '@/server/home'
 import { DealsAttentionCard } from '@/components/home/deals-attention-card'
 import { RecentLeadsCard } from '@/components/home/recent-leads-card'
 import { AgendaPreviewCard } from '@/components/home/agenda-preview-card'
@@ -31,6 +32,24 @@ describe('widgets da Home — estados vazios', () => {
   it('RecentActivityCard vazio', () => {
     render(<RecentActivityCard items={[]} />)
     expect(screen.getByText(/nenhuma atividade recente/i)).toBeInTheDocument()
+  })
+})
+
+describe('widgets da Home — contagem de itens cortados', () => {
+  it('TodayTasksCard mostra "+N" quando o grupo tem mais itens do que os exibidos', () => {
+    const task = (id: string, title: string): HomeTaskItem => ({
+      id, title, type: 'call', dueDate: '2026-08-31', dueTime: null, relatedLabel: null,
+    })
+    render(
+      <TodayTasksCard
+        tasks={{
+          overdue: [task('1', 'Tarefa 1')], overdueTotal: 1,
+          today: [task('2', 'Tarefa 2')], todayTotal: 3,
+          upcoming: [], upcomingTotal: 0,
+        }}
+      />
+    )
+    expect(screen.getByText('+2 tarefas')).toBeInTheDocument()
   })
 })
 

@@ -93,6 +93,59 @@ describe('getHomeDataWithClient — escopo por papel', () => {
   })
 })
 
+describe('getHomeDataWithClient — widgets sempre pessoais', () => {
+  it('tarefa de hoje aparece em tasksToday e agenda; deal ganho e tarefa concluída aparecem em personalStats', async () => {
+    const suffix = Date.now()
+    const email = `home-personal-${suffix}@teste.local`
+    await createConfirmedUser(email)
+    // 'vendedor' de propósito: esses 3 widgets são sempre pessoais, então o papel não deveria
+    // importar — se o papel importasse aqui, seria um bug.
+    const client = await signIn(email)
+    const org = await createOrganizationWithClient(client, 'Home Personal Org')
+    const { data: membership } = await client.from('memberships').select('user_id').eq('organization_id', org.id).single()
+    const userId = membership!.user_id
+    await admin.from('memberships').update({ role: 'vendedor' }).eq('organization_id', org.id).eq('user_id', userId)
+
+    const { data: contact } = await client.from('contacts').insert({ organization_id: org.id, name: 'Contato Pessoal' }).select().single()
+
+    const today = new Date().toISOString().slice(0, 10)
+
+    // Tarefa pendente com due_date + due_time de hoje: dispara o trigger de calendar_events da
+    // Fase 3 (sync_task_calendar_event), então deve aparecer em tasksToday.today E em agenda
+    // (dentro da janela de hoje+2 dias).
+    const { data: task } = await client.from('tasks').insert({
+      organization_id: org.id, title: 'Ligar pro contato', type: 'call', owner_id: userId,
+      contact_id: contact!.id, due_date: today, due_time: '10:00:00', status: 'pending',
+    }).select().single()
+    expect(task).toBeTruthy()
+
+    // Pipeline com etapa "won", pra provar o encadeamento won/closed_at de fetchPersonalStats.
+    const { data: pipeline } = await client.from('pipelines').insert({ organization_id: org.id, name: 'Pipeline Pessoal' }).select().single()
+    const { data: wonStage } = await client.from('pipeline_stages').insert({
+      pipeline_id: pipeline!.id, name: 'Ganho', position: 0, stage_type: 'won',
+    }).select().single()
+    await client.from('deals').insert({
+      organization_id: org.id, pipeline_id: pipeline!.id, stage_id: wonStage!.id, title: 'Negócio ganho',
+      contact_id: contact!.id, owner_id: userId, closed_at: new Date().toISOString(),
+    })
+
+    // Tarefa já concluída, pra provar o encadeamento completedThisWeek de fetchPersonalStats.
+    await client.from('tasks').insert({
+      organization_id: org.id, title: 'Tarefa já concluída', type: 'general', owner_id: userId,
+      contact_id: contact!.id, status: 'completed', completed_at: new Date().toISOString(),
+    })
+
+    const data = await getHomeDataWithClient(client, org.id, userId, 'vendedor')
+
+    expect(data.tasksToday.today.map((t) => t.id)).toContain(task!.id)
+    // HomeAgendaItem.id é o id de calendar_events, não o task_id — o vínculo entre os dois é
+    // implícito via título (calendar_events.title é sincronizado do título da tarefa pelo trigger).
+    expect(data.agenda.map((e) => e.title)).toContain('Ligar pro contato')
+    expect(data.personalStats.completedThisWeek).toBeGreaterThanOrEqual(1)
+    expect(data.personalStats.wonThisMonth).toBeGreaterThanOrEqual(1)
+  })
+})
+
 describe('getHomeDataWithClient — isolamento cross-org', () => {
   it('dados da organização B nunca aparecem em getHomeDataWithClient da organização A', async () => {
     const suffix = Date.now()

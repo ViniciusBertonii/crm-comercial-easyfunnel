@@ -54,6 +54,12 @@ npm run dev
 
 App disponível em `http://localhost:3000`.
 
+**Fuso horário do servidor:** `next.config.ts` fixa `process.env.TZ = 'America/Sao_Paulo'` porque
+a Home (Fase 4) calcula "hoje"/"esta semana"/"este mês" no servidor (`src/server/home.ts`), e o
+produto ainda não tem conceito de fuso por organização/usuário. Se o processo Node do deploy
+sobrescrever essa variável de ambiente antes do `next.config.ts` carregar, restaure-a — do
+contrário a Home diverge de `/tasks`/`/calendar` perto da virada do dia em Brasília.
+
 ## Testes
 
 - **Unitários + integração** (Vitest — os testes de integração usam o Supabase da nuvem de verdade, definido em `.env.local`):

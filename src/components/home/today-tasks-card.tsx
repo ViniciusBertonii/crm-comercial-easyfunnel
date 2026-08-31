@@ -14,10 +14,22 @@ function TaskRow({ task }: { task: HomeTaskItem }) {
   )
 }
 
+function TaskGroup({ label, labelClassName, items, total }: { label: string; labelClassName: string; items: HomeTaskItem[]; total: number }) {
+  if (items.length === 0) return null
+  const remaining = total - items.length
+  return (
+    <div>
+      <p className={`mb-1 text-xs font-medium ${labelClassName}`}>{label}</p>
+      <ul className="divide-y divide-gray-100">{items.map((t) => <TaskRow key={t.id} task={t} />)}</ul>
+      {remaining > 0 && <p className="mt-1 text-xs text-gray-400">+{remaining} tarefa{remaining > 1 ? 's' : ''}</p>}
+    </div>
+  )
+}
+
 export function TodayTasksCard({
   tasks,
 }: {
-  tasks: { overdue: HomeTaskItem[]; today: HomeTaskItem[]; upcoming: HomeTaskItem[] }
+  tasks: { overdue: HomeTaskItem[]; today: HomeTaskItem[]; upcoming: HomeTaskItem[]; overdueTotal?: number; todayTotal?: number; upcomingTotal?: number }
 }) {
   const isEmpty = tasks.overdue.length === 0 && tasks.today.length === 0 && tasks.upcoming.length === 0
 
@@ -27,24 +39,9 @@ export function TodayTasksCard({
         <p className="text-sm text-gray-500">Nenhuma tarefa por aqui. Bom trabalho! 🎉</p>
       ) : (
         <div className="space-y-3">
-          {tasks.overdue.length > 0 && (
-            <div>
-              <p className="mb-1 text-xs font-medium text-danger-600">Atrasadas</p>
-              <ul className="divide-y divide-gray-100">{tasks.overdue.map((t) => <TaskRow key={t.id} task={t} />)}</ul>
-            </div>
-          )}
-          {tasks.today.length > 0 && (
-            <div>
-              <p className="mb-1 text-xs font-medium text-gray-500">Hoje</p>
-              <ul className="divide-y divide-gray-100">{tasks.today.map((t) => <TaskRow key={t.id} task={t} />)}</ul>
-            </div>
-          )}
-          {tasks.upcoming.length > 0 && (
-            <div>
-              <p className="mb-1 text-xs font-medium text-gray-500">Próximas</p>
-              <ul className="divide-y divide-gray-100">{tasks.upcoming.map((t) => <TaskRow key={t.id} task={t} />)}</ul>
-            </div>
-          )}
+          <TaskGroup label="Atrasadas" labelClassName="text-danger-600" items={tasks.overdue} total={tasks.overdueTotal ?? tasks.overdue.length} />
+          <TaskGroup label="Hoje" labelClassName="text-gray-500" items={tasks.today} total={tasks.todayTotal ?? tasks.today.length} />
+          <TaskGroup label="Próximas" labelClassName="text-gray-500" items={tasks.upcoming} total={tasks.upcomingTotal ?? tasks.upcoming.length} />
         </div>
       )}
     </HomeCard>
