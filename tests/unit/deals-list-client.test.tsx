@@ -30,7 +30,15 @@ const baseProps = {
   }],
   tags: [],
   owners: [{ id: 'user-1', name: 'Você' }],
-  pipelines: [{ id: 'pipe-1', name: 'Vendas', stages: [{ id: 'stage-1', name: 'Novo Lead', position: 0 }] }],
+  pipelines: [{
+    id: 'pipe-1',
+    name: 'Vendas',
+    stages: [
+      { id: 'stage-1', name: 'Novo Lead', position: 0, stage_type: 'open' as const },
+      { id: 'stage-2', name: 'Ganho', position: 1, stage_type: 'won' as const },
+      { id: 'stage-3', name: 'Perdido', position: 2, stage_type: 'lost' as const },
+    ],
+  }],
   availableCompanies: [],
   availableContacts: [{ id: 'c1', name: 'Ana Souza' }],
   savedViews: [],
@@ -80,5 +88,15 @@ describe('DealsListClient', () => {
     await userEvent.click(screen.getByRole('button', { name: /^criar negócio$/i }))
     expect(await screen.findByText('Selecione um contato ou uma empresa.')).toBeInTheDocument()
     expect(createDeal).not.toHaveBeenCalled()
+  })
+
+  it('o seletor de etapa só oferece etapas abertas, nunca ganho/perdido', async () => {
+    render(<DealsListClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: /novo negócio/i }))
+    const stageSelect = screen.getByLabelText('Etapa') as HTMLSelectElement
+    const optionLabels = Array.from(stageSelect.options).map((o) => o.text)
+    expect(optionLabels).toEqual(['Novo Lead'])
+    expect(optionLabels).not.toContain('Ganho')
+    expect(optionLabels).not.toContain('Perdido')
   })
 })

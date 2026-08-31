@@ -68,4 +68,30 @@ describe('deals: CRUD via funções puras', () => {
     const { data } = await client.from('deals').select('*').eq('id', deal.id)
     expect(data).toEqual([])
   })
+
+  it('updateDealWithClient ignora stage_id/pipeline_id mesmo se o tipo TS for contornado', async () => {
+    const { data: otherPipeline } = await client.from('pipelines').insert({ organization_id: orgId, name: 'Outro Pipeline' }).select().single()
+    const { data: otherStage } = await client
+      .from('pipeline_stages').insert({ pipeline_id: otherPipeline!.id, name: 'Outra Etapa', position: 0 }).select().single()
+
+    const deal = await createDealWithClient(client as never, orgId, {
+      title: 'Negócio Protegido', pipeline_id: pipelineId, stage_id: stageId, contact_id: contactId,
+    })
+
+    // O tipo DealUpdateInput não permite stage_id/pipeline_id — este `as never` simula um
+    // chamador que contorna o TypeScript (ex.: JS puro chamando a Server Action) para provar
+    // que a proteção é em runtime, não só em tipo.
+    await updateDealWithClient(client as never, deal.id, {
+      title: 'Negócio Protegido Editado',
+      stage_id: otherStage!.id,
+      pipeline_id: otherPipeline!.id,
+    } as never)
+
+    const { data: reloaded } = await client.from('deals').select('*').eq('id', deal.id).single()
+    expect(reloaded!.title).toBe('Negócio Protegido Editado')
+    expect(reloaded!.stage_id).toBe(stageId)
+    expect(reloaded!.pipeline_id).toBe(pipelineId)
+
+    await deleteDealWithClient(client as never, deal.id)
+  })
 })

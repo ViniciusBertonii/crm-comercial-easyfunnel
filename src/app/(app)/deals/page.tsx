@@ -41,7 +41,7 @@ export default async function DealsPage({
   }))
 
   const { data: pipelinesRaw } = await supabase
-    .from('pipelines').select('id, name, pipeline_stages(id, name, position)').eq('organization_id', organizationId).order('created_at')
+    .from('pipelines').select('id, name, pipeline_stages(id, name, position, stage_type)').eq('organization_id', organizationId).order('created_at')
   const pipelines = (pipelinesRaw ?? []).map((p) => ({
     id: p.id, name: p.name,
     stages: [...(p.pipeline_stages ?? [])].sort((a, b) => a.position - b.position),

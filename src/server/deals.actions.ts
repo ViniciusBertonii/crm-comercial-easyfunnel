@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createDealWithClient, updateDealWithClient, deleteDealWithClient } from './deals'
-import type { DealInput } from './deals'
+import type { DealInput, DealUpdateInput } from './deals'
 import type { ActionResult } from './action-result'
 import type { Database } from '@/types/database.types'
 
@@ -18,7 +18,7 @@ export async function createDeal(organizationId: string, input: DealInput): Prom
   }
 }
 
-export async function updateDeal(dealId: string, input: Partial<DealInput>): Promise<ActionResult<Deal>> {
+export async function updateDeal(dealId: string, input: Partial<DealUpdateInput>): Promise<ActionResult<Deal>> {
   try {
     const supabase = await createClient()
     const data = await updateDealWithClient(supabase, dealId, input)

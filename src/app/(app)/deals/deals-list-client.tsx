@@ -21,7 +21,7 @@ import { BASE_COLUMNS, FILTERABLE_FIELDS } from './deals-fields'
 
 type Tag = { id: string; name: string; color: string }
 type Owner = { id: string; name: string }
-type Stage = { id: string; name: string; position: number }
+type Stage = { id: string; name: string; position: number; stage_type: 'open' | 'won' | 'lost' }
 type Pipeline = { id: string; name: string; stages: Stage[] }
 type Deal = {
   id: string; title: string; value: number | null; stage_name: string
@@ -61,7 +61,9 @@ export function DealsListClient({
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [pipelineId, setPipelineId] = useState(pipelines[0]?.id ?? '')
-  const [stageId, setStageId] = useState(pipelines[0]?.stages[0]?.id ?? '')
+  const [stageId, setStageId] = useState(
+    pipelines[0]?.stages.find((s) => s.stage_type === 'open')?.id ?? ''
+  )
   const [contactId, setContactId] = useState<string | null>(null)
   const [companyId, setCompanyId] = useState<string | null>(null)
   const [value, setValue] = useState('')
@@ -109,7 +111,7 @@ export function DealsListClient({
   function handlePipelineChange(nextPipelineId: string) {
     setPipelineId(nextPipelineId)
     const pipeline = pipelines.find((p) => p.id === nextPipelineId)
-    setStageId(pipeline?.stages[0]?.id ?? '')
+    setStageId(pipeline?.stages.find((s) => s.stage_type === 'open')?.id ?? '')
   }
 
   function handleCreateSubmit(event: React.FormEvent) {
@@ -292,7 +294,7 @@ export function DealsListClient({
             <div>
               <label htmlFor="deal-stage" className="mb-1 block text-xs text-gray-500">Etapa</label>
               <select id="deal-stage" value={stageId} onChange={(e) => setStageId(e.target.value)} className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm">
-                {selectedPipeline?.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                {selectedPipeline?.stages.filter((s) => s.stage_type === 'open').map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </div>
             <div>
