@@ -18,6 +18,12 @@ import {
 } from '@/server/custom-fields.actions'
 import { createTag, attachTag, detachTag } from '@/server/tags.actions'
 import type { CustomFieldDefinitionLike } from '@/components/custom-fields/custom-field-input'
+import { EntityTasksPanel, type EntityOpenTask } from '@/components/tasks/entity-tasks-panel'
+import { ActivityFormDialog } from '@/components/tasks/activity-form-dialog'
+import { TaskFormDialog, type TaskFormValues, type TaskType } from '@/components/tasks/task-form-dialog'
+import { TaskCompleteDialog } from '@/components/tasks/task-complete-dialog'
+import { createTask, updateTask, completeTask } from '@/server/tasks.actions'
+import { createActivity } from '@/server/activities.actions'
 
 type Tag = { id: string; name: string; color: string }
 type Lead = {
@@ -25,10 +31,12 @@ type Lead = {
   company: { id: string; name: string } | null
   status: string; temperature: string; converted_contact_id: string | null; tags: Tag[]
 }
+type LeadOpenTask = EntityOpenTask & { priority: 'low' | 'medium' | 'high'; owner_id: string | null }
 
 export function LeadDetailClient({
   organizationId, lead, availableTags, availableCompanies,
   activityLog, notes, customFieldDefinitions, customFieldValues,
+  openTasks, owners,
 }: {
   organizationId: string
   lead: Lead
@@ -38,6 +46,8 @@ export function LeadDetailClient({
   notes: { id: string; content: string; author_name: string; pinned: boolean; created_at: string }[]
   customFieldDefinitions: (CustomFieldDefinitionLike & { id: string })[]
   customFieldValues: { definition_id: string; value: unknown }[]
+  openTasks: LeadOpenTask[]
+  owners: { id: string; name: string }[]
 }) {
   const router = useRouter()
   const [convertOpen, setConvertOpen] = useState(false)
@@ -47,6 +57,11 @@ export function LeadDetailClient({
   const [phone, setPhone] = useState(lead.phone ?? '')
   const [companyId, setCompanyId] = useState<string | null>(lead.company?.id ?? null)
   const [actionError, setActionError] = useState('')
+  const [taskDialogOpen, setTaskDialogOpen] = useState(false)
+  const [editingTask, setEditingTask] = useState<LeadOpenTask | null>(null)
+  const [prefilledType, setPrefilledType] = useState<TaskType>('general')
+  const [completingTaskId, setCompletingTaskId] = useState<string | null>(null)
+  const [activityDialogOpen, setActivityDialogOpen] = useState(false)
 
   async function handleConvert() {
     const result = await convertLeadToContact(lead.id)
@@ -76,6 +91,50 @@ export function LeadDetailClient({
     const result = await createTag(organizationId, tagName)
     if (!result.ok) throw new Error(result.message)
     return result.data
+  }
+
+  function openTaskDialog(type: TaskType = 'general') {
+    setEditingTask(null)
+    setPrefilledType(type)
+    setTaskDialogOpen(true)
+  }
+
+  function handleTaskClick(taskId: string) {
+    const task = openTasks.find((t) => t.id === taskId)
+    if (!task) return
+    setEditingTask(task)
+    setTaskDialogOpen(true)
+  }
+
+  async function handleTaskSubmit(values: TaskFormValues) {
+    const result = editingTask
+      ? await updateTask(editingTask.id, {
+          title: values.title, type: values.type, priority: values.priority, owner_id: values.ownerId,
+          description: values.description || undefined,
+        })
+      : await createTask(organizationId, {
+          title: values.title, type: values.type, priority: values.priority, owner_id: values.ownerId,
+          description: values.description || undefined, due_date: values.dueDate || undefined, due_time: values.dueTime || undefined,
+          lead_id: lead.id,
+        })
+    if (!result.ok) return { ok: false as const, message: result.message }
+    router.refresh()
+    return { ok: true as const }
+  }
+
+  async function handleCompleteTask(result: string, observations: string) {
+    if (!completingTaskId) return { ok: false as const, message: 'Nenhuma tarefa selecionada.' }
+    const outcome = await completeTask(completingTaskId, result, observations)
+    if (!outcome.ok) return { ok: false as const, message: outcome.message }
+    router.refresh()
+    return { ok: true as const }
+  }
+
+  async function handleActivitySubmit(values: { type: Parameters<typeof createActivity>[1]['type']; result: string; observations: string }) {
+    const result = await createActivity(organizationId, { ...values, lead_id: lead.id })
+    if (!result.ok) return { ok: false as const, message: result.message }
+    router.refresh()
+    return { ok: true as const }
   }
 
   return (
@@ -132,8 +191,8 @@ export function LeadDetailClient({
           </div>
 
           <div className="flex items-center gap-2">
-            <button type="button" disabled title="Em breve" className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-400">Ligar</button>
-            <button type="button" disabled title="Em breve" className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-400">Agendar</button>
+            <button type="button" onClick={() => openTaskDialog('call')} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Ligar</button>
+            <button type="button" onClick={() => openTaskDialog('meeting')} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Agendar</button>
             <button type="button" onClick={() => setIsEditing((v) => !v)} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
               {isEditing ? 'Cancelar' : 'Editar'}
             </button>
@@ -152,6 +211,17 @@ export function LeadDetailClient({
         <section>
           <h2 className="mb-2 text-sm font-semibold text-gray-700">Negócios</h2>
           <p className="rounded-lg border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">Nenhum negócio ainda.</p>
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-gray-700">Tarefas e atividades</h2>
+          <EntityTasksPanel
+            tasks={openTasks}
+            onCreateTask={() => openTaskDialog('general')}
+            onCreateActivity={() => setActivityDialogOpen(true)}
+            onTaskClick={handleTaskClick}
+            onCompleteTask={setCompletingTaskId}
+          />
         </section>
 
         <section>
@@ -222,6 +292,35 @@ export function LeadDetailClient({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/*
+        Desvio deliberado do brief da Task 18 (mesma classe de bug já corrigida nas Tasks 14 e
+        16): sem `key`, o `useState` interno de <TaskFormDialog> só inicializa na primeira
+        montagem, então alternar entre "Ligar" (call) → "Agendar" (meeting) → editar uma tarefa
+        existente não atualizaria o formulário para o alvo/tipo atual. <TaskCompleteDialog> tem o
+        mesmo problema (mais uma condição de corrida se fechado com uma conclusão pendente).
+        `key={editingTask?.id ?? 'new-<tipo>'}` / `key={completingTaskId ?? 'none'}` força uma
+        remontagem completa a cada alvo diferente.
+      */}
+      <TaskFormDialog
+        key={editingTask?.id ?? `new-${prefilledType}`}
+        open={taskDialogOpen}
+        onOpenChange={setTaskDialogOpen}
+        owners={owners}
+        title={editingTask ? 'Editar tarefa' : 'Nova tarefa'}
+        initialValues={editingTask
+          ? { title: editingTask.title, type: editingTask.type, priority: editingTask.priority, ownerId: editingTask.owner_id }
+          : { type: prefilledType }}
+        onSubmit={handleTaskSubmit}
+      />
+      <TaskCompleteDialog
+        key={completingTaskId ?? 'none'}
+        open={completingTaskId !== null}
+        onOpenChange={(open) => !open && setCompletingTaskId(null)}
+        onComplete={handleCompleteTask}
+        onCreateNext={() => openTaskDialog('follow_up')}
+      />
+      <ActivityFormDialog open={activityDialogOpen} onOpenChange={setActivityDialogOpen} onSubmit={handleActivitySubmit} />
     </div>
   )
 }

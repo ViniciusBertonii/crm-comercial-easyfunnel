@@ -17,6 +17,19 @@ vi.mock('@/server/tags.actions', () => ({ createTag: vi.fn(), attachTag: vi.fn()
 vi.mock('@/server/companies.actions', () => ({ createCompany: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }))
 
+const createTask = vi.fn()
+const updateTask = vi.fn()
+const completeTask = vi.fn()
+vi.mock('@/server/tasks.actions', () => ({
+  createTask: (...args: unknown[]) => createTask(...args),
+  updateTask: (...args: unknown[]) => updateTask(...args),
+  completeTask: (...args: unknown[]) => completeTask(...args),
+}))
+const createActivity = vi.fn()
+vi.mock('@/server/activities.actions', () => ({
+  createActivity: (...args: unknown[]) => createActivity(...args),
+}))
+
 const baseProps = {
   organizationId: 'org-1',
   contact: {
@@ -30,6 +43,8 @@ const baseProps = {
   notes: [],
   customFieldDefinitions: [],
   customFieldValues: [],
+  openTasks: [],
+  owners: [{ id: 'user-1', name: 'Ana' }],
 }
 
 describe('ContactDetailClient', () => {
@@ -71,5 +86,33 @@ describe('ContactDetailClient', () => {
   it('mostra os negócios vinculados', () => {
     render(<ContactDetailClient {...baseProps} deals={[{ id: 'deal-1', title: 'Negócio Acme', stage_name: 'Novo Lead' }]} />)
     expect(screen.getByText('Negócio Acme')).toBeInTheDocument()
+  })
+
+  it('clicar em "Ligar" abre o formulário de tarefa com tipo Ligação pré-selecionado', async () => {
+    render(<ContactDetailClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: /^ligar$/i }))
+    expect(screen.getByLabelText('Tipo')).toHaveValue('call')
+  })
+
+  it('criar uma tarefa pelo botão "Agendar" chama createTask vinculada ao contato', async () => {
+    createTask.mockResolvedValue({ ok: true, data: {} })
+    render(<ContactDetailClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: /^agendar$/i }))
+    await userEvent.type(screen.getByLabelText('Título'), 'Reunião de apresentação')
+    await userEvent.click(screen.getByRole('button', { name: /salvar tarefa/i }))
+    await waitFor(() => expect(createTask).toHaveBeenCalledWith('org-1', expect.objectContaining({
+      title: 'Reunião de apresentação', type: 'meeting', contact_id: 'contact-1',
+    })))
+  })
+
+  it('registrar uma atividade chama createActivity vinculada ao contato', async () => {
+    createActivity.mockResolvedValue({ ok: true, data: {} })
+    render(<ContactDetailClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: '+ Atividade' }))
+    await userEvent.type(screen.getByLabelText('Resultado'), 'Sem resposta')
+    await userEvent.click(screen.getByRole('button', { name: /registrar/i }))
+    await waitFor(() => expect(createActivity).toHaveBeenCalledWith('org-1', expect.objectContaining({
+      result: 'Sem resposta', contact_id: 'contact-1',
+    })))
   })
 })

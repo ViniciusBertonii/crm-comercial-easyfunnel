@@ -20,6 +20,19 @@ vi.mock('@/server/tags.actions', () => ({ createTag: vi.fn(), attachTag: vi.fn()
 vi.mock('@/server/companies.actions', () => ({ createCompany: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }))
 
+const createTask = vi.fn()
+const updateTask = vi.fn()
+const completeTask = vi.fn()
+vi.mock('@/server/tasks.actions', () => ({
+  createTask: (...args: unknown[]) => createTask(...args),
+  updateTask: (...args: unknown[]) => updateTask(...args),
+  completeTask: (...args: unknown[]) => completeTask(...args),
+}))
+const createActivity = vi.fn()
+vi.mock('@/server/activities.actions', () => ({
+  createActivity: (...args: unknown[]) => createActivity(...args),
+}))
+
 const baseProps = {
   organizationId: 'org-1',
   lead: {
@@ -32,6 +45,8 @@ const baseProps = {
   notes: [],
   customFieldDefinitions: [],
   customFieldValues: [],
+  openTasks: [],
+  owners: [{ id: 'user-1', name: 'Ana' }],
 }
 
 describe('LeadDetailClient', () => {
@@ -79,5 +94,45 @@ describe('LeadDetailClient', () => {
     await userEvent.click(screen.getByRole('button', { name: /^salvar$/i }))
 
     await waitFor(() => expect(updateLead).toHaveBeenCalledWith('lead-1', expect.objectContaining({ company_id: 'co-1' })))
+  })
+
+  it('clicar em "Ligar" abre o formulário de tarefa com tipo Ligação pré-selecionado', async () => {
+    render(<LeadDetailClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: /^ligar$/i }))
+    expect(screen.getByLabelText('Tipo')).toHaveValue('call')
+  })
+
+  it('criar uma tarefa pelo botão "Agendar" chama createTask vinculada ao lead', async () => {
+    createTask.mockResolvedValue({ ok: true, data: {} })
+    render(<LeadDetailClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: /^agendar$/i }))
+    await userEvent.type(screen.getByLabelText('Título'), 'Reunião de apresentação')
+    await userEvent.click(screen.getByRole('button', { name: /salvar tarefa/i }))
+    await waitFor(() => expect(createTask).toHaveBeenCalledWith('org-1', expect.objectContaining({
+      title: 'Reunião de apresentação', type: 'meeting', lead_id: 'lead-1',
+    })))
+  })
+
+  it('registrar uma atividade chama createActivity vinculada ao lead', async () => {
+    createActivity.mockResolvedValue({ ok: true, data: {} })
+    render(<LeadDetailClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: '+ Atividade' }))
+    await userEvent.type(screen.getByLabelText('Resultado'), 'Sem resposta')
+    await userEvent.click(screen.getByRole('button', { name: /registrar/i }))
+    await waitFor(() => expect(createActivity).toHaveBeenCalledWith('org-1', expect.objectContaining({
+      result: 'Sem resposta', lead_id: 'lead-1',
+    })))
+  })
+
+  it('trocar de "Ligar" para "Agendar" sem salvar não deixa o tipo obsoleto no formulário', async () => {
+    // Regressão da mesma classe de bug corrigida nas Tasks 14 e 16: sem `key` no
+    // <TaskFormDialog>, o `useState` interno só inicializa na primeira montagem, então o
+    // formulário continuaria mostrando "call" (de "Ligar") mesmo depois de abrir via "Agendar".
+    render(<LeadDetailClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: /^ligar$/i }))
+    expect(screen.getByLabelText('Tipo')).toHaveValue('call')
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await userEvent.click(screen.getByRole('button', { name: /^agendar$/i }))
+    expect(screen.getByLabelText('Tipo')).toHaveValue('meeting')
   })
 })
