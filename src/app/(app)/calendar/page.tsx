@@ -36,8 +36,8 @@ export default async function CalendarPage() {
   return (
     <CalendarClient
       organizationId={organizationId}
-      events={events as never}
-      tasksById={tasksById as never}
+      events={events}
+      tasksById={tasksById}
       owners={owners}
       initialReferenceDate={todayISO()}
     />
