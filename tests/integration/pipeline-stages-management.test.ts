@@ -130,4 +130,51 @@ describe('pipelines/pipeline_stages: update/delete e invariantes de stage_type',
     const { error } = await clientA.from('pipeline_stages').delete().eq('id', extraStage!.id)
     expect(error).toBeNull()
   })
+
+  it('bloqueia mudar a organização de um pipeline', async () => {
+    const { data: orgB } = await clientB.rpc('create_organization', {
+      org_name: 'PST B Org 2', org_slug: `pst-b-org2-${Date.now()}`,
+    })
+    const { error } = await clientA.from('pipelines').update({ organization_id: (orgB as { id: string }).id }).eq('id', pipelineAId)
+    expect(error).not.toBeNull()
+    expect(error!.message).toContain('Não é possível mudar a organização de um pipeline')
+
+    const { data } = await clientA.from('pipelines').select('organization_id').eq('id', pipelineAId).single()
+    expect(data!.organization_id).toBe(orgAId)
+  })
+
+  it('bloqueia mudar o pipeline de uma etapa', async () => {
+    const { data: otherPipeline } = await clientA.from('pipelines').insert({ organization_id: orgAId, name: 'Outro Pipeline' }).select().single()
+    const { error } = await clientA.from('pipeline_stages').update({ pipeline_id: otherPipeline!.id }).eq('id', openStageId)
+    expect(error).not.toBeNull()
+    expect(error!.message).toContain('Não é possível mudar o pipeline de uma etapa')
+
+    const { data } = await clientA.from('pipeline_stages').select('pipeline_id').eq('id', openStageId).single()
+    expect(data!.pipeline_id).toBe(pipelineAId)
+  })
+
+  it('excluir um pipeline inteiro sem negócios cascade-deleta suas etapas won/lost', async () => {
+    const { data: disposablePipeline } = await clientA
+      .from('pipelines').insert({ organization_id: orgAId, name: 'Descartável' }).select().single()
+    await clientA.from('pipeline_stages').insert([
+      { pipeline_id: disposablePipeline!.id, name: 'Aberta', position: 0 },
+      { pipeline_id: disposablePipeline!.id, name: 'Ganho', position: 1, stage_type: 'won' },
+      { pipeline_id: disposablePipeline!.id, name: 'Perdido', position: 2, stage_type: 'lost' },
+    ])
+
+    const { error } = await clientA.from('pipelines').delete().eq('id', disposablePipeline!.id)
+    expect(error).toBeNull()
+
+    const { data: remainingStages } = await clientA.from('pipeline_stages').select('*').eq('pipeline_id', disposablePipeline!.id)
+    expect(remainingStages).toEqual([])
+  })
+
+  it('atualizar name/stage_type de uma etapa continua funcionando', async () => {
+    const { data: extraStage } = await clientA
+      .from('pipeline_stages').insert({ pipeline_id: pipelineAId, name: 'Temp', position: 4 }).select().single()
+    const { data: updated, error } = await clientA
+      .from('pipeline_stages').update({ name: 'Temp Renomeada' }).eq('id', extraStage!.id).select().single()
+    expect(error).toBeNull()
+    expect(updated!.name).toBe('Temp Renomeada')
+  })
 })
