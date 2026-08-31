@@ -14,6 +14,104 @@ export type Database = {
   }
   public: {
     Tables: {
+      activities: {
+        Row: {
+          company_id: string | null
+          contact_id: string | null
+          created_at: string
+          deal_id: string | null
+          id: string
+          lead_id: string | null
+          observations: string | null
+          occurred_at: string
+          organization_id: string
+          owner_id: string | null
+          result: string | null
+          source_task_id: string | null
+          type: Database["public"]["Enums"]["activity_type"]
+        }
+        Insert: {
+          company_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          id?: string
+          lead_id?: string | null
+          observations?: string | null
+          occurred_at?: string
+          organization_id: string
+          owner_id?: string | null
+          result?: string | null
+          source_task_id?: string | null
+          type: Database["public"]["Enums"]["activity_type"]
+        }
+        Update: {
+          company_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          id?: string
+          lead_id?: string | null
+          observations?: string | null
+          occurred_at?: string
+          organization_id?: string
+          owner_id?: string | null
+          result?: string | null
+          source_task_id?: string | null
+          type?: Database["public"]["Enums"]["activity_type"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activities_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activities_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activities_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activities_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activities_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activities_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activities_source_task_id_fkey"
+            columns: ["source_task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       activity_log: {
         Row: {
           created_at: string
@@ -1235,6 +1333,14 @@ export type Database = {
         | "task_created"
         | "task_completed"
         | "activity_logged"
+      activity_type:
+        | "call"
+        | "meeting"
+        | "message"
+        | "email"
+        | "note"
+        | "follow_up"
+        | "custom"
       custom_field_entity: "lead" | "contact" | "company" | "deal"
       custom_field_type:
         | "text"
@@ -1407,6 +1513,15 @@ export const Constants = {
         "task_created",
         "task_completed",
         "activity_logged",
+      ],
+      activity_type: [
+        "call",
+        "meeting",
+        "message",
+        "email",
+        "note",
+        "follow_up",
+        "custom",
       ],
       custom_field_entity: ["lead", "contact", "company", "deal"],
       custom_field_type: [
