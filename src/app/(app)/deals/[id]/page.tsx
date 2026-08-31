@@ -1,0 +1,65 @@
+import { notFound } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+import { DealDetailClient } from './deal-detail-client'
+
+export default async function DealDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const supabase = await createClient()
+
+  const { data: deal, error: recordError } = await supabase
+    .from('deals')
+    .select('*, pipeline_stages(name), contacts(id, name), companies(id, name), deal_tags(tags(id, name, color))')
+    .eq('id', id)
+    .maybeSingle()
+
+  // `.maybeSingle()` devolve data: null / error: null quando não há linha (que é o notFound()
+  // logo abaixo) e um error de verdade só quando a query em si falhou — os dois casos não podem
+  // ser confundidos, então o erro é lançado antes do notFound.
+  if (recordError) throw recordError
+  if (!deal) notFound()
+
+  // A organização vem do próprio registro carregado, não da primeira membership do usuário: a
+  // RLS deixa carregar um registro de qualquer organização do usuário, então um usuário em duas
+  // organizações abrindo um registro da segunda receberia o organization_id da primeira — e
+  // passaria a ler tags/campos personalizados da organização errada e a gravar tags e valores de
+  // campo com organization_id que não bate com o do registro.
+  const organizationId = deal.organization_id
+
+  const { data: tags } = await supabase.from('tags').select('*').eq('organization_id', organizationId).order('name')
+  const { data: companies } = await supabase.from('companies').select('id, name').eq('organization_id', organizationId).order('name')
+  const { data: contacts } = await supabase.from('contacts').select('id, name').eq('organization_id', organizationId).order('name')
+  const { data: activityLog } = await supabase
+    .from('activity_log').select('*').eq('record_id', id).order('created_at', { ascending: false })
+  const { data: notesRaw } = await supabase
+    .from('notes').select('*, profiles(full_name, email)').eq('record_id', id).order('created_at', { ascending: false })
+  const { data: customFieldDefinitions } = await supabase
+    .from('custom_field_definitions').select('*').eq('organization_id', organizationId).eq('entity_type', 'deal').order('position')
+  const { data: customFieldValues } = await supabase.from('custom_field_values').select('*').eq('record_id', id)
+
+  const notes = (notesRaw ?? []).map((note) => {
+    const profile = note.profiles as unknown as { full_name: string | null; email: string }
+    return { id: note.id, content: note.content, author_name: profile.full_name ?? profile.email, pinned: note.pinned, created_at: note.created_at }
+  })
+
+  return (
+    <DealDetailClient
+      organizationId={organizationId}
+      deal={{
+        id: deal.id, title: deal.title, value: deal.value,
+        stage_name: (deal.pipeline_stages as { name: string } | null)?.name ?? '',
+        contact: deal.contacts as { id: string; name: string } | null,
+        company: deal.companies as { id: string; name: string } | null,
+        expected_close_date: deal.expected_close_date,
+        probability: deal.probability,
+        tags: (deal.deal_tags ?? []).map((dt: { tags: unknown }) => dt.tags) as never,
+      }}
+      availableTags={tags ?? []}
+      availableCompanies={companies ?? []}
+      availableContacts={contacts ?? []}
+      activityLog={(activityLog ?? []) as never}
+      notes={notes}
+      customFieldDefinitions={(customFieldDefinitions ?? []) as never}
+      customFieldValues={customFieldValues ?? []}
+    />
+  )
+}

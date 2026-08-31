@@ -1,0 +1,206 @@
+'use client'
+
+import { useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { Timeline } from '@/components/timeline/timeline'
+import { CustomFieldsPanel } from '@/components/custom-fields/custom-fields-panel'
+import { TagPicker } from '@/components/tags/tag-picker'
+import { CompanyCombobox } from '@/components/companies/company-combobox'
+import { ContactCombobox } from '@/components/contacts/contact-combobox'
+import { updateDeal } from '@/server/deals.actions'
+import { createCompany } from '@/server/companies.actions'
+import { createContact } from '@/server/contacts.actions'
+import { createNote, deleteNote, togglePinNote } from '@/server/notes.actions'
+import {
+  upsertCustomFieldValue, createCustomFieldDefinition, deleteCustomFieldValue,
+} from '@/server/custom-fields.actions'
+import { createTag, attachTag, detachTag } from '@/server/tags.actions'
+import type { CustomFieldDefinitionLike } from '@/components/custom-fields/custom-field-input'
+
+type Tag = { id: string; name: string; color: string }
+type Deal = {
+  id: string; title: string; value: number | null; stage_name: string
+  contact: { id: string; name: string } | null
+  company: { id: string; name: string } | null
+  expected_close_date: string | null
+  probability: number | null
+  tags: Tag[]
+}
+
+export function DealDetailClient({
+  organizationId, deal, availableTags, availableCompanies, availableContacts,
+  activityLog, notes, customFieldDefinitions, customFieldValues,
+}: {
+  organizationId: string
+  deal: Deal
+  availableTags: Tag[]
+  availableCompanies: { id: string; name: string }[]
+  availableContacts: { id: string; name: string }[]
+  activityLog: { id: string; event_type: string; payload: Record<string, unknown>; created_at: string }[]
+  notes: { id: string; content: string; author_name: string; pinned: boolean; created_at: string }[]
+  customFieldDefinitions: (CustomFieldDefinitionLike & { id: string })[]
+  customFieldValues: { definition_id: string; value: unknown }[]
+}) {
+  const router = useRouter()
+  const [isEditing, setIsEditing] = useState(false)
+  const [title, setTitle] = useState(deal.title)
+  const [value, setValue] = useState(deal.value != null ? String(deal.value) : '')
+  const [expectedCloseDate, setExpectedCloseDate] = useState(deal.expected_close_date ?? '')
+  const [probability, setProbability] = useState(deal.probability != null ? String(deal.probability) : '')
+  const [contactId, setContactId] = useState<string | null>(deal.contact?.id ?? null)
+  const [companyId, setCompanyId] = useState<string | null>(deal.company?.id ?? null)
+  const [actionError, setActionError] = useState('')
+
+  async function handleSaveEdit() {
+    if (!contactId && !companyId) { setActionError('Selecione um contato ou uma empresa.'); return }
+    const result = await updateDeal(deal.id, {
+      title,
+      value: value ? Number(value) : null,
+      expected_close_date: expectedCloseDate || null,
+      probability: probability ? Number(probability) : null,
+      contact_id: contactId,
+      company_id: companyId,
+    })
+    if (!result.ok) { setActionError(result.message); return }
+    setIsEditing(false)
+    setActionError('')
+    router.refresh()
+  }
+
+  async function handleCreateCompany(name: string) {
+    const result = await createCompany(organizationId, { name })
+    if (!result.ok) throw new Error(result.message)
+    return { id: result.data.id, name: result.data.name }
+  }
+
+  async function handleCreateContact(name: string) {
+    const result = await createContact(organizationId, { name })
+    if (!result.ok) throw new Error(result.message)
+    return { id: result.data.id, name: result.data.name }
+  }
+
+  async function handleCreateTagAndAttach(tagName: string) {
+    const result = await createTag(organizationId, tagName)
+    if (!result.ok) throw new Error(result.message)
+    return result.data
+  }
+
+  return (
+    <div className="grid grid-cols-3 gap-6">
+      <div className="col-span-2 space-y-4">
+        <div className="flex items-start justify-between">
+          <div>
+            {isEditing ? (
+              <div className="space-y-2">
+                <label htmlFor="edit-title" className="block text-xs text-gray-500">Título</label>
+                <input id="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-lg font-semibold" />
+                <label htmlFor="edit-value" className="block text-xs text-gray-500">Valor</label>
+                <input id="edit-value" type="number" value={value} onChange={(e) => setValue(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
+                <label htmlFor="edit-expected-date" className="block text-xs text-gray-500">Previsão de fechamento</label>
+                <input id="edit-expected-date" type="date" value={expectedCloseDate} onChange={(e) => setExpectedCloseDate(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
+                <label htmlFor="edit-probability" className="block text-xs text-gray-500">Probabilidade (%)</label>
+                <input id="edit-probability" type="number" min={0} max={100} value={probability} onChange={(e) => setProbability(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
+                <span className="block text-xs text-gray-500">Contato</span>
+                <ContactCombobox availableContacts={availableContacts} selectedContactId={contactId} onSelect={setContactId} onCreateContact={handleCreateContact} />
+                <span className="block text-xs text-gray-500">Empresa</span>
+                <CompanyCombobox availableCompanies={availableCompanies} selectedCompanyId={companyId} onSelect={setCompanyId} onCreateCompany={handleCreateCompany} />
+                <button type="button" onClick={handleSaveEdit} className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-white">Salvar</button>
+              </div>
+            ) : (
+              <>
+                <h1 className="text-lg font-semibold text-gray-900">{deal.title}</h1>
+                <p className="text-sm text-gray-500">
+                  Etapa: {deal.stage_name}
+                  {' · '}
+                  <Link href="/pipeline" className="hover:underline">Ver no pipeline</Link>
+                </p>
+                {deal.value !== null && <p className="text-sm text-gray-700">{deal.value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>}
+                {deal.company && <Link href={`/companies/${deal.company.id}`} className="text-sm text-gray-500 hover:underline">{deal.company.name}</Link>}
+                {deal.contact && <Link href={`/contacts/${deal.contact.id}`} className="block text-sm text-gray-500 hover:underline">{deal.contact.name}</Link>}
+              </>
+            )}
+            <div className="mt-2">
+              <TagPicker
+                availableTags={availableTags}
+                attachedTagIds={deal.tags.map((t) => t.id)}
+                onAttach={async (tagId) => {
+                  const result = await attachTag('deal', deal.id, tagId)
+                  if (!result.ok) { setActionError(result.message); return }
+                  setActionError('')
+                  router.refresh()
+                }}
+                onDetach={async (tagId) => {
+                  const result = await detachTag('deal', deal.id, tagId)
+                  if (!result.ok) { setActionError(result.message); return }
+                  setActionError('')
+                  router.refresh()
+                }}
+                onCreateTag={handleCreateTagAndAttach}
+              />
+            </div>
+            {actionError && <p className="mt-1 text-xs text-danger-600">{actionError}</p>}
+          </div>
+
+          <button type="button" onClick={() => setIsEditing((v) => !v)} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+            {isEditing ? 'Cancelar' : 'Editar'}
+          </button>
+        </div>
+
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-gray-700">Histórico</h2>
+          <Timeline
+            activityLog={activityLog}
+            notes={notes}
+            onAddNote={async (content) => {
+              const result = await createNote(organizationId, 'deal', deal.id, content)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+            onDeleteNote={async (noteId) => {
+              const result = await deleteNote(noteId)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+            onTogglePin={async (noteId, pinned) => {
+              const result = await togglePinNote(noteId, pinned)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+          />
+        </section>
+      </div>
+
+      <div className="space-y-4">
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-gray-700">Campos personalizados</h2>
+          <CustomFieldsPanel
+            definitions={customFieldDefinitions}
+            values={customFieldValues}
+            onSave={async (definitionId, value) => {
+              const result = await upsertCustomFieldValue(organizationId, definitionId, deal.id, value)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+            onCreateDefinition={async (input) => {
+              const result = await createCustomFieldDefinition(organizationId, { entity_type: 'deal', ...input })
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+            onDelete={async (definitionId) => {
+              const result = await deleteCustomFieldValue(definitionId, deal.id)
+              if (!result.ok) { setActionError(result.message); return }
+              setActionError('')
+              router.refresh()
+            }}
+          />
+        </section>
+      </div>
+    </div>
+  )
+}
