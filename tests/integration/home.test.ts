@@ -37,6 +37,10 @@ async function addMember(orgId: string, email: string, role: Database['public'][
 }
 
 describe('getHomeDataWithClient — escopo por papel', () => {
+  // Timeout maior que o padrão (5000ms): este teste cria 2 usuários reais, 1 organização, adiciona
+  // uma segunda membership, faz 2 logins e ~8 inserts antes de chamar getHomeDataWithClient 2x —
+  // significativamente mais round-trips de rede reais do que a maioria dos testes de integração
+  // do projeto, e por isso o primeiro a esbarrar no timeout padrão sob latência real do Supabase.
   it('vendedor só vê seus próprios negócios/leads/atividades; admin vê os de todo mundo', async () => {
     const suffix = Date.now()
     const adminEmail = `home-admin-${suffix}@teste.local`
@@ -90,10 +94,12 @@ describe('getHomeDataWithClient — escopo por papel', () => {
     const vendedorActivityRecordIds = vendedorData.recentActivity.map((a) => a.recordId)
     expect(vendedorActivityRecordIds).toEqual(expect.arrayContaining([vendedorDeal!.id, vendedorLead!.id]))
     expect(vendedorActivityRecordIds).not.toEqual(expect.arrayContaining([adminDeal!.id, adminLead!.id, contact!.id]))
-  })
+  }, 15_000)
 })
 
 describe('getHomeDataWithClient — widgets sempre pessoais', () => {
+  // Mesmo motivo do timeout maior no describe acima: vários inserts reais em sequência antes da
+  // chamada a getHomeDataWithClient.
   it('tarefa de hoje aparece em tasksToday e agenda; deal ganho e tarefa concluída aparecem em personalStats', async () => {
     const suffix = Date.now()
     const email = `home-personal-${suffix}@teste.local`
@@ -143,7 +149,7 @@ describe('getHomeDataWithClient — widgets sempre pessoais', () => {
     expect(data.agenda.map((e) => e.title)).toContain('Ligar pro contato')
     expect(data.personalStats.completedThisWeek).toBeGreaterThanOrEqual(1)
     expect(data.personalStats.wonThisMonth).toBeGreaterThanOrEqual(1)
-  })
+  }, 15_000)
 })
 
 describe('getHomeDataWithClient — isolamento cross-org', () => {
