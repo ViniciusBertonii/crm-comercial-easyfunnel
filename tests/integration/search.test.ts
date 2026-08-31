@@ -96,3 +96,32 @@ describe('searchEntitiesWithClient — telefone brasileiro com parênteses', () 
     expect(results.some((r) => r.type === 'lead' && r.name === 'Lead Telefone BR')).toBe(true)
   })
 })
+
+describe('searchEntitiesWithClient — negócios', () => {
+  let client: ReturnType<typeof createClient>
+  let orgId: string
+
+  beforeAll(async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`search-deal-${suffix}@teste.local`, 'senha-teste-123')
+    client = await signIn(`search-deal-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: org, error } = await client.rpc('create_organization', {
+      org_name: 'Search Deal Org', org_slug: `search-deal-org-${suffix}`,
+    })
+    if (error) throw error
+    orgId = (org as { id: string }).id
+
+    const { data: pipeline } = await client.from('pipelines').insert({ organization_id: orgId, name: 'Vendas' }).select().single()
+    const { data: stage } = await client
+      .from('pipeline_stages').insert({ pipeline_id: pipeline!.id, name: 'Novo Lead', position: 0 }).select().single()
+    const { data: contact } = await client.from('contacts').insert({ organization_id: orgId, name: 'Contato Busca Deal' }).select().single()
+    await client.from('deals').insert({
+      organization_id: orgId, title: 'Contrato Busca Ltda', pipeline_id: pipeline!.id, stage_id: stage!.id, contact_id: contact!.id, value: 5000,
+    })
+  })
+
+  it('encontra negócio pelo título', async () => {
+    const results = await searchEntitiesWithClient(client as never, orgId, 'Busca Ltda')
+    expect(results.some((r) => r.type === 'deal' && r.name === 'Contrato Busca Ltda')).toBe(true)
+  })
+})

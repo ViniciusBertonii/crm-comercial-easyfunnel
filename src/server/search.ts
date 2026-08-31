@@ -1,10 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 
-export type SearchResult = { type: 'lead' | 'contact' | 'company'; id: string; name: string; subtitle: string | null }
+export type SearchResult = { type: 'lead' | 'contact' | 'company' | 'deal'; id: string; name: string; subtitle: string | null }
 
 type PersonRow = { id: string; name: string; email: string | null; phone: string | null }
 type CompanyRow = { id: string; name: string; domain: string | null }
+type DealRow = { id: string; title: string; value: number | null }
 
 /**
  * Busca por padrão ilike em várias colunas via chamadas .ilike() separadas (mescladas com
@@ -52,6 +53,24 @@ async function searchCompanies(
   return rows.slice(0, 5)
 }
 
+function formatDealSubtitle(value: number | null): string | null {
+  if (value === null) return null
+  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+}
+
+/** Busca por título com .ilike() direto (não .or()) — mesmo motivo de searchPeople/searchCompanies. */
+async function searchDeals(
+  supabase: SupabaseClient<Database>,
+  organizationId: string,
+  pattern: string
+): Promise<DealRow[]> {
+  const { data, error } = await supabase
+    .from('deals').select('id, title, value')
+    .eq('organization_id', organizationId).ilike('title', pattern).limit(5)
+  if (error) throw new Error('Não foi possível buscar em deals.')
+  return data ?? []
+}
+
 export async function searchEntitiesWithClient(
   supabase: SupabaseClient<Database>,
   organizationId: string,
@@ -61,15 +80,17 @@ export async function searchEntitiesWithClient(
   if (!trimmed) return []
   const pattern = `%${trimmed}%`
 
-  const [leads, contacts, companies] = await Promise.all([
+  const [leads, contacts, companies, deals] = await Promise.all([
     searchPeople(supabase, 'leads', organizationId, pattern),
     searchPeople(supabase, 'contacts', organizationId, pattern),
     searchCompanies(supabase, organizationId, pattern),
+    searchDeals(supabase, organizationId, pattern),
   ])
 
   return [
     ...leads.map((l) => ({ type: 'lead' as const, id: l.id, name: l.name, subtitle: l.email ?? l.phone })),
     ...contacts.map((c) => ({ type: 'contact' as const, id: c.id, name: c.name, subtitle: c.email ?? c.phone })),
     ...companies.map((co) => ({ type: 'company' as const, id: co.id, name: co.name, subtitle: co.domain })),
+    ...deals.map((d) => ({ type: 'deal' as const, id: d.id, name: d.title, subtitle: formatDealSubtitle(d.value) })),
   ]
 }

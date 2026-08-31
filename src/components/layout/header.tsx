@@ -17,7 +17,7 @@ const CREATE_OPTIONS = [
 ]
 
 const ROUTE_BY_TYPE: Record<SearchResult['type'], string> = {
-  lead: '/leads', contact: '/contacts', company: '/companies',
+  lead: '/leads', contact: '/contacts', company: '/companies', deal: '/deals',
 }
 
 export function Header({
