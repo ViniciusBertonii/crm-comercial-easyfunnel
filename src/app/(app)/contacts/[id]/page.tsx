@@ -28,6 +28,11 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   const { data: tags } = await supabase.from('tags').select('*').eq('organization_id', organizationId).order('name')
   const { data: companies } = await supabase
     .from('companies').select('id, name').eq('organization_id', organizationId).order('name')
+  const { data: dealsRaw } = await supabase
+    .from('deals').select('id, title, pipeline_stages(name)').eq('contact_id', id)
+  const deals = (dealsRaw ?? []).map((deal) => ({
+    id: deal.id, title: deal.title, stage_name: (deal.pipeline_stages as { name: string } | null)?.name ?? '',
+  }))
   const { data: activityLog } = await supabase
     .from('activity_log').select('*').eq('record_id', id).order('created_at', { ascending: false })
   const { data: notesRaw } = await supabase
@@ -52,6 +57,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
       }}
       availableTags={tags ?? []}
       availableCompanies={companies ?? []}
+      deals={deals}
       activityLog={(activityLog ?? []) as never}
       notes={notes}
       customFieldDefinitions={(customFieldDefinitions ?? []) as never}

@@ -25,6 +25,7 @@ const baseProps = {
   },
   availableTags: [],
   availableCompanies: [{ id: 'co-1', name: 'Acme Ltda' }],
+  deals: [],
   activityLog: [],
   notes: [],
   customFieldDefinitions: [],
@@ -65,5 +66,10 @@ describe('ContactDetailClient', () => {
     await userEvent.click(screen.getByRole('button', { name: /^salvar$/i }))
 
     await waitFor(() => expect(updateContact).toHaveBeenCalledWith('contact-1', expect.objectContaining({ company_id: 'co-1' })))
+  })
+
+  it('mostra os negócios vinculados', () => {
+    render(<ContactDetailClient {...baseProps} deals={[{ id: 'deal-1', title: 'Negócio Acme', stage_name: 'Novo Lead' }]} />)
+    expect(screen.getByText('Negócio Acme')).toBeInTheDocument()
   })
 })

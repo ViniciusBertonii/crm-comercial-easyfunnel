@@ -19,11 +19,12 @@ type Company = { id: string; name: string; domain: string | null; tags: Tag[] }
 type ContactSummary = { id: string; name: string; email: string | null }
 
 export function CompanyDetailClient({
-  organizationId, company, contacts, availableTags, activityLog, notes, customFieldDefinitions, customFieldValues,
+  organizationId, company, contacts, deals, availableTags, activityLog, notes, customFieldDefinitions, customFieldValues,
 }: {
   organizationId: string
   company: Company
   contacts: ContactSummary[]
+  deals: { id: string; title: string; stage_name: string }[]
   availableTags: Tag[]
   activityLog: { id: string; event_type: string; payload: Record<string, unknown>; created_at: string }[]
   notes: { id: string; content: string; author_name: string; pinned: boolean; created_at: string }[]
@@ -116,7 +117,18 @@ export function CompanyDetailClient({
 
         <section>
           <h2 className="mb-2 text-sm font-semibold text-gray-700">Negócios</h2>
-          <p className="rounded-lg border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">Nenhum negócio ainda.</p>
+          {deals.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">Nenhum negócio ainda.</p>
+          ) : (
+            <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200">
+              {deals.map((deal) => (
+                <li key={deal.id} className="p-3 text-sm">
+                  <Link href={`/deals/${deal.id}`} className="font-medium text-gray-900 hover:underline">{deal.title}</Link>
+                  <span className="ml-2 text-gray-500">{deal.stage_name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section>

@@ -22,6 +22,7 @@ const baseProps = {
   organizationId: 'org-1',
   company: { id: 'co1', name: 'Acme Ltda', domain: 'acme.com', tags: [] },
   contacts: [{ id: 'c1', name: 'João Lima', email: 'joao@teste.local' }],
+  deals: [],
   availableTags: [],
   activityLog: [],
   notes: [],
@@ -65,5 +66,10 @@ describe('CompanyDetailClient', () => {
 
     expect(await screen.findByText('Erro de teste')).toBeInTheDocument()
     expect(screen.getByLabelText('Nome')).toBeInTheDocument()
+  })
+
+  it('mostra os negócios vinculados', () => {
+    render(<CompanyDetailClient {...baseProps} deals={[{ id: 'deal-1', title: 'Negócio Acme', stage_name: 'Novo Lead' }]} />)
+    expect(screen.getByText('Negócio Acme')).toBeInTheDocument()
   })
 })
