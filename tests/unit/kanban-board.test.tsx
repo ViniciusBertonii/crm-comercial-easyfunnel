@@ -57,4 +57,10 @@ describe('KanbanBoard', () => {
     render(<KanbanBoard stages={stages} deals={[overdueDeal]} lossReasons={lossReasons} onMoveDeal={vi.fn()} />)
     expect(screen.getByLabelText('Atrasado')).toBeInTheDocument()
   })
+
+  it('não mostra indicador de atraso quando a previsão de fechamento é hoje', () => {
+    const todayDeal: KanbanDeal = { ...deals[0], expected_close_date: new Date().toISOString().slice(0, 10) }
+    render(<KanbanBoard stages={stages} deals={[todayDeal]} lossReasons={lossReasons} onMoveDeal={vi.fn()} />)
+    expect(screen.queryByLabelText('Atrasado')).not.toBeInTheDocument()
+  })
 })

@@ -25,7 +25,12 @@ function formatCurrency(value: number | null): string {
 
 function isOverdue(deal: KanbanDeal, stage: KanbanStage): boolean {
   if (stage.stage_type !== 'open' || !deal.expected_close_date) return false
-  return new Date(deal.expected_close_date) < new Date(new Date().toDateString())
+  // Comparação de strings ISO "YYYY-MM-DD", não de Date: `new Date(dateOnlyString)` é meia-noite
+  // UTC, e comparar isso com meia-noite LOCAL faz negócios com vencimento hoje aparecerem como
+  // atrasados em fusos negativos (ex.: America/Sao_Paulo, UTC-3), onde meia-noite UTC de hoje já
+  // passou da meia-noite local.
+  const today = new Date().toISOString().slice(0, 10)
+  return deal.expected_close_date.slice(0, 10) < today
 }
 
 export function KanbanBoard({
