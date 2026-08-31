@@ -39,6 +39,15 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
   const { data: customFieldDefinitions } = await supabase
     .from('custom_field_definitions').select('*').eq('organization_id', organizationId).eq('entity_type', 'company').order('position')
   const { data: customFieldValues } = await supabase.from('custom_field_values').select('*').eq('record_id', id)
+  const { data: openTasksRaw } = await supabase
+    .from('tasks').select('id, title, type, priority, owner_id, due_date, due_time')
+    .eq('company_id', id).eq('status', 'pending').order('due_date', { ascending: true, nullsFirst: false })
+  const { data: members } = await supabase
+    .from('memberships').select('user_id, profiles(id, full_name, email)').eq('organization_id', organizationId)
+  const owners = (members ?? []).map((m) => {
+    const profile = m.profiles as unknown as { id: string; full_name: string | null; email: string }
+    return { id: profile.id, name: profile.full_name ?? profile.email }
+  })
 
   const notes = (notesRaw ?? []).map((note) => {
     const profile = note.profiles as unknown as { full_name: string | null; email: string }
@@ -59,6 +68,8 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
       notes={notes}
       customFieldDefinitions={(customFieldDefinitions ?? []) as never}
       customFieldValues={customFieldValues ?? []}
+      openTasks={openTasksRaw ?? []}
+      owners={owners}
     />
   )
 }

@@ -16,6 +16,19 @@ vi.mock('@/server/companies.actions', () => ({ createCompany: vi.fn() }))
 vi.mock('@/server/contacts.actions', () => ({ createContact: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }))
 
+const createTask = vi.fn()
+const updateTask = vi.fn()
+const completeTask = vi.fn()
+vi.mock('@/server/tasks.actions', () => ({
+  createTask: (...args: unknown[]) => createTask(...args),
+  updateTask: (...args: unknown[]) => updateTask(...args),
+  completeTask: (...args: unknown[]) => completeTask(...args),
+}))
+const createActivity = vi.fn()
+vi.mock('@/server/activities.actions', () => ({
+  createActivity: (...args: unknown[]) => createActivity(...args),
+}))
+
 const baseProps = {
   organizationId: 'org-1',
   deal: {
@@ -30,6 +43,8 @@ const baseProps = {
   notes: [],
   customFieldDefinitions: [],
   customFieldValues: [],
+  openTasks: [],
+  owners: [{ id: 'user-1', name: 'Ana' }],
 }
 
 describe('DealDetailClient', () => {
@@ -63,5 +78,34 @@ describe('DealDetailClient', () => {
     await userEvent.click(screen.getByRole('button', { name: /^salvar$/i }))
     expect(await screen.findByText('Selecione um contato ou uma empresa.')).toBeInTheDocument()
     expect(updateDeal).not.toHaveBeenCalled()
+  })
+
+  it('criar uma tarefa pelo painel chama createTask vinculada ao negócio', async () => {
+    createTask.mockResolvedValue({ ok: true, data: {} })
+    render(<DealDetailClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: '+ Tarefa' }))
+    await userEvent.type(screen.getByLabelText('Título'), 'Follow-up comercial')
+    await userEvent.click(screen.getByRole('button', { name: /salvar tarefa/i }))
+    await waitFor(() => expect(createTask).toHaveBeenCalledWith('org-1', expect.objectContaining({
+      title: 'Follow-up comercial', deal_id: 'deal-1',
+    })))
+  })
+
+  it('editar uma tarefa existente e cancelar, depois criar uma nova, não deixa o formulário com dados obsoletos', async () => {
+    // Regressão da mesma classe de bug corrigida nas Tasks 14, 16 e 18: sem `key` no
+    // <TaskFormDialog>, o `useState` interno só inicializa na primeira montagem, então o
+    // formulário continuaria mostrando o título da tarefa editada mesmo depois de abrir "+ Tarefa".
+    const openTasks = [{
+      id: 'task-1', title: 'Tarefa antiga', type: 'call' as const, priority: 'medium' as const,
+      owner_id: null, due_date: null, due_time: null,
+    }]
+    render(<DealDetailClient {...baseProps} openTasks={openTasks} />)
+
+    await userEvent.click(screen.getByText(/tarefa antiga/i))
+    expect(screen.getByLabelText('Título')).toHaveValue('Tarefa antiga')
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+    await userEvent.click(screen.getByRole('button', { name: '+ Tarefa' }))
+    expect(screen.getByLabelText('Título')).toHaveValue('')
   })
 })

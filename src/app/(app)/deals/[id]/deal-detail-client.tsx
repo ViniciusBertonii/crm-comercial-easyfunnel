@@ -17,6 +17,12 @@ import {
 } from '@/server/custom-fields.actions'
 import { createTag, attachTag, detachTag } from '@/server/tags.actions'
 import type { CustomFieldDefinitionLike } from '@/components/custom-fields/custom-field-input'
+import { EntityTasksPanel, type EntityOpenTask } from '@/components/tasks/entity-tasks-panel'
+import { ActivityFormDialog } from '@/components/tasks/activity-form-dialog'
+import { TaskFormDialog, type TaskFormValues } from '@/components/tasks/task-form-dialog'
+import { TaskCompleteDialog } from '@/components/tasks/task-complete-dialog'
+import { createTask, updateTask, completeTask } from '@/server/tasks.actions'
+import { createActivity } from '@/server/activities.actions'
 
 type Tag = { id: string; name: string; color: string }
 type Deal = {
@@ -27,10 +33,12 @@ type Deal = {
   probability: number | null
   tags: Tag[]
 }
+type DealOpenTask = EntityOpenTask & { priority: 'low' | 'medium' | 'high'; owner_id: string | null }
 
 export function DealDetailClient({
   organizationId, deal, availableTags, availableCompanies, availableContacts,
   activityLog, notes, customFieldDefinitions, customFieldValues,
+  openTasks, owners,
 }: {
   organizationId: string
   deal: Deal
@@ -41,6 +49,8 @@ export function DealDetailClient({
   notes: { id: string; content: string; author_name: string; pinned: boolean; created_at: string }[]
   customFieldDefinitions: (CustomFieldDefinitionLike & { id: string })[]
   customFieldValues: { definition_id: string; value: unknown }[]
+  openTasks: DealOpenTask[]
+  owners: { id: string; name: string }[]
 }) {
   const router = useRouter()
   const [isEditing, setIsEditing] = useState(false)
@@ -51,6 +61,10 @@ export function DealDetailClient({
   const [contactId, setContactId] = useState<string | null>(deal.contact?.id ?? null)
   const [companyId, setCompanyId] = useState<string | null>(deal.company?.id ?? null)
   const [actionError, setActionError] = useState('')
+  const [taskDialogOpen, setTaskDialogOpen] = useState(false)
+  const [editingTask, setEditingTask] = useState<DealOpenTask | null>(null)
+  const [completingTaskId, setCompletingTaskId] = useState<string | null>(null)
+  const [activityDialogOpen, setActivityDialogOpen] = useState(false)
 
   async function handleSaveEdit() {
     if (!contactId && !companyId) { setActionError('Selecione um contato ou uma empresa.'); return }
@@ -84,6 +98,49 @@ export function DealDetailClient({
     const result = await createTag(organizationId, tagName)
     if (!result.ok) throw new Error(result.message)
     return result.data
+  }
+
+  function openTaskDialog() {
+    setEditingTask(null)
+    setTaskDialogOpen(true)
+  }
+
+  function handleTaskClick(taskId: string) {
+    const task = openTasks.find((t) => t.id === taskId)
+    if (!task) return
+    setEditingTask(task)
+    setTaskDialogOpen(true)
+  }
+
+  async function handleTaskSubmit(values: TaskFormValues) {
+    const result = editingTask
+      ? await updateTask(editingTask.id, {
+          title: values.title, type: values.type, priority: values.priority, owner_id: values.ownerId,
+          description: values.description || undefined,
+        })
+      : await createTask(organizationId, {
+          title: values.title, type: values.type, priority: values.priority, owner_id: values.ownerId,
+          description: values.description || undefined, due_date: values.dueDate || undefined, due_time: values.dueTime || undefined,
+          deal_id: deal.id,
+        })
+    if (!result.ok) return { ok: false as const, message: result.message }
+    router.refresh()
+    return { ok: true as const }
+  }
+
+  async function handleCompleteTask(result: string, observations: string) {
+    if (!completingTaskId) return { ok: false as const, message: 'Nenhuma tarefa selecionada.' }
+    const outcome = await completeTask(completingTaskId, result, observations)
+    if (!outcome.ok) return { ok: false as const, message: outcome.message }
+    router.refresh()
+    return { ok: true as const }
+  }
+
+  async function handleActivitySubmit(values: { type: Parameters<typeof createActivity>[1]['type']; result: string; observations: string }) {
+    const result = await createActivity(organizationId, { ...values, deal_id: deal.id })
+    if (!result.ok) return { ok: false as const, message: result.message }
+    router.refresh()
+    return { ok: true as const }
   }
 
   return (
@@ -148,6 +205,17 @@ export function DealDetailClient({
         </div>
 
         <section>
+          <h2 className="mb-2 text-sm font-semibold text-gray-700">Tarefas e atividades</h2>
+          <EntityTasksPanel
+            tasks={openTasks}
+            onCreateTask={openTaskDialog}
+            onCreateActivity={() => setActivityDialogOpen(true)}
+            onTaskClick={handleTaskClick}
+            onCompleteTask={setCompletingTaskId}
+          />
+        </section>
+
+        <section>
           <h2 className="mb-2 text-sm font-semibold text-gray-700">Histórico</h2>
           <Timeline
             activityLog={activityLog}
@@ -201,6 +269,35 @@ export function DealDetailClient({
           />
         </section>
       </div>
+
+      {/*
+        Desvio deliberado do brief da Task 19 (mesma classe de bug já corrigida nas Tasks 14, 16
+        e 18): sem `key`, o `useState` interno de <TaskFormDialog> só inicializa na primeira
+        montagem, então alternar entre editar tarefas diferentes (ou entre editar e criar) não
+        atualizaria o formulário para o alvo atual. <TaskCompleteDialog> tem o mesmo problema
+        (mais uma condição de corrida se fechado com uma conclusão pendente). Aqui não há
+        `prefilledType` (Negócio não tem os atalhos "Ligar"/"Agendar"), então a key é só
+        `editingTask?.id ?? 'new'`.
+      */}
+      <TaskFormDialog
+        key={editingTask?.id ?? 'new'}
+        open={taskDialogOpen}
+        onOpenChange={setTaskDialogOpen}
+        owners={owners}
+        title={editingTask ? 'Editar tarefa' : 'Nova tarefa'}
+        initialValues={editingTask
+          ? { title: editingTask.title, type: editingTask.type, priority: editingTask.priority, ownerId: editingTask.owner_id }
+          : undefined}
+        onSubmit={handleTaskSubmit}
+      />
+      <TaskCompleteDialog
+        key={completingTaskId ?? 'none'}
+        open={completingTaskId !== null}
+        onOpenChange={(open) => !open && setCompletingTaskId(null)}
+        onComplete={handleCompleteTask}
+        onCreateNext={openTaskDialog}
+      />
+      <ActivityFormDialog open={activityDialogOpen} onOpenChange={setActivityDialogOpen} onSubmit={handleActivitySubmit} />
     </div>
   )
 }
