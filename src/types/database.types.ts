@@ -1105,6 +1105,38 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      move_deal_to_stage: {
+        Args: {
+          p_deal_id: string
+          p_loss_reason_id?: string
+          p_stage_id: string
+        }
+        Returns: {
+          closed_at: string | null
+          company_id: string | null
+          contact_id: string | null
+          created_at: string
+          description: string | null
+          expected_close_date: string | null
+          id: string
+          loss_reason_id: string | null
+          organization_id: string
+          owner_id: string | null
+          pipeline_id: string
+          probability: number | null
+          source: string | null
+          stage_id: string
+          title: string
+          updated_at: string
+          value: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "deals"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       user_organization_ids: { Args: never; Returns: string[] }
     }
     Enums: {
