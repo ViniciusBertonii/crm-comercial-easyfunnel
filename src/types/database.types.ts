@@ -995,6 +995,109 @@ export type Database = {
           },
         ]
       }
+      tasks: {
+        Row: {
+          company_id: string | null
+          completed_at: string | null
+          contact_id: string | null
+          created_at: string
+          deal_id: string | null
+          description: string | null
+          due_date: string | null
+          due_time: string | null
+          id: string
+          lead_id: string | null
+          organization_id: string
+          owner_id: string | null
+          priority: Database["public"]["Enums"]["task_priority"]
+          status: Database["public"]["Enums"]["task_status"]
+          title: string
+          type: Database["public"]["Enums"]["task_type"]
+          updated_at: string
+        }
+        Insert: {
+          company_id?: string | null
+          completed_at?: string | null
+          contact_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          description?: string | null
+          due_date?: string | null
+          due_time?: string | null
+          id?: string
+          lead_id?: string | null
+          organization_id: string
+          owner_id?: string | null
+          priority?: Database["public"]["Enums"]["task_priority"]
+          status?: Database["public"]["Enums"]["task_status"]
+          title: string
+          type?: Database["public"]["Enums"]["task_type"]
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string | null
+          completed_at?: string | null
+          contact_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          description?: string | null
+          due_date?: string | null
+          due_time?: string | null
+          id?: string
+          lead_id?: string | null
+          organization_id?: string
+          owner_id?: string | null
+          priority?: Database["public"]["Enums"]["task_priority"]
+          status?: Database["public"]["Enums"]["task_status"]
+          title?: string
+          type?: Database["public"]["Enums"]["task_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1155,6 +1258,16 @@ export type Database = {
       lead_temperature: "frio" | "morno" | "quente"
       membership_role: "admin" | "gestor" | "vendedor" | "sdr" | "visualizador"
       pipeline_stage_type: "open" | "won" | "lost"
+      task_priority: "low" | "medium" | "high"
+      task_status: "pending" | "completed"
+      task_type:
+        | "call"
+        | "whatsapp"
+        | "email"
+        | "meeting"
+        | "follow_up"
+        | "general"
+        | "other"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1320,6 +1433,17 @@ export const Constants = {
       lead_temperature: ["frio", "morno", "quente"],
       membership_role: ["admin", "gestor", "vendedor", "sdr", "visualizador"],
       pipeline_stage_type: ["open", "won", "lost"],
+      task_priority: ["low", "medium", "high"],
+      task_status: ["pending", "completed"],
+      task_type: [
+        "call",
+        "whatsapp",
+        "email",
+        "meeting",
+        "follow_up",
+        "general",
+        "other",
+      ],
     },
   },
 } as const
