@@ -33,6 +33,7 @@ describe('move_deal_to_stage', () => {
   let otherPipelineStageId: string
   let dealAId: string
   let lossReasonId: string
+  let otherOrgLossReasonId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
@@ -46,7 +47,15 @@ describe('move_deal_to_stage', () => {
     })
     if (errA) throw errA
     orgAId = (orgA as { id: string }).id
-    await clientB.rpc('create_organization', { org_name: 'MDTS B Org', org_slug: `mdts-b-org-${suffix}` })
+    const { data: orgB, error: errB } = await clientB.rpc('create_organization', {
+      org_name: 'MDTS B Org', org_slug: `mdts-b-org-${suffix}`,
+    })
+    if (errB) throw errB
+    const orgBId = (orgB as { id: string }).id
+
+    const { data: otherOrgLossReason } = await clientB
+      .from('loss_reasons').insert({ organization_id: orgBId, label: 'Motivo de outra org' }).select().single()
+    otherOrgLossReasonId = otherOrgLossReason!.id
 
     const { data: pipeline } = await clientA.from('pipelines').insert({ organization_id: orgAId, name: 'Vendas' }).select().single()
     pipelineAId = pipeline!.id
@@ -89,6 +98,13 @@ describe('move_deal_to_stage', () => {
 
   it('rejeita mover para uma etapa "lost" sem motivo', async () => {
     const { error } = await clientA.rpc('move_deal_to_stage', { p_deal_id: dealAId, p_stage_id: lostStageId })
+    expect(error).not.toBeNull()
+  })
+
+  it('rejeita motivo de perda de outra organização', async () => {
+    const { error } = await clientA.rpc('move_deal_to_stage', {
+      p_deal_id: dealAId, p_stage_id: lostStageId, p_loss_reason_id: otherOrgLossReasonId,
+    })
     expect(error).not.toBeNull()
   })
 
