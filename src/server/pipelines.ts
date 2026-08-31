@@ -1,15 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 
-const DEFAULT_STAGES = [
-  'Novo Lead',
-  'Contato realizado',
-  'Qualificado',
-  'Reunião agendada',
-  'Proposta enviada',
-  'Negociação',
-  'Fechado ganho',
-  'Fechado perdido',
+type StageType = Database['public']['Enums']['pipeline_stage_type']
+
+const DEFAULT_STAGES: { name: string; stageType: StageType }[] = [
+  { name: 'Novo Lead', stageType: 'open' },
+  { name: 'Contato realizado', stageType: 'open' },
+  { name: 'Qualificado', stageType: 'open' },
+  { name: 'Reunião agendada', stageType: 'open' },
+  { name: 'Proposta enviada', stageType: 'open' },
+  { name: 'Negociação', stageType: 'open' },
+  { name: 'Fechado ganho', stageType: 'won' },
+  { name: 'Fechado perdido', stageType: 'lost' },
 ]
 
 export async function createDefaultPipelineWithClient(
@@ -25,10 +27,11 @@ export async function createDefaultPipelineWithClient(
 
   if (pipelineError) throw new Error('Não foi possível criar o pipeline.')
 
-  const stagesPayload = DEFAULT_STAGES.map((stageName, index) => ({
+  const stagesPayload = DEFAULT_STAGES.map((stage, index) => ({
     pipeline_id: pipeline.id,
-    name: stageName,
+    name: stage.name,
     position: index,
+    stage_type: stage.stageType,
   }))
 
   const { error: stagesError } = await supabase.from('pipeline_stages').insert(stagesPayload)

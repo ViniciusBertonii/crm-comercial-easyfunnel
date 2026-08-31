@@ -851,6 +851,7 @@ export type Database = {
           name: string
           pipeline_id: string
           position: number
+          stage_type: Database["public"]["Enums"]["pipeline_stage_type"]
         }
         Insert: {
           created_at?: string
@@ -858,6 +859,7 @@ export type Database = {
           name: string
           pipeline_id: string
           position: number
+          stage_type?: Database["public"]["Enums"]["pipeline_stage_type"]
         }
         Update: {
           created_at?: string
@@ -865,6 +867,7 @@ export type Database = {
           name?: string
           pipeline_id?: string
           position?: number
+          stage_type?: Database["public"]["Enums"]["pipeline_stage_type"]
         }
         Relationships: [
           {
@@ -1136,6 +1139,7 @@ export type Database = {
         | "descartado"
       lead_temperature: "frio" | "morno" | "quente"
       membership_role: "admin" | "gestor" | "vendedor" | "sdr" | "visualizador"
+      pipeline_stage_type: "open" | "won" | "lost"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1300,6 +1304,7 @@ export const Constants = {
       ],
       lead_temperature: ["frio", "morno", "quente"],
       membership_role: ["admin", "gestor", "vendedor", "sdr", "visualizador"],
+      pipeline_stage_type: ["open", "won", "lost"],
     },
   },
 } as const
