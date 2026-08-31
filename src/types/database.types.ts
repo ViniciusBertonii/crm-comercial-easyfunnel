@@ -1405,6 +1405,34 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      reschedule_task: {
+        Args: { p_due_date: string; p_due_time?: string; p_task_id: string }
+        Returns: {
+          company_id: string | null
+          completed_at: string | null
+          contact_id: string | null
+          created_at: string
+          deal_id: string | null
+          description: string | null
+          due_date: string | null
+          due_time: string | null
+          id: string
+          lead_id: string | null
+          organization_id: string
+          owner_id: string | null
+          priority: Database["public"]["Enums"]["task_priority"]
+          status: Database["public"]["Enums"]["task_status"]
+          title: string
+          type: Database["public"]["Enums"]["task_type"]
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "tasks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       user_organization_ids: { Args: never; Returns: string[] }
     }
     Enums: {
