@@ -42,6 +42,12 @@ describe('Timeline', () => {
     await userEvent.click(screen.getByRole('button', { name: /fixar nota/i }))
     expect(onTogglePin).toHaveBeenCalledWith('n1', true)
   })
+
+  it('descreve o evento stage_changed', () => {
+    const activityLog = [{ id: 'a1', event_type: 'stage_changed', payload: {}, created_at: '2026-08-30T12:00:00Z' }]
+    render(<Timeline activityLog={activityLog} notes={[]} onAddNote={vi.fn()} onDeleteNote={vi.fn()} onTogglePin={vi.fn()} />)
+    expect(screen.getByText('Negócio mudou de etapa')).toBeInTheDocument()
+  })
 })
 
 describe('Timeline — ordenação', () => {

@@ -15,6 +15,7 @@ function describeActivity(item: ActivityItem): string {
     case 'tag_removed': return 'Tag removida'
     case 'converted': return 'Convertido em contato'
     case 'field_changed': return 'Campo atualizado'
+    case 'stage_changed': return 'Negócio mudou de etapa'
     default: return 'Atividade registrada'
   }
 }

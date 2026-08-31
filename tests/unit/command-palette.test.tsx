@@ -40,4 +40,15 @@ describe('CommandPalette', () => {
 
     expect(push).toHaveBeenCalledWith('/leads?new=1')
   })
+
+  it('lista a ação de criar negócio e navega com o parâmetro new=1', async () => {
+    render(<CommandPalette />)
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+
+    const input = await screen.findByPlaceholderText(/para onde você quer ir/i)
+    await userEvent.type(input, 'Criar negócio')
+    await userEvent.click(screen.getByText('Criar negócio'))
+
+    expect(push).toHaveBeenCalledWith('/deals?new=1')
+  })
 })
