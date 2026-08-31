@@ -24,6 +24,12 @@ async function signIn(email: string, password: string) {
 describe('calendar_events: espelho de tasks com due_date + due_time', () => {
   let client: ReturnType<typeof createClient>
   let orgId: string
+  // Achado 3 da revisão final da Fase 3: ao contrário de tasks.test.ts/activities.test.ts, este
+  // arquivo testava só com uma organização do início ao fim. `calendar_events` só é escrita por
+  // trigger (nenhum insert direto do client), mas ainda assim precisa do mesmo teste de isolamento
+  // cross-org com dois usuários reais em duas organizações reais que o resto da suíte usa.
+  let clientB: ReturnType<typeof createClient>
+  let orgBId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
@@ -34,6 +40,14 @@ describe('calendar_events: espelho de tasks com due_date + due_time', () => {
     })
     if (error) throw error
     orgId = (org as { id: string }).id
+
+    await createConfirmedUser(`cal-b-${suffix}@teste.local`, 'senha-teste-123')
+    clientB = await signIn(`cal-b-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: orgB, error: errorB } = await clientB.rpc('create_organization', {
+      org_name: 'Cal Org B', org_slug: `cal-org-b-${suffix}`,
+    })
+    if (errorB) throw errorB
+    orgBId = (orgB as { id: string }).id
   })
 
   it('tarefa sem due_time não gera evento', async () => {
@@ -98,5 +112,55 @@ describe('calendar_events: espelho de tasks com due_date + due_time', () => {
       .from('calendar_events')
       .insert({ organization_id: orgId, task_id: task!.id, title: 'Forjado', type: 'call', starts_at: '2026-01-01T00:00:00' })
     expect(error).not.toBeNull()
+  })
+
+  // Achado 2 da revisão final da Fase 3: o trigger `sync_task_calendar_event` fazia upsert do
+  // evento-espelho sempre que due_date/due_time não eram nulos, sem olhar `status`. `complete_task`
+  // deleta o evento explicitamente ao concluir, mas não limpa due_date/due_time da tarefa — então
+  // um `update` posterior numa tarefa já concluída disparava o trigger de novo e ressuscitava o
+  // evento na Agenda. A correção (20260831191710_fix_sync_task_calendar_event_completed_status.sql)
+  // exclui `status = 'completed'` da condição do trigger.
+  it('atualizar uma tarefa já concluída não ressuscita o evento espelho', async () => {
+    const { data: task } = await client
+      .from('tasks')
+      .insert({ organization_id: orgId, title: 'Vai ser concluída', type: 'call', due_date: '2026-09-16', due_time: '09:00' })
+      .select()
+      .single()
+
+    // Confirma que o evento existe antes de concluir (sanity check do próprio cenário do teste).
+    const { data: beforeComplete } = await client.from('calendar_events').select('*').eq('task_id', task!.id)
+    expect(beforeComplete).toHaveLength(1)
+
+    const { error: completeError } = await client.rpc('complete_task', { p_task_id: task!.id })
+    expect(completeError).toBeNull()
+
+    const { data: afterComplete } = await client.from('calendar_events').select('*').eq('task_id', task!.id)
+    expect(afterComplete).toEqual([])
+
+    // `update` direto na tarefa já concluída dispara o trigger AFTER UPDATE de novo. Antes da
+    // correção do achado 2, isso reinseria o evento na Agenda mesmo com a tarefa concluída.
+    const { error: updateError } = await client.from('tasks').update({ title: 'Renomeada após concluir' }).eq('id', task!.id)
+    expect(updateError).toBeNull()
+
+    const { data: afterUpdate } = await client.from('calendar_events').select('*').eq('task_id', task!.id)
+    expect(afterUpdate).toEqual([])
+  })
+
+  it('usuário B não consegue ler eventos da organização A via select em calendar_events', async () => {
+    const { data: task } = await client
+      .from('tasks')
+      .insert({ organization_id: orgId, title: 'Só da organização A', type: 'call', due_date: '2026-09-17', due_time: '09:00' })
+      .select()
+      .single()
+
+    const { data: ownEvent } = await client.from('calendar_events').select('*').eq('task_id', task!.id)
+    expect(ownEvent).toHaveLength(1)
+
+    const { data: crossOrgEvent, error } = await clientB.from('calendar_events').select('*').eq('task_id', task!.id)
+    expect(error).toBeNull()
+    expect(crossOrgEvent).toEqual([])
+
+    // Sanity check: clientB/orgBId realmente existem e funcionam (não é um usuário sem organização).
+    expect(orgBId).toBeTruthy()
   })
 })
