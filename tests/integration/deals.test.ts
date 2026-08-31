@@ -110,6 +110,8 @@ describe('validação cross-org de ownership em deals', () => {
   let orgDId: string
   let pipelineCId: string
   let stageCId: string
+  let pipelineC2Id: string
+  let stageC2Id: string
   let contactCId: string
   let companyCId: string
   let lossReasonCId: string
@@ -137,13 +139,22 @@ describe('validação cross-org de ownership em deals', () => {
     if (errD) throw errD
     orgDId = (orgD as { id: string }).id
 
-    // Em Org C: pipeline, stage, contact, company, loss_reason
+    // Em Org C: pipeline 1, stage 1, contact, company, loss_reason
     const { data: pipelineC } = await userBothOrgs
       .from('pipelines').insert({ organization_id: orgCId, name: 'Pipeline C' }).select().single()
     pipelineCId = pipelineC!.id
     const { data: stageC } = await userBothOrgs
       .from('pipeline_stages').insert({ pipeline_id: pipelineCId, name: 'Stage C', position: 0 }).select().single()
     stageCId = stageC!.id
+
+    // Em Org C: pipeline 2 (mesmo org, pipeline diferente) com seu stage
+    const { data: pipelineC2 } = await userBothOrgs
+      .from('pipelines').insert({ organization_id: orgCId, name: 'Pipeline C Alternate' }).select().single()
+    pipelineC2Id = pipelineC2!.id
+    const { data: stageC2 } = await userBothOrgs
+      .from('pipeline_stages').insert({ pipeline_id: pipelineC2Id, name: 'Stage C2', position: 0 }).select().single()
+    stageC2Id = stageC2!.id
+
     const { data: contactC } = await userBothOrgs
       .from('contacts').insert({ organization_id: orgCId, name: 'Contact C' }).select().single()
     contactCId = contactC!.id
@@ -202,7 +213,24 @@ describe('validação cross-org de ownership em deals', () => {
         organization_id: orgCId,
         title: 'Deal cross-pipeline stage',
         pipeline_id: pipelineCId,
-        stage_id: stageDId, // stage da pipeline D
+        stage_id: stageDId, // stage da pipeline D (org diferente)
+        contact_id: contactCId,
+      })
+    expect(error).not.toBeNull()
+    expect(error?.message).toMatch(/Etapa não pertence ao pipeline|não pertence/i)
+  })
+
+  it('rejeita um negócio se stage_id for de outro pipeline da MESMA organização', async () => {
+    // Este teste valida que o trigger checa pipeline_id, não organização
+    // Um check por organização "acertaria por acaso" no teste anterior (stageDId é de org D)
+    // Mas este teste força a validação correta: stage de pipelineC2, negócio de pipelineC
+    const { error } = await userBothOrgs
+      .from('deals')
+      .insert({
+        organization_id: orgCId,
+        title: 'Deal with stage from different pipeline in same org',
+        pipeline_id: pipelineCId,
+        stage_id: stageC2Id, // stage de pipelineC2 (mesma org orgCId, mas pipeline diferente)
         contact_id: contactCId,
       })
     expect(error).not.toBeNull()
