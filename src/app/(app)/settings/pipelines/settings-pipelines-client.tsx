@@ -76,6 +76,7 @@ export function SettingsPipelinesClient({
   }
 
   async function handleDeleteLossReason(id: string) {
+    if (!window.confirm('Excluir este motivo de perda?')) return
     const result = await deleteLossReason(id)
     if (!result.ok) { setActionError(result.message); return }
     setActionError('')

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SettingsPipelinesClient } from '@/app/(app)/settings/pipelines/settings-pipelines-client'
@@ -39,6 +39,12 @@ const baseProps = {
 }
 
 describe('SettingsPipelinesClient', () => {
+  beforeEach(() => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    deleteLossReason.mockClear()
+    deleteStage.mockClear()
+  })
+
   it('mostra os pipelines e suas etapas', () => {
     render(<SettingsPipelinesClient {...baseProps} />)
     expect(screen.getByText('Vendas')).toBeInTheDocument()
@@ -81,5 +87,15 @@ describe('SettingsPipelinesClient', () => {
     const excluirButtons = screen.getAllByRole('button', { name: /^excluir$/i, hidden: true })
     await userEvent.click(excluirButtons[excluirButtons.length - 1])
     await waitFor(() => expect(deleteStage.mock.calls.length + deleteLossReason.mock.calls.length).toBeGreaterThan(0))
+  })
+
+  it('excluir um motivo de perda pede confirmação antes de chamar deleteLossReason', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    deleteLossReason.mockResolvedValue({ ok: true, data: null })
+    render(<SettingsPipelinesClient {...baseProps} />)
+    const excluirButtons = screen.getAllByRole('button', { name: /^excluir$/i, hidden: true })
+    await userEvent.click(excluirButtons[excluirButtons.length - 1])
+    expect(window.confirm).toHaveBeenCalledWith('Excluir este motivo de perda?')
+    expect(deleteLossReason).not.toHaveBeenCalled()
   })
 })

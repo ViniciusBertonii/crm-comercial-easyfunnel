@@ -19,7 +19,7 @@ export async function updateLossReasonWithClient(supabase: SupabaseClient<Databa
 
 export async function deleteLossReasonWithClient(supabase: SupabaseClient<Database>, id: string) {
   const { data, error } = await supabase.from('loss_reasons').delete().eq('id', id).select()
-  if (error) throw new Error('Não foi possível excluir o motivo de perda.')
+  if (error) throw new Error(error.message)
   if (!data || data.length === 0) throw new Error('Motivo de perda não encontrado.')
 }
 
