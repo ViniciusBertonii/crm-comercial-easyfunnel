@@ -5,12 +5,16 @@ CRM SaaS multi-tenant (Next.js 15 App Router + TypeScript + Tailwind v4 + shadcn
 ## Pré-requisitos
 
 - **Node.js** e **npm** (versão compatível com Next.js 16 / React 19).
-- **Docker Desktop** rodando — o Supabase local (Postgres + Auth) sobe em containers.
-- **Supabase CLI** — não precisa instalar globalmente, o projeto já usa `npx supabase`. Para conferir que está disponível:
+- **Um projeto Supabase na nuvem** (não há mais Docker/Postgres local — o projeto usa o Supabase
+  hospedado desde 2026-08-31, projeto `crm-comercial-easyfunnel`, região `sa-east-1`, organização
+  "EasyFunnel"). Acesso via [dashboard](https://supabase.com/dashboard) ou pelo MCP do Supabase já
+  conectado neste ambiente.
+- **Supabase CLI** — não precisa instalar globalmente, o projeto já usa `npx supabase`. Usado hoje só
+  para aplicar migrations novas (`npx supabase link` + `db push`) ou gerar tipos TypeScript. Para
+  conferir que está disponível:
   ```
   npx supabase --version
   ```
-  Se preferir instalar globalmente, veja https://supabase.com/docs/guides/local-development/cli/getting-started.
 
 ## Setup
 
@@ -22,16 +26,25 @@ CRM SaaS multi-tenant (Next.js 15 App Router + TypeScript + Tailwind v4 + shadcn
    ```
    cp .env.local.example .env.local
    ```
-   `.env.local.example` documenta as variáveis esperadas:
-   - `NEXT_PUBLIC_SUPABASE_URL` — URL da API do Supabase local.
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — chave pública (anon) do Supabase local.
-   - `SUPABASE_SERVICE_ROLE_KEY` — chave de service role (uso só em server-side: admin client, seed). **Nunca** expor no client.
-   - `NEXT_PUBLIC_SITE_URL` — URL base do app (ex.: `http://localhost:3000`), usada em links gerados pelo servidor (ex.: convites).
-3. Subir o Postgres/Auth local via Docker:
-   ```
-   npx supabase start
-   ```
-   Ao final, o comando imprime `API URL`, `anon key` e `service_role key` — copie esses valores para `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY` em `.env.local`.
+   `.env.local.example` documenta as variáveis esperadas — preencha com os valores do projeto na
+   nuvem (Project Settings → API no dashboard do Supabase):
+   - `NEXT_PUBLIC_SUPABASE_URL` — URL da API do projeto (`https://<ref>.supabase.co`).
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — chave pública (anon) do projeto.
+   - `SUPABASE_SERVICE_ROLE_KEY` — chave de service role (uso só em server-side: admin client, seed,
+     testes de integração). **Nunca** expor no client nem commitar.
+   - `NEXT_PUBLIC_SITE_URL` — URL base do app (ex.: `http://localhost:3000`), usada em links gerados
+     pelo servidor (ex.: convites).
+
+### Aplicando migrations novas ao projeto na nuvem
+
+Migrations em `supabase/migrations/` continuam sendo a fonte da verdade do schema, mas não há mais
+`npx supabase db reset` local. Para aplicar uma migration nova ao projeto na nuvem, use a ferramenta
+`apply_migration` do MCP do Supabase (é como as migrations desta fase foram aplicadas), ou linke o
+projeto via CLI (`npx supabase link --project-ref <ref>` seguido de `npx supabase db push`) se
+preferir o fluxo de linha de comando. Depois de aplicar, regenere os tipos:
+```
+npx supabase gen types typescript --project-id <ref> > src/types/database.types.ts
+```
 
 ## Rodando o app
 
@@ -43,7 +56,7 @@ App disponível em `http://localhost:3000`.
 
 ## Testes
 
-- **Unitários + integração** (Vitest — os testes de integração usam o Supabase local de verdade, definido em `.env.local`):
+- **Unitários + integração** (Vitest — os testes de integração usam o Supabase da nuvem de verdade, definido em `.env.local`):
   ```
   npm run test
   ```
@@ -52,11 +65,16 @@ App disponível em `http://localhost:3000`.
   npm run test:e2e
   ```
 
-> **Importante:** os testes de integração escrevem dados reais no Postgres local e não são idempotentes entre execuções (alguns assumem banco limpo). Antes de rodar `npm run test` de novo depois de uma execução anterior, resete o banco local:
-> ```
-> npx supabase db reset
-> ```
-> Isso reaplica todas as migrations em `supabase/migrations/` do zero.
+> **Importante — mudou com a migração pra nuvem:** os testes de integração criam organizações e
+> usuários reais no projeto Supabase configurado em `.env.local` e não são idempotentes (cada
+> execução deixa dados novos para trás — nada é limpo automaticamente, e não é seguro rodar
+> `npx supabase db reset` num projeto na nuvem com dados reais, porque apagaria tudo
+> permanentemente). Rodar a suíte completa repetidamente vai acumular organizações/usuários de teste
+> no projeto. Alternativas, do mais simples ao mais robusto:
+> - aceitar o acúmulo (tudo bem no dia a dia de dev, mas limpe periodicamente pelo dashboard se
+>   incomodar);
+> - criar um **projeto Supabase separado só para testes** (via `create_project` no MCP ou pelo
+>   dashboard) e apontar `.env.local` pra ele quando for rodar a suíte de integração.
 
 ## Seed de demonstração
 

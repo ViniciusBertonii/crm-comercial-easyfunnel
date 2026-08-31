@@ -78,6 +78,9 @@ recentes do shadcn CLI.
 
 ## Antes de rodar a suíte de testes
 
-`npm run test` roda testes de integração que escrevem no Postgres local e
-não são idempotentes — rode `npx supabase db reset` antes de reexecutar
-depois de uma primeira rodada (detalhe completo no README).
+Desde 2026-08-31 o projeto usa Supabase na nuvem (sem Docker/Postgres
+local — ver README). `npm run test` roda testes de integração que
+escrevem organizações/usuários reais nesse projeto e não são
+idempotentes; como não é seguro resetar um projeto na nuvem com dados
+reais, cada rodada acumula dados de teste (detalhe completo e
+alternativas no README).
