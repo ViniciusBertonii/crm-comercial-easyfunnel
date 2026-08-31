@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { createTask, updateTask, deleteTask, completeTask, rescheduleTask } from '@/server/tasks.actions'
-import { TaskFormDialog, type TaskFormValues } from '@/components/tasks/task-form-dialog'
+import { TaskFormDialog, type TaskFormValues, type TaskType } from '@/components/tasks/task-form-dialog'
 import { TaskCompleteDialog } from '@/components/tasks/task-complete-dialog'
 import { bucketizeTasks, type TaskBucket } from '@/lib/task-buckets'
 
@@ -56,6 +56,7 @@ export function TasksListClient({
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<TaskRow | null>(null)
   const [pendingRelatedTo, setPendingRelatedTo] = useState<RelatedTo>({})
+  const [prefilledType, setPrefilledType] = useState<TaskType>('general')
   const [completingTask, setCompletingTask] = useState<TaskRow | null>(null)
   const [reschedulingId, setReschedulingId] = useState<string | null>(null)
   const [rescheduleDate, setRescheduleDate] = useState('')
@@ -87,9 +88,10 @@ export function TasksListClient({
 
   const buckets = useMemo(() => bucketizeTasks(filtered), [filtered])
 
-  function openCreateDialog(relatedTo: RelatedTo = {}) {
+  function openCreateDialog(relatedTo: RelatedTo = {}, type: TaskType = 'general') {
     setEditingTask(null)
     setPendingRelatedTo(relatedTo)
+    setPrefilledType(type)
     setDialogOpen(true)
   }
 
@@ -128,7 +130,7 @@ export function TasksListClient({
     openCreateDialog({
       leadId: completingTask.lead?.id, contactId: completingTask.contact?.id,
       companyId: completingTask.company?.id, dealId: completingTask.deal?.id,
-    })
+    }, 'follow_up')
   }
 
   async function handleDelete(taskId: string) {
@@ -223,21 +225,25 @@ export function TasksListClient({
         interno inicializado só na primeira montagem. Sem `key`, alternar `editingTask`/
         `completingTask` NÃO remonta o diálogo (só o Radix Dialog interno esconde/mostra o
         conteúdo) — então editar a Tarefa A e depois a Tarefa B mostraria os dados da primeira
-        edição, nunca os da tarefa atual. `key={editingTask?.id ?? 'new'}` /
+        edição, nunca os da tarefa atual. `key={editingTask?.id ?? \`new-${prefilledType}\`}` /
         `key={completingTask?.id ?? 'none'}` força uma remontagem completa a cada tarefa
-        diferente (ou modo "criar nova"), o que também evita uma condição de corrida em
-        `TaskCompleteDialog`: fechar o diálogo enquanto uma conclusão anterior ainda está
-        pendente e a promise resolver depois, contaminando a próxima tarefa.
+        diferente (ou modo "criar nova", incluindo a troca de `prefilledType` ao usar "Criar
+        próximo follow-up" a partir de `<TaskCompleteDialog>` — achado 4 da revisão final da
+        Fase 3), o que também evita uma condição de corrida em `TaskCompleteDialog`: fechar o
+        diálogo enquanto uma conclusão anterior ainda está pendente e a promise resolver depois,
+        contaminando a próxima tarefa.
       */}
       <TaskFormDialog
-        key={editingTask?.id ?? 'new'}
+        key={editingTask?.id ?? `new-${prefilledType}`}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         owners={owners}
         title={editingTask ? 'Editar tarefa' : 'Nova tarefa'}
         initialValues={editingTask ? {
           title: editingTask.title, type: editingTask.type, priority: editingTask.priority, ownerId: editingTask.owner_id,
-        } : undefined}
+          dueDate: editingTask.due_date ?? '', dueTime: editingTask.due_time ? editingTask.due_time.slice(0, 5) : '',
+        } : { type: prefilledType }}
+        dueFieldsDisabled={!!editingTask}
         onSubmit={handleSubmit}
       />
 

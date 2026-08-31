@@ -15,7 +15,7 @@ import { createTag, attachTag, detachTag } from '@/server/tags.actions'
 import type { CustomFieldDefinitionLike } from '@/components/custom-fields/custom-field-input'
 import { EntityTasksPanel, type EntityOpenTask } from '@/components/tasks/entity-tasks-panel'
 import { ActivityFormDialog } from '@/components/tasks/activity-form-dialog'
-import { TaskFormDialog, type TaskFormValues } from '@/components/tasks/task-form-dialog'
+import { TaskFormDialog, type TaskFormValues, type TaskType } from '@/components/tasks/task-form-dialog'
 import { TaskCompleteDialog } from '@/components/tasks/task-complete-dialog'
 import { createTask, updateTask, completeTask } from '@/server/tasks.actions'
 import { createActivity } from '@/server/activities.actions'
@@ -48,6 +48,7 @@ export function CompanyDetailClient({
   const [actionError, setActionError] = useState('')
   const [taskDialogOpen, setTaskDialogOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<CompanyOpenTask | null>(null)
+  const [prefilledType, setPrefilledType] = useState<TaskType>('general')
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null)
   const [activityDialogOpen, setActivityDialogOpen] = useState(false)
 
@@ -65,8 +66,9 @@ export function CompanyDetailClient({
     return result.data
   }
 
-  function openTaskDialog() {
+  function openTaskDialog(type: TaskType = 'general') {
     setEditingTask(null)
+    setPrefilledType(type)
     setTaskDialogOpen(true)
   }
 
@@ -192,7 +194,7 @@ export function CompanyDetailClient({
           <h2 className="mb-2 text-sm font-semibold text-gray-700">Tarefas e atividades</h2>
           <EntityTasksPanel
             tasks={openTasks}
-            onCreateTask={openTaskDialog}
+            onCreateTask={() => openTaskDialog('general')}
             onCreateActivity={() => setActivityDialogOpen(true)}
             onTaskClick={handleTaskClick}
             onCompleteTask={setCompletingTaskId}
@@ -257,21 +259,26 @@ export function CompanyDetailClient({
       {/*
         Desvio deliberado do brief da Task 19 (mesma classe de bug já corrigida nas Tasks 14, 16
         e 18): sem `key`, o `useState` interno de <TaskFormDialog> só inicializa na primeira
-        montagem, então alternar entre editar tarefas diferentes (ou entre editar e criar) não
-        atualizaria o formulário para o alvo atual. <TaskCompleteDialog> tem o mesmo problema
-        (mais uma condição de corrida se fechado com uma conclusão pendente). Aqui não há
-        `prefilledType` (Empresa não tem os atalhos "Ligar"/"Agendar"), então a key é só
-        `editingTask?.id ?? 'new'`.
+        montagem, então alternar entre editar tarefas diferentes (ou entre editar e criar, ou
+        entre "+ Tarefa" e "Criar próximo follow-up") não atualizaria o formulário para o alvo
+        atual. <TaskCompleteDialog> tem o mesmo problema (mais uma condição de corrida se fechado
+        com uma conclusão pendente). Empresa não tem os atalhos "Ligar"/"Agendar" da Task 18, mas
+        `onCreateNext` pré-seleciona `follow_up` (achado 4 da revisão final da Fase 3) — por isso
+        a key segue o mesmo padrão de `lead-detail-client.tsx`: `new-${prefilledType}`.
       */}
       <TaskFormDialog
-        key={editingTask?.id ?? 'new'}
+        key={editingTask?.id ?? `new-${prefilledType}`}
         open={taskDialogOpen}
         onOpenChange={setTaskDialogOpen}
         owners={owners}
         title={editingTask ? 'Editar tarefa' : 'Nova tarefa'}
         initialValues={editingTask
-          ? { title: editingTask.title, type: editingTask.type, priority: editingTask.priority, ownerId: editingTask.owner_id }
-          : undefined}
+          ? {
+              title: editingTask.title, type: editingTask.type, priority: editingTask.priority, ownerId: editingTask.owner_id,
+              dueDate: editingTask.due_date ?? '', dueTime: editingTask.due_time ? editingTask.due_time.slice(0, 5) : '',
+            }
+          : { type: prefilledType }}
+        dueFieldsDisabled={!!editingTask}
         onSubmit={handleTaskSubmit}
       />
       <TaskCompleteDialog
@@ -279,7 +286,7 @@ export function CompanyDetailClient({
         open={completingTaskId !== null}
         onOpenChange={(open) => !open && setCompletingTaskId(null)}
         onComplete={handleCompleteTask}
-        onCreateNext={openTaskDialog}
+        onCreateNext={() => openTaskDialog('follow_up')}
       />
       <ActivityFormDialog open={activityDialogOpen} onOpenChange={setActivityDialogOpen} onSubmit={handleActivitySubmit} />
     </div>
