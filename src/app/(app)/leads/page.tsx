@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { decodeFilterState, applyFilterToQuery, resolveSortField } from '@/lib/filter-state'
-import { LeadsListClient, FILTERABLE_FIELDS, SORTABLE_FIELDS } from './leads-list-client'
+import { LeadsListClient } from './leads-list-client'
+import { FILTERABLE_FIELDS, SORTABLE_FIELDS } from './leads-fields'
 
 export default async function LeadsPage({
   searchParams,

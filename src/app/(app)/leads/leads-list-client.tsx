@@ -7,7 +7,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
 import { EntityTable, type ColumnConfig, type ColumnState } from '@/components/entity-table/entity-table'
-import { FilterBuilder, type FilterableField } from '@/components/entity-table/filter-builder'
+import { FilterBuilder } from '@/components/entity-table/filter-builder'
 import { BulkActionBar } from '@/components/entity-table/bulk-action-bar'
 import { TagPicker } from '@/components/tags/tag-picker'
 import { CompanyCombobox } from '@/components/companies/company-combobox'
@@ -17,6 +17,7 @@ import { createTag, attachTag, detachTag } from '@/server/tags.actions'
 import { bulkUpdateOwner, bulkAddTag, bulkRemoveTag, bulkDelete } from '@/server/bulk-actions.actions'
 import { createSavedView } from '@/server/saved-views.actions'
 import { encodeFilterState, type FilterState } from '@/lib/filter-state'
+import { BASE_COLUMNS, FILTERABLE_FIELDS } from './leads-fields'
 
 type Tag = { id: string; name: string; color: string }
 type Owner = { id: string; name: string }
@@ -26,34 +27,6 @@ type Lead = {
   status: string; temperature: string; owner_id: string | null; tags: Tag[]
 }
 type SavedView = { id: string; name: string; filters: FilterState; columns: ColumnState; sort: { field: string; direction: 'asc' | 'desc' } }
-
-const BASE_COLUMNS: Omit<ColumnConfig, 'render'>[] = [
-  { key: 'name', label: 'Nome', sortable: true },
-  { key: 'email', label: 'E-mail', sortable: true },
-  { key: 'phone', label: 'Telefone' },
-  { key: 'status', label: 'Status', sortable: true },
-  { key: 'temperature', label: 'Temperatura', sortable: true },
-  { key: 'tags', label: 'Tags' },
-]
-
-export const FILTERABLE_FIELDS: FilterableField[] = [
-  { key: 'name', label: 'Nome', type: 'text' },
-  { key: 'email', label: 'E-mail', type: 'text' },
-  {
-    key: 'temperature', label: 'Temperatura', type: 'select',
-    options: [{ value: 'frio', label: 'Frio' }, { value: 'morno', label: 'Morno' }, { value: 'quente', label: 'Quente' }],
-  },
-  {
-    key: 'status', label: 'Status', type: 'select',
-    options: [
-      { value: 'novo', label: 'Novo' }, { value: 'contatado', label: 'Contatado' },
-      { value: 'qualificado', label: 'Qualificado' }, { value: 'descartado', label: 'Descartado' },
-    ],
-  },
-]
-
-/** Colunas que a tabela permite ordenar — usada também para validar o `sort` vindo da URL. */
-export const SORTABLE_FIELDS = BASE_COLUMNS.filter((c) => c.sortable).map((c) => c.key)
 
 const DEFAULT_COLUMN_STATE: ColumnState = {
   visible: ['name', 'email', 'phone', 'status', 'temperature', 'tags'],

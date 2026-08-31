@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { decodeFilterState, applyFilterToQuery, resolveSortField } from '@/lib/filter-state'
-import { DealsListClient, FILTERABLE_FIELDS, SORTABLE_FIELDS } from './deals-list-client'
+import { DealsListClient } from './deals-list-client'
+import { FILTERABLE_FIELDS, SORTABLE_FIELDS } from './deals-fields'
 
 export default async function DealsPage({
   searchParams,

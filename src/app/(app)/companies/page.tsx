@@ -1,7 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { decodeFilterState, applyFilterToQuery, resolveSortField } from '@/lib/filter-state'
 
-import { CompaniesListClient, FILTERABLE_FIELDS, SORTABLE_FIELDS } from './companies-list-client'
+import { CompaniesListClient } from './companies-list-client'
+import { FILTERABLE_FIELDS, SORTABLE_FIELDS } from './companies-fields'
 
 export default async function CompaniesPage({
   searchParams,

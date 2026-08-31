@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { decodeFilterState, applyFilterToQuery, resolveSortField } from '@/lib/filter-state'
-import { ContactsListClient, FILTERABLE_FIELDS, SORTABLE_FIELDS } from './contacts-list-client'
+import { ContactsListClient } from './contacts-list-client'
+import { FILTERABLE_FIELDS, SORTABLE_FIELDS } from './contacts-fields'
 
 export default async function ContactsPage({
   searchParams,

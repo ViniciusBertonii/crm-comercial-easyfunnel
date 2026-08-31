@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EntityTable, type ColumnConfig, type ColumnState } from '@/components/entity-table/entity-table'
-import { FilterBuilder, type FilterableField } from '@/components/entity-table/filter-builder'
+import { FilterBuilder } from '@/components/entity-table/filter-builder'
 import { BulkActionBar } from '@/components/entity-table/bulk-action-bar'
 import { TagPicker } from '@/components/tags/tag-picker'
 import { CompanyCombobox } from '@/components/companies/company-combobox'
@@ -17,6 +17,7 @@ import { createContact } from '@/server/contacts.actions'
 import { bulkUpdateOwner, bulkAddTag, bulkRemoveTag, bulkDelete } from '@/server/bulk-actions.actions'
 import { createSavedView } from '@/server/saved-views.actions'
 import { encodeFilterState, type FilterState } from '@/lib/filter-state'
+import { BASE_COLUMNS, FILTERABLE_FIELDS } from './deals-fields'
 
 type Tag = { id: string; name: string; color: string }
 type Owner = { id: string; name: string }
@@ -28,21 +29,6 @@ type Deal = {
   owner_id: string | null; tags: Tag[]
 }
 type SavedView = { id: string; name: string; filters: FilterState; columns: ColumnState; sort: { field: string; direction: 'asc' | 'desc' } }
-
-const BASE_COLUMNS: Omit<ColumnConfig, 'render'>[] = [
-  { key: 'title', label: 'Título', sortable: true },
-  { key: 'stage_name', label: 'Etapa' },
-  { key: 'value', label: 'Valor', sortable: true },
-  { key: 'tags', label: 'Tags' },
-]
-
-export const FILTERABLE_FIELDS: FilterableField[] = [
-  { key: 'title', label: 'Título', type: 'text' },
-  { key: 'value', label: 'Valor', type: 'number' },
-]
-
-/** Colunas que a tabela permite ordenar — usada também para validar o `sort` vindo da URL. */
-export const SORTABLE_FIELDS = BASE_COLUMNS.filter((c) => c.sortable).map((c) => c.key)
 
 const DEFAULT_COLUMN_STATE: ColumnState = {
   visible: ['title', 'stage_name', 'value', 'tags'], order: ['title', 'stage_name', 'value', 'tags'], widths: {},
