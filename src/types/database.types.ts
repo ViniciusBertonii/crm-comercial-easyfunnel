@@ -385,6 +385,36 @@ export type Database = {
           },
         ]
       }
+      deal_tags: {
+        Row: {
+          deal_id: string
+          tag_id: string
+        }
+        Insert: {
+          deal_id: string
+          tag_id: string
+        }
+        Update: {
+          deal_id?: string
+          tag_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deal_tags_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_tags_tag_id_fkey"
+            columns: ["tag_id"]
+            isOneToOne: false
+            referencedRelation: "tags"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       deals: {
         Row: {
           closed_at: string | null
