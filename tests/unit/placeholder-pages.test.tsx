@@ -3,7 +3,6 @@ import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import HomePage from '@/app/(app)/page'
 import DealsPage from '@/app/(app)/deals/page'
-import PipelinePage from '@/app/(app)/pipeline/page'
 import TasksPage from '@/app/(app)/tasks/page'
 import CalendarPage from '@/app/(app)/calendar/page'
 import ConversationsPage from '@/app/(app)/conversations/page'
@@ -14,7 +13,6 @@ import ProductsPage from '@/app/(app)/products/page'
 const pages = [
   { Component: HomePage, heading: /sua central de trabalho/i },
   { Component: DealsPage, heading: /você ainda não tem negócios/i },
-  { Component: PipelinePage, heading: /nenhum pipeline configurado/i },
   { Component: TasksPage, heading: /você não tem tarefas/i },
   { Component: CalendarPage, heading: /sua agenda está vazia/i },
   { Component: ConversationsPage, heading: /nenhuma conversa/i },
