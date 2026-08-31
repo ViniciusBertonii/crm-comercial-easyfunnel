@@ -944,7 +944,8 @@ export type Database = {
         | "field_changed"
         | "status_changed"
         | "converted"
-      custom_field_entity: "lead" | "contact" | "company"
+        | "stage_changed"
+      custom_field_entity: "lead" | "contact" | "company" | "deal"
       custom_field_type:
         | "text"
         | "textarea"
@@ -1104,8 +1105,9 @@ export const Constants = {
         "field_changed",
         "status_changed",
         "converted",
+        "stage_changed",
       ],
-      custom_field_entity: ["lead", "contact", "company"],
+      custom_field_entity: ["lead", "contact", "company", "deal"],
       custom_field_type: [
         "text",
         "textarea",
