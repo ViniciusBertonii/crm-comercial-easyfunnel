@@ -46,7 +46,7 @@ describe('KanbanBoard', () => {
     expect(await screen.findByText('Motivo da perda')).toBeInTheDocument()
     expect(onMoveDeal).not.toHaveBeenCalled()
 
-    await userEvent.selectOptions(screen.getByLabelText('Motivo da perda'), 'reason-1')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Motivo da perda' }), 'reason-1')
     await userEvent.click(screen.getByRole('button', { name: /confirmar perda/i }))
 
     expect(onMoveDeal).toHaveBeenCalledWith('deal-1', 'stage-lost', 'reason-1')

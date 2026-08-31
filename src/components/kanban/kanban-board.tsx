@@ -117,15 +117,7 @@ export function KanbanBoard({
       })}
 
       <Dialog open={pendingMove !== null} onOpenChange={(open) => !open && setPendingMove(null)}>
-        {/*
-          aria-labelledby={undefined} evita que o Radix associe o texto do
-          DialogTitle como nome acessível do próprio DialogContent: como o
-          <select> abaixo usa aria-label="Motivo da perda" (texto idêntico ao
-          título), sem essa desativação getByLabelText('Motivo da perda')
-          encontraria dois elementos (o container do dialog via
-          aria-labelledby E o <select> via aria-label direto).
-        */}
-        <DialogContent aria-labelledby={undefined}>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Motivo da perda</DialogTitle>
           </DialogHeader>
