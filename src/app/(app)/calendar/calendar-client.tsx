@@ -1,7 +1,7 @@
 // src/app/(app)/calendar/calendar-client.tsx
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CalendarView, type CalendarEvent, type CalendarViewMode } from '@/components/calendar/calendar-view'
 import { TaskFormDialog, type TaskFormValues, type TaskType, type TaskPriority } from '@/components/tasks/task-form-dialog'
@@ -39,6 +39,17 @@ export function CalendarClient({
   const [createPrefill, setCreatePrefill] = useState<{ dueDate: string; dueTime: string } | null>(null)
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
 
+  // Achado 5 da revisão final da Fase 3: `initialReferenceDate` vem de `todayISO()` calculado no
+  // Server Component (`calendar/page.tsx`), que roda em UTC em produção — depois de ~21h no
+  // horário de Brasília o servidor já "virou o dia" e a Agenda abriria no dia errado. Só o
+  // navegador conhece o fuso horário real do usuário, então corrigimos `referenceDate` para o
+  // "hoje" local assim que o componente monta no cliente. O valor do servidor continua servindo
+  // de melhor palpite para o primeiro paint (SSR), evitando qualquer flash visual na maioria dos
+  // casos — só diverge do valor corrigido perto da virada do dia.
+  useEffect(() => {
+    setReferenceDate(toISO(new Date()))
+  }, [])
+
   function handleSlotClick(dateISO: string, timeHHMM: string) {
     setEditingTaskId(null)
     setCreatePrefill({ dueDate: dateISO, dueTime: timeHHMM })
@@ -71,6 +82,9 @@ export function CalendarClient({
 
   const dialogOpen = createPrefill !== null || editingTaskId !== null
   const editingSummary = editingTaskId ? tasksById[editingTaskId] : null
+  // starts_at é wall-clock local sem fuso (ver 20260831130300_calendar_events.sql) — fatiar a
+  // string ISO direto (sem passar por `new Date(...)`) evita qualquer conversão de fuso horário.
+  const editingEvent = editingTaskId ? events.find((event) => event.taskId === editingTaskId) ?? null : null
 
   return (
     <div className="space-y-4">
@@ -117,10 +131,14 @@ export function CalendarClient({
         owners={owners}
         title={editingTaskId ? 'Editar tarefa' : 'Novo evento'}
         initialValues={editingTaskId && editingSummary
-          ? { title: editingSummary.title, type: editingSummary.type, priority: editingSummary.priority, ownerId: editingSummary.owner_id }
+          ? {
+              title: editingSummary.title, type: editingSummary.type, priority: editingSummary.priority, ownerId: editingSummary.owner_id,
+              dueDate: editingEvent ? editingEvent.startsAt.slice(0, 10) : '', dueTime: editingEvent ? editingEvent.startsAt.slice(11, 16) : '',
+            }
           : createPrefill
             ? { dueDate: createPrefill.dueDate, dueTime: createPrefill.dueTime }
             : undefined}
+        dueFieldsDisabled={editingTaskId !== null}
         onSubmit={handleSubmit}
       />
     </div>
