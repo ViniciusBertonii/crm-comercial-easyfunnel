@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { InviteMemberForm } from '@/components/settings/invite-member-form'
 
@@ -45,6 +46,13 @@ export default async function SettingsPage() {
           <InviteMemberForm organizationId={membership.organization_id} />
         </section>
       )}
+
+      <section>
+        <h2 className="mb-3 text-sm font-semibold text-gray-700">Vendas</h2>
+        <Link href="/settings/pipelines" className="text-sm text-accent hover:underline">
+          Configurar pipelines e motivos de perda
+        </Link>
+      </section>
     </div>
   )
 }

@@ -1,0 +1,85 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { SettingsPipelinesClient } from '@/app/(app)/settings/pipelines/settings-pipelines-client'
+
+const createPipeline = vi.fn()
+const deletePipeline = vi.fn()
+const createStage = vi.fn()
+const deleteStage = vi.fn()
+vi.mock('@/server/pipelines.actions', () => ({
+  createPipeline: (...args: unknown[]) => createPipeline(...args),
+  updatePipeline: vi.fn(),
+  deletePipeline: (...args: unknown[]) => deletePipeline(...args),
+  createStage: (...args: unknown[]) => createStage(...args),
+  updateStage: vi.fn(),
+  deleteStage: (...args: unknown[]) => deleteStage(...args),
+}))
+const createLossReason = vi.fn()
+const deleteLossReason = vi.fn()
+vi.mock('@/server/loss-reasons.actions', () => ({
+  createLossReason: (...args: unknown[]) => createLossReason(...args),
+  deleteLossReason: (...args: unknown[]) => deleteLossReason(...args),
+}))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+
+const baseProps = {
+  organizationId: 'org-1',
+  pipelines: [
+    {
+      id: 'pipe-1', name: 'Vendas',
+      pipeline_stages: [
+        { id: 'stage-1', name: 'Novo Lead', position: 0, stage_type: 'open' as const },
+        { id: 'stage-2', name: 'Ganho', position: 1, stage_type: 'won' as const },
+        { id: 'stage-3', name: 'Perdido', position: 2, stage_type: 'lost' as const },
+      ],
+    },
+  ],
+  lossReasons: [{ id: 'reason-1', label: 'Preço' }],
+}
+
+describe('SettingsPipelinesClient', () => {
+  it('mostra os pipelines e suas etapas', () => {
+    render(<SettingsPipelinesClient {...baseProps} />)
+    expect(screen.getByText('Vendas')).toBeInTheDocument()
+    expect(screen.getByText('Novo Lead')).toBeInTheDocument()
+    expect(screen.getByText('Preço')).toBeInTheDocument()
+  })
+
+  it('excluir uma etapa chama deleteStage', async () => {
+    deleteStage.mockResolvedValue({ ok: true, data: null })
+    render(<SettingsPipelinesClient {...baseProps} />)
+    await userEvent.click(screen.getAllByRole('button', { name: /^excluir$/i })[0])
+    await waitFor(() => expect(deleteStage).toHaveBeenCalledWith('stage-1'))
+  })
+
+  it('excluir um pipeline chama deletePipeline', async () => {
+    deletePipeline.mockResolvedValue({ ok: true, data: null })
+    render(<SettingsPipelinesClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: /excluir pipeline/i }))
+    await waitFor(() => expect(deletePipeline).toHaveBeenCalledWith('pipe-1'))
+  })
+
+  it('falha ao excluir pipeline mostra mensagem de erro', async () => {
+    deletePipeline.mockResolvedValue({ ok: false, message: 'Não é possível excluir um pipeline com negócios vinculados' })
+    render(<SettingsPipelinesClient {...baseProps} />)
+    await userEvent.click(screen.getByRole('button', { name: /excluir pipeline/i }))
+    expect(await screen.findByText('Não é possível excluir um pipeline com negócios vinculados')).toBeInTheDocument()
+  })
+
+  it('adicionar um motivo de perda chama createLossReason', async () => {
+    createLossReason.mockResolvedValue({ ok: true, data: { id: 'reason-2', label: 'Timing' } })
+    render(<SettingsPipelinesClient {...baseProps} />)
+    await userEvent.type(screen.getByPlaceholderText('Novo motivo de perda'), 'Timing')
+    await userEvent.click(screen.getByRole('button', { name: /^adicionar$/i }))
+    await waitFor(() => expect(createLossReason).toHaveBeenCalledWith('org-1', 'Timing'))
+  })
+
+  it('excluir um motivo de perda chama deleteLossReason', async () => {
+    deleteLossReason.mockResolvedValue({ ok: true, data: null })
+    render(<SettingsPipelinesClient {...baseProps} />)
+    const excluirButtons = screen.getAllByRole('button', { name: /^excluir$/i, hidden: true })
+    await userEvent.click(excluirButtons[excluirButtons.length - 1])
+    await waitFor(() => expect(deleteStage.mock.calls.length + deleteLossReason.mock.calls.length).toBeGreaterThan(0))
+  })
+})

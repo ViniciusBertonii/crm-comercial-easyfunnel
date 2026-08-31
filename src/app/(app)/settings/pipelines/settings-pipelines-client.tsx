@@ -1,0 +1,185 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  createPipeline, deletePipeline, createStage, deleteStage,
+} from '@/server/pipelines.actions'
+import { createLossReason, deleteLossReason } from '@/server/loss-reasons.actions'
+
+type Stage = { id: string; name: string; position: number; stage_type: 'open' | 'won' | 'lost' }
+type Pipeline = { id: string; name: string; pipeline_stages: Stage[] }
+type LossReason = { id: string; label: string }
+
+const STAGE_TYPE_LABELS: Record<Stage['stage_type'], string> = { open: 'Aberta', won: 'Ganho', lost: 'Perdido' }
+
+export function SettingsPipelinesClient({
+  organizationId, pipelines, lossReasons,
+}: {
+  organizationId: string
+  pipelines: Pipeline[]
+  lossReasons: LossReason[]
+}) {
+  const router = useRouter()
+  const [actionError, setActionError] = useState('')
+  const [showNewPipelineForm, setShowNewPipelineForm] = useState(false)
+  const [newPipelineName, setNewPipelineName] = useState('')
+  const [newStageNames, setNewStageNames] = useState(['Novo Lead', 'Fechado ganho', 'Fechado perdido'])
+  const [newLossReasonLabel, setNewLossReasonLabel] = useState('')
+
+  async function handleCreatePipeline(event: React.FormEvent) {
+    event.preventDefault()
+    const stages = newStageNames.map((name, index) => ({
+      name,
+      stage_type: index === newStageNames.length - 2 ? ('won' as const)
+        : index === newStageNames.length - 1 ? ('lost' as const) : ('open' as const),
+    }))
+    const result = await createPipeline(organizationId, newPipelineName, stages)
+    if (!result.ok) { setActionError(result.message); return }
+    setActionError('')
+    setShowNewPipelineForm(false)
+    setNewPipelineName('')
+    router.refresh()
+  }
+
+  async function handleDeletePipeline(pipelineId: string) {
+    const result = await deletePipeline(pipelineId)
+    if (!result.ok) { setActionError(result.message); return }
+    setActionError('')
+    router.refresh()
+  }
+
+  async function handleAddStage(pipelineId: string, position: number) {
+    const name = window.prompt('Nome da nova etapa')
+    if (!name) return
+    const result = await createStage(pipelineId, name, position)
+    if (!result.ok) { setActionError(result.message); return }
+    setActionError('')
+    router.refresh()
+  }
+
+  async function handleDeleteStage(stageId: string) {
+    const result = await deleteStage(stageId)
+    if (!result.ok) { setActionError(result.message); return }
+    setActionError('')
+    router.refresh()
+  }
+
+  async function handleCreateLossReason(event: React.FormEvent) {
+    event.preventDefault()
+    if (!newLossReasonLabel.trim()) return
+    const result = await createLossReason(organizationId, newLossReasonLabel.trim())
+    if (!result.ok) { setActionError(result.message); return }
+    setActionError('')
+    setNewLossReasonLabel('')
+    router.refresh()
+  }
+
+  async function handleDeleteLossReason(id: string) {
+    const result = await deleteLossReason(id)
+    if (!result.ok) { setActionError(result.message); return }
+    setActionError('')
+    router.refresh()
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-8">
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h1 className="text-lg font-semibold text-gray-900">Pipelines</h1>
+          <button type="button" onClick={() => setShowNewPipelineForm((v) => !v)} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+            Novo pipeline
+          </button>
+        </div>
+
+        {actionError && <p className="mb-3 text-xs text-danger-600">{actionError}</p>}
+
+        {showNewPipelineForm && (
+          <form onSubmit={handleCreatePipeline} className="mb-4 space-y-2 rounded-lg border border-gray-200 p-3">
+            <div>
+              <label htmlFor="new-pipeline-name" className="mb-1 block text-xs text-gray-500">Nome do pipeline</label>
+              <input id="new-pipeline-name" required value={newPipelineName} onChange={(e) => setNewPipelineName(e.target.value)} className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm" />
+            </div>
+            <div>
+              <span className="mb-1 block text-xs text-gray-500">Etapas (a penúltima é a de ganho, a última é a de perda)</span>
+              {newStageNames.map((name, index) => (
+                <div key={index} className="mb-1 flex items-center gap-2">
+                  <input
+                    value={name}
+                    onChange={(e) => setNewStageNames((prev) => prev.map((n, i) => (i === index ? e.target.value : n)))}
+                    className="flex-1 rounded-md border border-gray-200 px-2 py-1 text-sm"
+                  />
+                  <button type="button" onClick={() => setNewStageNames((prev) => prev.filter((_, i) => i !== index))} className="text-xs text-gray-400 hover:text-danger-600">
+                    Remover
+                  </button>
+                </div>
+              ))}
+              <button type="button" onClick={() => setNewStageNames((prev) => [...prev.slice(0, -2), 'Nova etapa', ...prev.slice(-2)])} className="text-xs font-medium text-accent hover:text-accent-hover">
+                + Adicionar etapa aberta
+              </button>
+            </div>
+            <button type="submit" className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+              Criar pipeline
+            </button>
+          </form>
+        )}
+
+        <div className="space-y-4">
+          {pipelines.map((pipeline) => (
+            <div key={pipeline.id} className="rounded-lg border border-gray-200 p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-gray-900">{pipeline.name}</h2>
+                <button type="button" onClick={() => handleDeletePipeline(pipeline.id)} className="text-xs text-danger-600 hover:underline">
+                  Excluir pipeline
+                </button>
+              </div>
+              <ul className="divide-y divide-gray-100">
+                {[...pipeline.pipeline_stages].sort((a, b) => a.position - b.position).map((stage) => (
+                  <li key={stage.id} className="flex items-center justify-between py-1.5 text-sm">
+                    <span>{stage.name} <span className="text-xs text-gray-400">({STAGE_TYPE_LABELS[stage.stage_type]})</span></span>
+                    <button type="button" onClick={() => handleDeleteStage(stage.id)} className="text-xs text-gray-400 hover:text-danger-600">
+                      Excluir
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={() => handleAddStage(pipeline.id, pipeline.pipeline_stages.length)}
+                className="mt-2 text-xs font-medium text-accent hover:text-accent-hover"
+              >
+                + Adicionar etapa
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-sm font-semibold text-gray-700">Motivos de perda</h2>
+        <ul className="mb-3 divide-y divide-gray-100 rounded-lg border border-gray-200">
+          {lossReasons.map((reason) => (
+            <li key={reason.id} className="flex items-center justify-between px-3 py-2 text-sm">
+              {reason.label}
+              <button type="button" onClick={() => handleDeleteLossReason(reason.id)} className="text-xs text-gray-400 hover:text-danger-600">
+                Excluir
+              </button>
+            </li>
+          ))}
+          {lossReasons.length === 0 && <li className="px-3 py-2 text-sm text-gray-400">Nenhum motivo cadastrado.</li>}
+        </ul>
+        <form onSubmit={handleCreateLossReason} className="flex items-center gap-2">
+          <input
+            value={newLossReasonLabel}
+            onChange={(e) => setNewLossReasonLabel(e.target.value)}
+            placeholder="Novo motivo de perda"
+            className="flex-1 rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+          />
+          <button type="submit" className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+            Adicionar
+          </button>
+        </form>
+      </section>
+    </div>
+  )
+}
