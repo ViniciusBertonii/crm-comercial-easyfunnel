@@ -6,13 +6,14 @@ import { SettingsPipelinesClient } from '@/app/(app)/settings/pipelines/settings
 const createPipeline = vi.fn()
 const deletePipeline = vi.fn()
 const createStage = vi.fn()
+const updateStage = vi.fn()
 const deleteStage = vi.fn()
 vi.mock('@/server/pipelines.actions', () => ({
   createPipeline: (...args: unknown[]) => createPipeline(...args),
   updatePipeline: vi.fn(),
   deletePipeline: (...args: unknown[]) => deletePipeline(...args),
   createStage: (...args: unknown[]) => createStage(...args),
-  updateStage: vi.fn(),
+  updateStage: (...args: unknown[]) => updateStage(...args),
   deleteStage: (...args: unknown[]) => deleteStage(...args),
 }))
 const createLossReason = vi.fn()
@@ -44,6 +45,8 @@ describe('SettingsPipelinesClient', () => {
     deleteLossReason.mockClear()
     deleteStage.mockClear()
     deletePipeline.mockClear()
+    createStage.mockClear()
+    updateStage.mockClear()
   })
 
   it('mostra os pipelines e suas etapas', () => {
@@ -88,6 +91,22 @@ describe('SettingsPipelinesClient', () => {
     render(<SettingsPipelinesClient {...baseProps} />)
     await userEvent.click(screen.getByRole('button', { name: /excluir pipeline/i }))
     await waitFor(() => expect(deletePipeline).toHaveBeenCalledWith('pipe-1'))
+  })
+
+  it('adicionar uma etapa insere antes das etapas de fechamento, empurrando won/lost pra frente', async () => {
+    vi.spyOn(window, 'prompt').mockReturnValue('Qualificação')
+    updateStage.mockResolvedValue({ ok: true, data: null })
+    createStage.mockResolvedValue({ ok: true, data: { id: 'stage-new', name: 'Qualificação', position: 1 } })
+    render(<SettingsPipelinesClient {...baseProps} />)
+
+    await userEvent.click(screen.getByRole('button', { name: /\+ adicionar etapa$/i }))
+
+    // baseProps: stage-1 (open, pos 0), stage-2 (won, pos 1), stage-3 (lost, pos 2). A nova etapa
+    // aberta deve ficar na posição 1 (logo após a única etapa aberta), e won/lost são empurradas
+    // uma posição pra frente para abrir espaço, nunca deixando a nova etapa depois delas.
+    await waitFor(() => expect(updateStage).toHaveBeenCalledWith('stage-2', { position: 2 }))
+    expect(updateStage).toHaveBeenCalledWith('stage-3', { position: 3 })
+    expect(createStage).toHaveBeenCalledWith('pipe-1', 'Qualificação', 1)
   })
 
   it('excluir um pipeline pede confirmação antes de chamar deletePipeline', async () => {

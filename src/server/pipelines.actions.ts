@@ -68,7 +68,7 @@ export async function createStage(pipelineId: string, name: string, position: nu
 }
 
 export async function updateStage(
-  stageId: string, input: Partial<{ name: string; stage_type: PipelineStage['stage_type'] }>
+  stageId: string, input: Partial<{ name: string; stage_type: PipelineStage['stage_type']; position: number }>
 ): Promise<ActionResult<PipelineStage>> {
   try {
     const supabase = await createClient()

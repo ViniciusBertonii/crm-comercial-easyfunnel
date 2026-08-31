@@ -100,7 +100,7 @@ export async function createStageWithClient(
 export async function updateStageWithClient(
   supabase: SupabaseClient<Database>,
   stageId: string,
-  input: Partial<{ name: string; stage_type: StageType }>
+  input: Partial<{ name: string; stage_type: StageType; position: number }>
 ) {
   const { data, error } = await supabase.from('pipeline_stages').update(input).eq('id', stageId).select().single()
   if (error) throw new Error(error.message)

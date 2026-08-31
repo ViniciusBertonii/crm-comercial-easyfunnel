@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  createPipeline, deletePipeline, createStage, deleteStage,
+  createPipeline, deletePipeline, createStage, updateStage, deleteStage,
 } from '@/server/pipelines.actions'
 import { createLossReason, deleteLossReason } from '@/server/loss-reasons.actions'
 
@@ -50,10 +50,25 @@ export function SettingsPipelinesClient({
     router.refresh()
   }
 
-  async function handleAddStage(pipelineId: string, position: number) {
+  async function handleAddStage(pipeline: Pipeline) {
     const name = window.prompt('Nome da nova etapa')
     if (!name) return
-    const result = await createStage(pipelineId, name, position)
+
+    // A nova etapa aberta entra logo após a última etapa aberta, antes das etapas de fechamento
+    // (won/lost) — nunca no final, senão ela sempre renderizaria à direita de "Fechado perdido"
+    // no kanban. Etapas abertas ocupam as posições 0..N-1 e won/lost as duas últimas (padrão desta
+    // fase), então a posição da nova etapa é a quantidade de etapas abertas hoje, e as etapas de
+    // fechamento precisam ser empurradas uma posição pra frente pra abrir espaço.
+    const terminalStages = pipeline.pipeline_stages.filter((s) => s.stage_type !== 'open')
+    const newPosition = pipeline.pipeline_stages.length - terminalStages.length
+
+    const shiftResults = await Promise.all(
+      terminalStages.map((stage) => updateStage(stage.id, { position: stage.position + 1 }))
+    )
+    const shiftFailure = shiftResults.find((r) => !r.ok)
+    if (shiftFailure && !shiftFailure.ok) { setActionError(shiftFailure.message); return }
+
+    const result = await createStage(pipeline.id, name, newPosition)
     if (!result.ok) { setActionError(result.message); return }
     setActionError('')
     router.refresh()
@@ -150,7 +165,7 @@ export function SettingsPipelinesClient({
               </ul>
               <button
                 type="button"
-                onClick={() => handleAddStage(pipeline.id, pipeline.pipeline_stages.length)}
+                onClick={() => handleAddStage(pipeline)}
                 className="mt-2 text-xs font-medium text-accent hover:text-accent-hover"
               >
                 + Adicionar etapa
