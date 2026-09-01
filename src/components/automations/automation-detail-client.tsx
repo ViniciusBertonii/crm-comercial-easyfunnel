@@ -1,0 +1,32 @@
+'use client'
+
+import { useState } from 'react'
+import { AutomationEditor } from '@/components/automations/automation-editor'
+import { AutomationHistoryTab } from '@/components/automations/automation-history-tab'
+import type { AutomationRow, AutomationRunRow } from '@/server/automations'
+
+export function AutomationDetailClient({
+  automation, initialRuns,
+}: { automation: AutomationRow; initialRuns: AutomationRunRow[] }) {
+  const [tab, setTab] = useState<'editor' | 'history'>('editor')
+
+  return (
+    <div>
+      <div className="flex gap-2 border-b border-gray-200 px-4">
+        <button
+          type="button" onClick={() => setTab('editor')}
+          className={`border-b-2 px-3 py-2 text-sm font-medium ${tab === 'editor' ? 'border-accent text-accent' : 'border-transparent text-gray-500'}`}
+        >
+          Editor
+        </button>
+        <button
+          type="button" onClick={() => setTab('history')}
+          className={`border-b-2 px-3 py-2 text-sm font-medium ${tab === 'history' ? 'border-accent text-accent' : 'border-transparent text-gray-500'}`}
+        >
+          Histórico
+        </button>
+      </div>
+      {tab === 'editor' ? <AutomationEditor automation={automation} /> : <AutomationHistoryTab runs={initialRuns} />}
+    </div>
+  )
+}
