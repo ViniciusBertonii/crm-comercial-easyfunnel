@@ -293,3 +293,49 @@ export async function processAutomationJob(
 
   return { status: finalStatus }
 }
+
+export async function processAutomationTickWithClient(
+  supabase: SupabaseClient<Database>, options: { batchSize?: number } = {},
+): Promise<{ processed: number }> {
+  const batchSize = options.batchSize ?? 50
+
+  await enqueueDealIdleJobs(supabase)
+  await enqueueTaskDueNotifications(supabase)
+
+  const { data: jobs } = await supabase
+    .from('automation_jobs')
+    .select('*')
+    .eq('status', 'pending')
+    .lte('run_after', new Date().toISOString())
+    .order('created_at', { ascending: true })
+    .limit(batchSize)
+
+  let processed = 0
+  for (const job of jobs ?? []) {
+    await supabase.from('automation_jobs').update({ status: 'running' }).eq('id', job.id)
+    try {
+      const result = await processAutomationJob(supabase, job)
+      const terminalStatus = result.status === 'success' || result.status === 'error' ? 'done' : result.status
+      await supabase.from('automation_jobs').update({ status: terminalStatus as never }).eq('id', job.id)
+    } catch {
+      const attempts = job.attempts + 1
+      if (attempts < 3) {
+        await supabase.from('automation_jobs').update({
+          status: 'pending', attempts, run_after: new Date(Date.now() + 2 * 60_000).toISOString(),
+        }).eq('id', job.id)
+      } else {
+        await supabase.from('automation_jobs').update({ status: 'failed', attempts }).eq('id', job.id)
+        const { data: automation } = await supabase.from('automations').select('created_by').eq('id', job.automation_id).maybeSingle()
+        if (automation?.created_by) {
+          await supabase.rpc('automation_create_alert', {
+            p_organization_id: job.organization_id, p_automation_id: job.automation_id, p_recipient_id: automation.created_by,
+            p_title: 'Uma automação falhou repetidamente', p_type: 'automation_failed',
+          })
+        }
+      }
+    }
+    processed++
+  }
+
+  return { processed }
+}
