@@ -96,3 +96,22 @@ Popula (via `scripts/seed.ts` + `.env.local`, usando a service role key):
   de mensagens realista trocado entre o time demo e esses contatos/leads.
 
 O seed é idempotente: se a organização demo já existir (mesmo `slug`), ele não duplica dados — só retorna o `id` existente.
+
+## Deploy
+
+### Automações: agendamento do cron (`pg_cron` + `pg_net`)
+
+A migration `20260901011500_automation_cron.sql` agenda um job `pg_cron`
+(`automation-tick`, a cada minuto) que chama `POST /api/automations/tick` via
+`pg_net`, usando duas configurações de banco que só existem depois do
+primeiro deploy em produção. Até lá, o job roda a cada minuto e falha
+silenciosamente (erro fica em `cron.job_run_details`, sem afetar o resto do
+app) — comportamento esperado, não um bug.
+
+Depois do primeiro deploy em produção, rode **uma vez** contra o projeto
+Supabase (via `execute_sql` do MCP ou pelo SQL Editor do dashboard):
+
+```sql
+alter database postgres set app.settings.automation_tick_url = 'https://<seu-dominio>/api/automations/tick';
+alter database postgres set app.settings.automation_tick_secret = '<mesmo valor de AUTOMATION_CRON_SECRET no .env de produção>';
+```
