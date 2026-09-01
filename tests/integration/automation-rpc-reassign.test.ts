@@ -117,4 +117,15 @@ describe('automation_reassign', () => {
     expect(error).not.toBeNull()
     expect(error?.message).toMatch(/permission denied|privilege/)
   })
+
+  it('rejeita chamada de um client completamente anônimo (sem login, só a chave anon)', async () => {
+    const anonClient = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    })
+    const { error } = await anonClient.rpc('automation_reassign', {
+      p_organization_id: crypto.randomUUID(), p_automation_id: crypto.randomUUID(), p_node_id: 'a1',
+      p_record_type: 'lead', p_record_id: crypto.randomUUID(), p_mode: 'fixed', p_user_id: crypto.randomUUID(),
+    })
+    expect(error).not.toBeNull()
+  })
 })
