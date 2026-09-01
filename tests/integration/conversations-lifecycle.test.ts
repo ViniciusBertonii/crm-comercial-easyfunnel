@@ -71,6 +71,56 @@ describe('conversas — ciclo de vida', () => {
     expect(closed.status).toBe('closed')
   })
 
+  it('achado 5: numa corrida real (linha some no pré-check mas existe na hora do insert), devolve a existente em vez de erro', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`life4-${suffix}@teste.local`, 'senha-teste-123')
+    const client = await signIn(`life4-${suffix}@teste.local`, 'senha-teste-123')
+    const other = await signIn(`life4-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: org } = await client.rpc('create_organization', { org_name: 'Life4', org_slug: `life4-${suffix}` })
+    const orgId = (org as { id: string }).id
+    const { data: contact } = await client.from('contacts')
+      .insert({ organization_id: orgId, name: 'Contato' }).select().single()
+
+    // Simula a corrida de forma determinística: envolve o client de modo que o PRIMEIRO
+    // .select() em `conversations` (o pré-check da função) devolva "nada encontrado" e, no mesmo
+    // instante, uma requisição concorrente (o `other` client) insira a conversa. A função então
+    // segue para o próprio insert, que perde para o índice único parcial — e o fallback
+    // (refazer o findExisting) tem de devolver a linha criada pela concorrente.
+    let firstSelect = true
+    const racingClient = {
+      from(table: string) {
+        if (table !== 'conversations' || !firstSelect) return client.from(table)
+        // Só o PRIMEIRO .select() em conversations (o pré-check) é interceptado; insert e o
+        // findExisting do fallback caem no client real.
+        return {
+          select: () => {
+            firstSelect = false
+            const stub: Record<string, unknown> = {
+              eq: () => stub,
+              maybeSingle: async () => {
+                await other.from('conversations').insert({
+                  organization_id: orgId, contact_id: contact!.id, channel: 'whatsapp',
+                })
+                return { data: null, error: null }
+              },
+            }
+            return stub
+          },
+        }
+      },
+    }
+
+    const conv = await createConversationWithClient(racingClient as never, orgId, {
+      subjectType: 'contact', subjectId: contact!.id, channel: 'whatsapp',
+    })
+    expect(conv.contact_id).toBe(contact!.id)
+    expect(conv.channel).toBe('whatsapp')
+
+    const { count } = await client.from('conversations')
+      .select('*', { count: 'exact', head: true }).eq('contact_id', contact!.id)
+    expect(count).toBe(1) // a corrida não gerou duplicata
+  })
+
   it('não cria conversa com sujeito de outra organização', async () => {
     const suffix = Date.now()
     await createConfirmedUser(`life3-${suffix}@teste.local`, 'senha-teste-123')

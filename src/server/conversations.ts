@@ -16,13 +16,19 @@ export async function createConversationWithClient(
 ): Promise<ConversationRow> {
   const subjectColumn = input.subjectType === 'lead' ? 'lead_id' : 'contact_id'
 
-  const { data: existing, error: existingError } = await supabase
-    .from('conversations')
-    .select('*')
-    .eq('organization_id', organizationId)
-    .eq(subjectColumn, input.subjectId)
-    .eq('channel', input.channel)
-    .maybeSingle()
+  // A conversa é única por (organization_id, sujeito, channel) — índice parcial no banco. Esta
+  // busca serve tanto para o pré-check (não recriar o que já existe) quanto para a recuperação
+  // pós-corrida logo abaixo, então fica extraída para não duplicar a query.
+  const findExisting = async () =>
+    supabase
+      .from('conversations')
+      .select('*')
+      .eq('organization_id', organizationId)
+      .eq(subjectColumn, input.subjectId)
+      .eq('channel', input.channel)
+      .maybeSingle()
+
+  const { data: existing, error: existingError } = await findExisting()
   if (existingError) throw new Error('Não foi possível carregar a conversa.')
   if (existing) return existing
 
@@ -39,7 +45,16 @@ export async function createConversationWithClient(
     } as never)
     .select()
     .single()
-  if (error) throw new Error('Não foi possível criar a conversa.')
+  if (error) {
+    // Mitigação de corrida documentada na spec: se duas chamadas concorrentes de
+    // createConversation disputam o mesmo (org, sujeito, channel), a segunda insert perde para
+    // o índice único. Em vez de propagar o erro cru do Postgres, refazemos o lookup — se a linha
+    // agora existe, foi a concorrente que a criou e devolvemos ela. Só falha de verdade se o
+    // insert quebrou e mesmo assim não há linha existente.
+    const { data: raced } = await findExisting()
+    if (raced) return raced
+    throw new Error('Não foi possível criar a conversa.')
+  }
   return data
 }
 
