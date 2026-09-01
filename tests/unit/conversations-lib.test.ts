@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  defaultInboxFilter, filterConversations, totalUnread, CHANNEL_LABELS, CHANNEL_ORDER,
+  defaultInboxFilter, filterConversations, totalUnread, CHANNEL_LABELS, CHANNEL_ORDER, CHANNEL_ICONS,
 } from '@/lib/conversations'
 
 const base = (over: Partial<{ id: string; assigneeId: string | null; lastMessageAt: string | null; createdAt: string; unreadCount: number }>) => ({
@@ -55,5 +55,9 @@ describe('CHANNEL_LABELS / CHANNEL_ORDER', () => {
   it('todo canal tem rótulo e o ORDER cobre todos', () => {
     for (const ch of CHANNEL_ORDER) expect(CHANNEL_LABELS[ch]).toBeTruthy()
     expect(CHANNEL_ORDER).toHaveLength(7)
+  })
+  it('todo canal tem um ícone distinto (sem dois canais compartilhando o mesmo ícone)', () => {
+    const icons = CHANNEL_ORDER.map((ch) => CHANNEL_ICONS[ch])
+    expect(new Set(icons).size).toBe(CHANNEL_ORDER.length)
   })
 })
