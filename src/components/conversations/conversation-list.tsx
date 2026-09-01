@@ -6,18 +6,20 @@ import { Plus } from 'lucide-react'
 import { ConversationListItem, type ConversationListItemData } from './conversation-list-item'
 import {
   filterConversations, totalUnread, defaultInboxFilter,
-  type InboxFilter, type InboxRole,
+  type InboxFilter, type InboxRole, type ConversationStatus,
 } from '@/lib/conversations'
 
 export type ConversationListEntry = ConversationListItemData & {
   assigneeId: string | null
   createdAt: string
+  status: ConversationStatus
 }
 
 const FILTERS: { key: InboxFilter; label: string }[] = [
   { key: 'mine', label: 'Minhas' },
   { key: 'unassigned', label: 'Não atribuídas' },
   { key: 'all', label: 'Todas' },
+  { key: 'archived', label: 'Arquivadas' },
 ]
 
 export function ConversationList({

@@ -5,7 +5,7 @@ export type ConversationChannel = Database['public']['Enums']['conversation_chan
 export type ConversationStatus = Database['public']['Enums']['conversation_status']
 export type MessageDirection = Database['public']['Enums']['message_direction']
 export type InboxRole = Database['public']['Enums']['membership_role']
-export type InboxFilter = 'mine' | 'unassigned' | 'all'
+export type InboxFilter = 'mine' | 'unassigned' | 'all' | 'archived'
 
 export const CHANNEL_LABELS: Record<ConversationChannel, string> = {
   whatsapp: 'WhatsApp',
@@ -37,13 +37,19 @@ export function defaultInboxFilter(role: InboxRole): InboxFilter {
   return ORG_WIDE_ROLES.includes(role) ? 'all' : 'mine'
 }
 
-type FilterableConversation = { assigneeId: string | null; lastMessageAt: string | null; createdAt: string }
+type FilterableConversation = {
+  assigneeId: string | null; lastMessageAt: string | null; createdAt: string; status: ConversationStatus
+}
 
 export function filterConversations<T extends FilterableConversation>(
   list: T[],
   { filter, currentUserId }: { filter: InboxFilter; currentUserId: string },
 ): T[] {
   const filtered = list.filter((c) => {
+    // "Arquivadas" é o único filtro que mostra conversas fechadas; nos demais elas ficam de fora
+    // para não poluir a visão do dia a dia (achado 4 da revisão final).
+    if (filter === 'archived') return c.status === 'closed'
+    if (c.status === 'closed') return false
     if (filter === 'mine') return c.assigneeId === currentUserId
     if (filter === 'unassigned') return c.assigneeId === null
     return true

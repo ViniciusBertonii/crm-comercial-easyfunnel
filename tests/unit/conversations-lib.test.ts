@@ -3,8 +3,8 @@ import {
   defaultInboxFilter, filterConversations, totalUnread, CHANNEL_LABELS, CHANNEL_ORDER, CHANNEL_ICONS,
 } from '@/lib/conversations'
 
-const base = (over: Partial<{ id: string; assigneeId: string | null; lastMessageAt: string | null; createdAt: string; unreadCount: number }>) => ({
-  id: 'x', assigneeId: null, lastMessageAt: null, createdAt: '2026-08-01T00:00:00Z', unreadCount: 0, ...over,
+const base = (over: Partial<{ id: string; assigneeId: string | null; lastMessageAt: string | null; createdAt: string; unreadCount: number; status: 'open' | 'closed' }>) => ({
+  id: 'x', assigneeId: null, lastMessageAt: null, createdAt: '2026-08-01T00:00:00Z', unreadCount: 0, status: 'open' as const, ...over,
 })
 
 describe('defaultInboxFilter', () => {
@@ -42,6 +42,27 @@ describe('filterConversations', () => {
       base({ id: 'y', lastMessageAt: null, createdAt: '2026-08-09T00:00:00Z' }),
     ]
     expect(filterConversations(two, { filter: 'all', currentUserId: me }).map((c) => c.id)).toEqual(['y', 'x'])
+  })
+
+  it('achado 4: conversa fechada fica de fora de "mine"/"unassigned"/"all"', () => {
+    const withClosed = [
+      base({ id: 'aberta', assigneeId: me, lastMessageAt: '2026-08-10T00:00:00Z' }),
+      base({ id: 'fechada-minha', assigneeId: me, status: 'closed', lastMessageAt: '2026-08-11T00:00:00Z' }),
+      base({ id: 'fechada-sem-dono', assigneeId: null, status: 'closed', lastMessageAt: '2026-08-12T00:00:00Z' }),
+    ]
+    expect(filterConversations(withClosed, { filter: 'mine', currentUserId: me }).map((c) => c.id)).toEqual(['aberta'])
+    expect(filterConversations(withClosed, { filter: 'unassigned', currentUserId: me }).map((c) => c.id)).toEqual([])
+    expect(filterConversations(withClosed, { filter: 'all', currentUserId: me }).map((c) => c.id)).toEqual(['aberta'])
+  })
+
+  it('achado 4: filtro "archived" traz só as fechadas, ainda ordenadas por lastMessageAt desc', () => {
+    const withClosed = [
+      base({ id: 'aberta', assigneeId: me, lastMessageAt: '2026-08-10T00:00:00Z' }),
+      base({ id: 'fechada-antiga', status: 'closed', lastMessageAt: '2026-08-05T00:00:00Z' }),
+      base({ id: 'fechada-nova', status: 'closed', lastMessageAt: '2026-08-12T00:00:00Z' }),
+    ]
+    expect(filterConversations(withClosed, { filter: 'archived', currentUserId: me }).map((c) => c.id))
+      .toEqual(['fechada-nova', 'fechada-antiga'])
   })
 })
 

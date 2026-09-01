@@ -10,7 +10,7 @@ vi.mock('next/navigation', () => ({ usePathname: () => pathnameValue }))
 const mk = (over: Partial<Parameters<typeof ConversationList>[0]['conversations'][number]>) => ({
   id: 'c1', subjectName: 'João', channel: 'whatsapp' as const, lastMessagePreview: 'oi',
   lastMessageAt: '2026-08-20T10:00:00Z', unreadCount: 0, assigneeName: null,
-  assigneeId: null, createdAt: '2026-08-01T00:00:00Z', ...over,
+  assigneeId: null, createdAt: '2026-08-01T00:00:00Z', status: 'open' as const, ...over,
 })
 
 describe('ConversationList', () => {
@@ -53,6 +53,25 @@ describe('ConversationList', () => {
     expect(screen.getByText(/5/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /nova conversa/i }))
     expect(onNew).toHaveBeenCalled()
+  })
+
+  it('achado 4: conversa arquivada some das visões padrão e aparece só no filtro "Arquivadas"', async () => {
+    pathnameValue = '/conversations'
+    render(
+      <ConversationList
+        conversations={[
+          mk({ id: 'a', subjectName: 'Ativa' }),
+          mk({ id: 'b', subjectName: 'Arquivada', status: 'closed' }),
+        ]}
+        currentUserId="me" role="gestor" onNewConversation={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('Ativa')).toBeInTheDocument()
+    expect(screen.queryByText('Arquivada')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Arquivadas' }))
+    expect(screen.queryByText('Ativa')).not.toBeInTheDocument()
+    expect(screen.getByText('Arquivada')).toBeInTheDocument()
   })
 
   it('marca a conversa cujo id bate com o pathname como ativa', () => {

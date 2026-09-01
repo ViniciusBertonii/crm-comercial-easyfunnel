@@ -148,7 +148,7 @@ export async function listConversationsForInboxWithClient(
     // tipo para `string` e o retorno vira `GenericStringError`, quebrando o acesso a `row.contacts`
     // etc. mais abaixo (só aparece no `tsc`/build, não é um erro de runtime).
     .select(
-      'id, channel, last_message_preview, last_message_at, unread_count, assignee_id, created_at, contacts(name), leads(name), profiles!conversations_assignee_id_fkey(full_name, email)',
+      'id, channel, status, last_message_preview, last_message_at, unread_count, assignee_id, created_at, contacts(name), leads(name), profiles!conversations_assignee_id_fkey(full_name, email)',
     )
     .eq('organization_id', organizationId)
   if (error) throw new Error('Não foi possível carregar as conversas.')
@@ -160,6 +160,7 @@ export async function listConversationsForInboxWithClient(
       id: row.id,
       subjectName: contact?.name ?? lead?.name ?? 'Sem nome',
       channel: row.channel as ConversationChannel,
+      status: row.status as ConversationStatus,
       lastMessagePreview: row.last_message_preview,
       lastMessageAt: row.last_message_at,
       unreadCount: row.unread_count,
