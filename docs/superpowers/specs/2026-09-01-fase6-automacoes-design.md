@@ -108,7 +108,6 @@ create type automation_trigger_type as enum (
   'lead_created', 'deal_created', 'deal_stage_changed', 'deal_won', 'deal_lost',
   'tag_added', 'field_changed', 'task_completed', 'deal_idle'
 );
-create type automation_node_type as enum ('trigger', 'condition', 'action');
 create type automation_job_status as enum ('pending', 'running', 'done', 'failed', 'blocked_depth', 'skipped_duplicate');
 create type automation_run_status as enum ('success', 'error', 'blocked_depth', 'skipped_duplicate');
 create type notification_type as enum ('automation_alert', 'automation_failed', 'task_due', 'assigned_to_record');
