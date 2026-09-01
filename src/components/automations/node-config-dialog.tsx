@@ -15,6 +15,28 @@ const OPERATOR_ORDER: ConditionOperator[] = [
   'equals', 'not_equals', 'gt', 'lt', 'gte', 'lte', 'between', 'contains', 'is_empty', 'is_not_empty',
 ]
 
+const TASK_TYPE_LABELS: Record<string, string> = {
+  call: 'Ligação', whatsapp: 'WhatsApp', email: 'E-mail', meeting: 'Reunião',
+  follow_up: 'Follow-up', general: 'Tarefa geral', other: 'Outro',
+}
+const TASK_TYPE_ORDER = ['call', 'whatsapp', 'email', 'meeting', 'follow_up', 'general', 'other']
+
+const ACTIVITY_TYPE_LABELS: Record<string, string> = {
+  call: 'Ligação', meeting: 'Reunião', message: 'Mensagem', email: 'E-mail',
+  note: 'Nota', follow_up: 'Follow-up', custom: 'Personalizada',
+}
+const ACTIVITY_TYPE_ORDER = ['call', 'meeting', 'message', 'email', 'note', 'follow_up', 'custom']
+
+// Params iniciais por tipo de ação — os campos abaixo (`type`, `mode`, `activityType`) são
+// exigidos pela RPC correspondente sem default SQL algum; sem um valor inicial aqui, salvar o nó
+// sem tocar no <select> desses campos deixaria `params` sem a chave e a RPC falharia com PGRST202
+// (achado C2 da revisão final de branch).
+const DEFAULT_PARAMS_BY_ACTION_TYPE: Partial<Record<AutomationActionType, Record<string, unknown>>> = {
+  create_task: { type: 'call' },
+  reassign: { mode: 'fixed' },
+  log_activity: { activityType: 'note' },
+}
+
 function TextField({
   id, label, value, onChange, type = 'text',
 }: { id: string; label: string; value: unknown; onChange: (value: string) => void; type?: string }) {
@@ -43,13 +65,54 @@ function ActionParamsFields({
       return (
         <>
           <TextField id="ncp-title" label="Título" value={params.title} onChange={(v) => set('title', v)} />
+          <div>
+            <label htmlFor="ncp-task-type" className="block text-xs text-gray-500">Tipo de tarefa</label>
+            <select
+              id="ncp-task-type" value={String(params.type ?? 'call')}
+              onChange={(e) => set('type', e.target.value)}
+              className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+            >
+              {TASK_TYPE_ORDER.map((t) => <option key={t} value={t}>{TASK_TYPE_LABELS[t]}</option>)}
+            </select>
+          </div>
           <TextField id="ncp-due-in-days" label="Prazo (dias)" type="number" value={params.dueInDays} onChange={(v) => set('dueInDays', Number(v))} />
+          <TextField id="ncp-assignee-id" label="ID do responsável (opcional)" value={params.assigneeId} onChange={(v) => set('assigneeId', v || undefined)} />
         </>
       )
-    case 'reassign':
-      return <TextField id="ncp-user-id" label="ID do usuário fixo" value={params.userId} onChange={(v) => set('userId', v)} />
+    case 'reassign': {
+      const mode = String(params.mode ?? 'fixed')
+      return (
+        <>
+          <div>
+            <label htmlFor="ncp-reassign-mode" className="block text-xs text-gray-500">Modo</label>
+            <select
+              id="ncp-reassign-mode" value={mode}
+              onChange={(e) => set('mode', e.target.value)}
+              className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+            >
+              <option value="fixed">Usuário fixo</option>
+              <option value="round_robin">Round-robin (rodízio)</option>
+            </select>
+          </div>
+          {mode === 'round_robin' ? (
+            <TextField
+              id="ncp-member-ids" label="IDs dos membros (separados por vírgula)"
+              value={Array.isArray(params.memberIds) ? (params.memberIds as string[]).join(',') : ''}
+              onChange={(v) => set('memberIds', v.split(',').map((s) => s.trim()).filter(Boolean))}
+            />
+          ) : (
+            <TextField id="ncp-user-id" label="ID do usuário fixo" value={params.userId} onChange={(v) => set('userId', v)} />
+          )}
+        </>
+      )
+    }
     case 'move_stage':
-      return <TextField id="ncp-stage-id" label="ID da etapa" value={params.stageId} onChange={(v) => set('stageId', v)} />
+      return (
+        <>
+          <TextField id="ncp-stage-id" label="ID da etapa" value={params.stageId} onChange={(v) => set('stageId', v)} />
+          <TextField id="ncp-loss-reason-id" label="ID do motivo de perda (obrigatório se a etapa for de perda)" value={params.lossReasonId} onChange={(v) => set('lossReasonId', v || undefined)} />
+        </>
+      )
     case 'add_tag':
     case 'remove_tag':
       return <TextField id="ncp-tag-id" label="ID da tag" value={params.tagId} onChange={(v) => set('tagId', v)} />
@@ -69,7 +132,21 @@ function ActionParamsFields({
         </>
       )
     case 'log_activity':
-      return <TextField id="ncp-result" label="Resultado" value={params.result} onChange={(v) => set('result', v)} />
+      return (
+        <>
+          <div>
+            <label htmlFor="ncp-activity-type" className="block text-xs text-gray-500">Tipo de atividade</label>
+            <select
+              id="ncp-activity-type" value={String(params.activityType ?? 'note')}
+              onChange={(e) => set('activityType', e.target.value)}
+              className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+            >
+              {ACTIVITY_TYPE_ORDER.map((t) => <option key={t} value={t}>{ACTIVITY_TYPE_LABELS[t]}</option>)}
+            </select>
+          </div>
+          <TextField id="ncp-result" label="Resultado" value={params.result} onChange={(v) => set('result', v)} />
+        </>
+      )
     case 'create_alert':
       return (
         <>
@@ -89,7 +166,17 @@ export function NodeConfigDialog({
   onClose: () => void
   onSave: (data: Record<string, unknown>) => void
 }) {
-  const [data, setData] = useState<Record<string, unknown>>(node.data as Record<string, unknown>)
+  const [data, setData] = useState<Record<string, unknown>>(() => {
+    const initial = node.data as Record<string, unknown>
+    if (node.type !== 'action') return initial
+    const actionType = (initial as { actionType?: AutomationActionType }).actionType
+    const defaults = actionType ? DEFAULT_PARAMS_BY_ACTION_TYPE[actionType] : undefined
+    if (!defaults) return initial
+    // Mescla os defaults sob os params reais já existentes — se o nó já tinha valores configurados
+    // (edição de um nó existente), eles prevalecem; só as chaves ausentes ganham o default.
+    const params = { ...defaults, ...(initial as { params?: Record<string, unknown> }).params }
+    return { ...initial, params }
+  })
 
   function handleSave(event: React.FormEvent) {
     event.preventDefault()
@@ -140,7 +227,10 @@ export function NodeConfigDialog({
                 <label htmlFor="nc-action-type" className="block text-xs text-gray-500">Ação</label>
                 <select
                   id="nc-action-type" value={String((data as { actionType?: string }).actionType ?? 'create_task')}
-                  onChange={(e) => setData({ ...data, actionType: e.target.value, params: {} })}
+                  onChange={(e) => {
+                    const newActionType = e.target.value as AutomationActionType
+                    setData({ ...data, actionType: newActionType, params: DEFAULT_PARAMS_BY_ACTION_TYPE[newActionType] ?? {} })
+                  }}
                   className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
                 >
                   {ACTION_ORDER.map((a) => <option key={a} value={a}>{AUTOMATION_ACTION_LABELS[a]}</option>)}

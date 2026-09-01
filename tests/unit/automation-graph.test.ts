@@ -106,6 +106,14 @@ describe('evaluateCondition', () => {
     expect(evaluateCondition({ field: 'record.empty', operator: 'is_empty' }, record)).toBe(true)
     expect(evaluateCondition({ field: 'record.status', operator: 'is_not_empty' }, record)).toBe(true)
   })
+
+  it('evaluateCondition compara numericamente mesmo quando o valor da condição é uma string (vindo do editor visual — achado C3)', () => {
+    expect(evaluateCondition({ field: 'record.value', operator: 'gt', value: '5000' }, { 'record.value': 8000 })).toBe(true)
+    expect(evaluateCondition({ field: 'record.value', operator: 'gt', value: '5000' }, { 'record.value': 2000 })).toBe(false)
+    expect(evaluateCondition({ field: 'record.value', operator: 'equals', value: '5000' }, { 'record.value': 5000 })).toBe(true)
+    expect(evaluateCondition({ field: 'record.name', operator: 'equals', value: 'Ana' }, { 'record.name': 'Ana' })).toBe(true)
+    expect(evaluateCondition({ field: 'record.name', operator: 'equals', value: 'Ana' }, { 'record.name': 'Bia' })).toBe(false)
+  })
 })
 
 describe('walkGraph', () => {

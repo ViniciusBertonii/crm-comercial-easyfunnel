@@ -117,19 +117,43 @@ export function validateAutomationGraph(graph: AutomationGraph): GraphValidation
   return errors.length === 0 ? { valid: true } : { valid: false, errors }
 }
 
+// Coage pra número quando o valor for um número de verdade OU uma string numérica não-vazia — o
+// segundo caso é o normal quando o valor vem de um <input type="text"> do editor visual (Task 26),
+// que sempre grava string. Sem essa coerção, toda condição numérica montada na UI (ex.: "valor do
+// negócio > 5000") avaliava falso sempre, porque "5000" (string) !== 5000 (number) e
+// typeof "5000" !== 'number' — achado C3 da revisão final de branch.
+function toComparableNumber(value: unknown): number | null {
+  if (typeof value === 'number') return value
+  if (typeof value === 'string' && value.trim() !== '') {
+    const n = Number(value)
+    return Number.isNaN(n) ? null : n
+  }
+  return null
+}
+
 export function evaluateCondition(condition: ConditionNodeData, record: Record<string, unknown>): boolean {
   const actual = record[condition.field]
+  const actualNum = toComparableNumber(actual)
+  const conditionNum = toComparableNumber(condition.value)
+
   switch (condition.operator) {
-    case 'equals': return actual === condition.value
-    case 'not_equals': return actual !== condition.value
-    case 'gt': return typeof actual === 'number' && typeof condition.value === 'number' && actual > condition.value
-    case 'lt': return typeof actual === 'number' && typeof condition.value === 'number' && actual < condition.value
-    case 'gte': return typeof actual === 'number' && typeof condition.value === 'number' && actual >= condition.value
-    case 'lte': return typeof actual === 'number' && typeof condition.value === 'number' && actual <= condition.value
+    case 'equals':
+      if (actualNum !== null && conditionNum !== null) return actualNum === conditionNum
+      return actual === condition.value
+    case 'not_equals':
+      if (actualNum !== null && conditionNum !== null) return actualNum !== conditionNum
+      return actual !== condition.value
+    case 'gt': return actualNum !== null && conditionNum !== null && actualNum > conditionNum
+    case 'lt': return actualNum !== null && conditionNum !== null && actualNum < conditionNum
+    case 'gte': return actualNum !== null && conditionNum !== null && actualNum >= conditionNum
+    case 'lte': return actualNum !== null && conditionNum !== null && actualNum <= conditionNum
     case 'between': {
-      if (!Array.isArray(condition.value) || typeof actual !== 'number') return false
+      if (!Array.isArray(condition.value) || actualNum === null) return false
       const [min, max] = condition.value
-      return actual >= Number(min) && actual <= Number(max)
+      const minNum = toComparableNumber(min)
+      const maxNum = toComparableNumber(max)
+      if (minNum === null || maxNum === null) return false
+      return actualNum >= minNum && actualNum <= maxNum
     }
     case 'contains': {
       if (Array.isArray(actual)) return actual.includes(condition.value)
