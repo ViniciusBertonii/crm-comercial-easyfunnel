@@ -1,10 +1,10 @@
-import { PlaceholderPage } from '@/components/empty-states/placeholder-page'
+import { MessagesSquare } from 'lucide-react'
 
 export default function ConversationsPage() {
   return (
-    <PlaceholderPage
-      title="Nenhuma conversa por enquanto"
-      description="Quando canais de comunicação forem conectados, suas conversas com contatos vão aparecer aqui."
-    />
+    <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-gray-400">
+      <MessagesSquare className="h-8 w-8" aria-hidden />
+      <p className="text-sm">Selecione uma conversa à esquerda ou inicie uma nova.</p>
+    </div>
   )
 }

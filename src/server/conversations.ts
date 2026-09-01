@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import type { ConversationChannel, ConversationStatus } from '@/lib/conversations'
+import type { ConversationListEntry } from '@/components/conversations/conversation-list'
+import type { NewConversationSubject } from '@/components/conversations/new-conversation-dialog'
 
 export type ConversationRow = Database['public']['Tables']['conversations']['Row']
 export type MessageRow = Database['public']['Tables']['messages']['Row']
@@ -131,4 +133,51 @@ export async function markConversationReadWithClient(
   const { error } = await supabase
     .from('conversations').update({ unread_count: 0 }).eq('id', conversationId)
   if (error) throw new Error('Não foi possível marcar a conversa como lida.')
+}
+
+export async function listConversationsForInboxWithClient(
+  supabase: SupabaseClient<Database>,
+  organizationId: string,
+): Promise<ConversationListEntry[]> {
+  const { data, error } = await supabase
+    .from('conversations')
+    // Precisa ser um único literal de string (sem `+`): a tipagem do postgrest-js infere o shape
+    // do retorno a partir do tipo literal exato passado a `.select`; concatenar strings amplia o
+    // tipo para `string` e o retorno vira `GenericStringError`, quebrando o acesso a `row.contacts`
+    // etc. mais abaixo (só aparece no `tsc`/build, não é um erro de runtime).
+    .select(
+      'id, channel, last_message_preview, last_message_at, unread_count, assignee_id, created_at, contacts(name), leads(name), profiles!conversations_assignee_id_fkey(full_name, email)',
+    )
+    .eq('organization_id', organizationId)
+  if (error) throw new Error('Não foi possível carregar as conversas.')
+  return (data ?? []).map((row) => {
+    const contact = row.contacts as unknown as { name: string } | null
+    const lead = row.leads as unknown as { name: string } | null
+    const assignee = row.profiles as unknown as { full_name: string | null; email: string } | null
+    return {
+      id: row.id,
+      subjectName: contact?.name ?? lead?.name ?? 'Sem nome',
+      channel: row.channel as ConversationChannel,
+      lastMessagePreview: row.last_message_preview,
+      lastMessageAt: row.last_message_at,
+      unreadCount: row.unread_count,
+      assigneeName: assignee ? (assignee.full_name ?? assignee.email) : null,
+      assigneeId: row.assignee_id,
+      createdAt: row.created_at,
+    }
+  })
+}
+
+export async function listInboxSubjectsWithClient(
+  supabase: SupabaseClient<Database>,
+  organizationId: string,
+): Promise<NewConversationSubject[]> {
+  const [{ data: contacts }, { data: leads }] = await Promise.all([
+    supabase.from('contacts').select('id, name').eq('organization_id', organizationId).order('name'),
+    supabase.from('leads').select('id, name').eq('organization_id', organizationId).order('name'),
+  ])
+  return [
+    ...(contacts ?? []).map((c) => ({ type: 'contact' as const, id: c.id, name: c.name })),
+    ...(leads ?? []).map((l) => ({ type: 'lead' as const, id: l.id, name: l.name })),
+  ]
 }
