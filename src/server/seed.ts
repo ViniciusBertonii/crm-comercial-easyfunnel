@@ -63,9 +63,15 @@ export async function runSeed(admin: SupabaseClient<Database>) {
     .single()
   if (pipelineError) throw pipelineError
 
-  const { error: stagesError } = await admin.from('pipeline_stages').insert(
-    DEFAULT_STAGES.map((name, index) => ({ pipeline_id: pipeline.id, name, position: index }))
-  )
+  // Índices 6 ("Fechado ganho") e 7 ("Fechado perdido") de DEFAULT_STAGES precisam do stage_type
+  // certo — sem isso nenhuma automação deal_won/deal_lost dispararia para a org de demonstração
+  // (gap pré-existente desde a Fase 2, nunca notado porque nada dependia disso até agora).
+  const STAGE_TYPE_BY_INDEX: Record<number, 'open' | 'won' | 'lost'> = { 6: 'won', 7: 'lost' }
+  const { data: stages, error: stagesError } = await admin.from('pipeline_stages').insert(
+    DEFAULT_STAGES.map((name, index) => ({
+      pipeline_id: pipeline.id, name, position: index, stage_type: STAGE_TYPE_BY_INDEX[index] ?? 'open',
+    }))
+  ).select()
   if (stagesError) throw stagesError
 
   const juliana = userIdsByEmail['juliana.alves@steelfit.demo']
@@ -83,6 +89,116 @@ export async function runSeed(admin: SupabaseClient<Database>) {
     { organization_id: organization.id, name: 'Aline Ferreira', email: 'aline.ferreira@exemplo.com', phone: '+55 41 99444-9010', owner_id: juliana },
   ]).select()
   if (leadsError) throw leadsError
+
+  const { data: lossReason, error: lossReasonError } = await admin.from('loss_reasons').insert({
+    organization_id: organization.id, label: 'Preço muito alto',
+  }).select().single()
+  if (lossReasonError) throw lossReasonError
+
+  const stageByName = Object.fromEntries(stages!.map((s) => [s.name, s]))
+  const dealsPlan = [
+    { title: 'Academia Zona Sul — plano anual', stageName: 'Novo Lead', contactId: contacts![0].id, ownerId: juliana, value: 4800, daysInStage: 12 },
+    { title: 'Studio Fit — 20 matrículas', stageName: 'Qualificado', contactId: contacts![1].id, ownerId: juliana, value: 12000, daysInStage: 2 },
+    { title: 'Personal Center — parceria', stageName: 'Fechado ganho', contactId: contacts![2].id, ownerId: thiago, value: 6500, daysInStage: 1 },
+    { title: 'Box CrossFit Norte — proposta recusada', stageName: 'Fechado perdido', contactId: contacts![0].id, ownerId: thiago, value: 3000, daysInStage: 5 },
+  ]
+
+  const deals: { id: string; title: string }[] = []
+  for (const d of dealsPlan) {
+    const stage = stageByName[d.stageName]
+    const enteredAt = new Date(Date.now() - d.daysInStage * 86_400_000).toISOString()
+    const { data: deal, error: dealError } = await admin.from('deals').insert({
+      organization_id: organization.id, title: d.title, pipeline_id: pipeline.id, stage_id: stage.id,
+      contact_id: d.contactId, owner_id: d.ownerId, value: d.value, stage_entered_at: enteredAt,
+      loss_reason_id: stage.stage_type === 'lost' ? lossReason.id : null,
+      closed_at: stage.stage_type === 'won' || stage.stage_type === 'lost' ? enteredAt : null,
+    }).select().single()
+    if (dealError) throw dealError
+    deals.push(deal!)
+  }
+
+  const { data: reativarTag, error: tagError } = await admin.from('tags').insert({
+    organization_id: organization.id, name: 'Reativar', color: '#dc2626',
+  }).select().single()
+  if (tagError) throw tagError
+
+  const carla = userIdsByEmail['carla.mendes@steelfit.demo']
+  const rafael = userIdsByEmail['rafael.souza@steelfit.demo']
+
+  const AUTOMATIONS_PLAN = [
+    {
+      name: 'Lead novo → tarefa de contato + alerta',
+      triggerType: 'lead_created' as const,
+      triggerConfig: {},
+      graph: {
+        nodes: [
+          { id: 't', type: 'trigger', position: { x: 250, y: 0 }, data: {} },
+          { id: 'a1', type: 'action', position: { x: 100, y: 150 }, data: { actionType: 'create_task', params: { title: 'Ligar para o lead recém-chegado', type: 'call', dueInDays: 1 } } },
+          { id: 'a2', type: 'action', position: { x: 400, y: 150 }, data: { actionType: 'create_alert', params: { recipientId: juliana, title: 'Novo lead! Responda rápido' } } },
+        ],
+        edges: [{ id: 'e1', source: 't', target: 'a1' }, { id: 'e2', source: 't', target: 'a2' }],
+      },
+    },
+    {
+      name: 'Negócio parado 7 dias → redistribui ou marca pra reativar',
+      triggerType: 'deal_idle' as const,
+      triggerConfig: { idle_days: 7 },
+      graph: {
+        nodes: [
+          { id: 't', type: 'trigger', position: { x: 250, y: 0 }, data: {} },
+          { id: 'c1', type: 'condition', position: { x: 250, y: 150 }, data: { field: 'record.value', operator: 'gt', value: 5000 } },
+          { id: 'a1', type: 'action', position: { x: 100, y: 300 }, data: { actionType: 'reassign', params: { mode: 'round_robin', memberIds: [carla, rafael] } } },
+          { id: 'a2', type: 'action', position: { x: 400, y: 300 }, data: { actionType: 'add_tag', params: { tagId: reativarTag.id } } },
+        ],
+        edges: [
+          { id: 'e1', source: 't', target: 'c1' },
+          { id: 'e2', source: 'c1', target: 'a1', sourceHandle: 'true' },
+          { id: 'e3', source: 'c1', target: 'a2', sourceHandle: 'false' },
+        ],
+      },
+    },
+    {
+      name: 'Negócio ganho → onboarding',
+      triggerType: 'deal_won' as const,
+      triggerConfig: {},
+      graph: {
+        nodes: [
+          { id: 't', type: 'trigger', position: { x: 250, y: 0 }, data: {} },
+          { id: 'a1', type: 'action', position: { x: 100, y: 150 }, data: { actionType: 'create_task', params: { title: 'Iniciar onboarding do cliente', type: 'meeting', dueInDays: 2 } } },
+          { id: 'a2', type: 'action', position: { x: 400, y: 150 }, data: { actionType: 'log_activity', params: { activityType: 'note', result: 'Negócio fechado — cliente pronto pra onboarding' } } },
+        ],
+        edges: [{ id: 'e1', source: 't', target: 'a1' }, { id: 'e2', source: 't', target: 'a2' }],
+      },
+    },
+  ]
+
+  const automations: { id: string; name: string }[] = []
+  for (const a of AUTOMATIONS_PLAN) {
+    const { data: automation, error: automationError } = await admin.from('automations').insert({
+      organization_id: organization.id, name: a.name, trigger_type: a.triggerType,
+      trigger_config: a.triggerConfig, graph: a.graph, created_by: carla,
+    }).select().single()
+    if (automationError) throw automationError
+    automations.push(automation!)
+  }
+
+  const wonDeal = deals.find((d) => d.title.startsWith('Personal Center'))!
+  const { error: runError } = await admin.from('automation_runs').insert({
+    organization_id: organization.id, automation_id: automations[2].id, record_type: 'deal', record_id: wonDeal.id,
+    root_event_id: crypto.randomUUID(), status: 'success',
+    path: [
+      { node_id: 'a1', action_type: 'create_task', result: 'success' },
+      { node_id: 'a2', action_type: 'log_activity', result: 'success' },
+    ],
+  })
+  if (runError) throw runError
+
+  const { error: notificationsError } = await admin.from('notifications').insert([
+    { organization_id: organization.id, recipient_id: juliana, type: 'automation_alert', title: 'Novo lead! Responda rápido', is_read: false },
+    { organization_id: organization.id, recipient_id: carla, type: 'task_due', title: 'Tarefa vencendo hoje: Iniciar onboarding do cliente', is_read: false },
+    { organization_id: organization.id, recipient_id: carla, type: 'assigned_to_record', title: 'Você foi atribuído a um registro', is_read: true },
+  ])
+  if (notificationsError) throw notificationsError
 
   const dayMs = 86_400_000
   const now = Date.now()
