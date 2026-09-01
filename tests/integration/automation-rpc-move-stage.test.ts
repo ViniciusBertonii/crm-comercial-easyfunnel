@@ -88,10 +88,11 @@ describe('automation_move_stage', () => {
     }).select().single()
 
     const rootEventId = crypto.randomUUID()
-    await admin.rpc('automation_move_stage', {
+    const { error } = await admin.rpc('automation_move_stage', {
       p_organization_id: orgId, p_automation_id: crypto.randomUUID(), p_deal_id: deal.id,
       p_stage_id: wonStage.id, p_root_event_id: rootEventId, p_depth: 2,
     })
+    expect(error).toBeNull()
 
     const { data: jobs } = await admin.from('automation_jobs')
       .select('depth, root_event_id').eq('automation_id', reactAutomation!.id).eq('record_id', deal.id)
