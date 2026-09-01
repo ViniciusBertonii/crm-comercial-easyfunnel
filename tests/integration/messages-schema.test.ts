@@ -49,6 +49,37 @@ describe('messages — triggers de sincronização e posse', () => {
     expect(afterOutbound!.last_message_preview).toBe('Perfeito, qualquer dúvida me chama')
   })
 
+  it('achado 1: mensagem inbound com data no passado não sobrescreve o preview mais recente', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`msg-b-${suffix}@teste.local`, 'senha-teste-123')
+    const client = await signIn(`msg-b-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: org } = await client.rpc('create_organization', { org_name: 'Msg B', org_slug: `msg-b-${suffix}` })
+    const orgId = (org as { id: string }).id
+    const { data: contact } = await client.from('contacts').insert({ organization_id: orgId, name: 'Contato' }).select().single()
+    const { data: conv } = await client.from('conversations').insert({
+      organization_id: orgId, contact_id: contact!.id, channel: 'whatsapp',
+    }).select().single()
+
+    const now = new Date().toISOString()
+    await client.from('messages').insert({
+      organization_id: orgId, conversation_id: conv!.id, direction: 'inbound', body: 'Mensagem recente', sent_at: now,
+    })
+    const { data: afterRecent } = await client.from('conversations').select('*').eq('id', conv!.id).single()
+    expect(afterRecent!.last_message_preview).toBe('Mensagem recente')
+    expect(new Date(afterRecent!.last_message_at!).toISOString()).toBe(now)
+
+    // Registra uma segunda mensagem inbound, mas com sent_at 3 dias no passado (ex.: logInboundMessageWithClient
+    // "registrar mensagem recebida" com data retroativa). Nem last_message_preview nem last_message_at devem mudar,
+    // já que essa mensagem não é a mais recente por sent_at.
+    const past = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()
+    await client.from('messages').insert({
+      organization_id: orgId, conversation_id: conv!.id, direction: 'inbound', body: 'Mensagem antiga', sent_at: past,
+    })
+    const { data: afterPast } = await client.from('conversations').select('*').eq('id', conv!.id).single()
+    expect(afterPast!.last_message_preview).toBe('Mensagem recente')
+    expect(new Date(afterPast!.last_message_at!).toISOString()).toBe(now)
+  })
+
   it('não aceita message com organization_id diferente do da conversa', async () => {
     const suffix = Date.now()
     await createConfirmedUser(`msg-x-${suffix}@teste.local`, 'senha-teste-123')
