@@ -7,6 +7,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Bell, Plus, Search } from 'lucide-react'
 import { searchEntities, type SearchResult } from '@/server/search.actions'
+import { markNotificationRead, markAllNotificationsRead } from '@/server/notifications.actions'
+import { unreadCount } from '@/lib/notifications'
+import type { NotificationRow } from '@/server/notifications'
 
 const CREATE_OPTIONS = [
   { label: 'Lead', href: '/leads?new=1' },
@@ -21,16 +24,29 @@ const ROUTE_BY_TYPE: Record<SearchResult['type'], string> = {
 }
 
 export function Header({
-  userEmail, organizationName, organizationId,
+  userEmail, organizationName, organizationId, initialNotifications = [],
 }: {
   userEmail: string
   organizationName: string
   organizationId: string
+  initialNotifications?: NotificationRow[]
 }) {
   const router = useRouter()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResult[]>([])
   const [searchOpen, setSearchOpen] = useState(false)
+  const [notifications, setNotifications] = useState(initialNotifications)
+  const unread = unreadCount(notifications)
+
+  async function handleMarkRead(id: string) {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)))
+    await markNotificationRead(id)
+  }
+
+  async function handleMarkAllRead() {
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
+    await markAllNotificationsRead()
+  }
 
   async function handleQueryChange(value: string) {
     setQuery(value)
@@ -102,11 +118,44 @@ export function Header({
         </DropdownMenu>
 
         <Popover>
-          <PopoverTrigger aria-label="Notificações" className="rounded-md p-2 hover:bg-gray-50">
+          <PopoverTrigger aria-label="Notificações" className="relative rounded-md p-2 hover:bg-gray-50">
             <Bell className="h-4 w-4 text-gray-600" />
+            {unread > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-600 px-1 text-[10px] font-medium text-white">
+                {unread}
+              </span>
+            )}
           </PopoverTrigger>
-          <PopoverContent align="end" className="text-sm text-gray-500">
-            Nenhuma notificação por enquanto.
+          <PopoverContent align="end" className="w-72">
+            {notifications.length === 0 ? (
+              <p className="text-sm text-gray-500">Nenhuma notificação por enquanto.</p>
+            ) : (
+              <>
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-medium text-gray-500">Notificações</span>
+                  {unread > 0 && (
+                    <button type="button" onClick={handleMarkAllRead} className="text-xs text-accent hover:underline">
+                      Marcar todas como lidas
+                    </button>
+                  )}
+                </div>
+                <ul className="max-h-72 space-y-1 overflow-y-auto">
+                  {notifications.slice(0, 10).map((n) => (
+                    <li key={n.id}>
+                      <button
+                        type="button" onClick={() => handleMarkRead(n.id)}
+                        className={`block w-full rounded px-2 py-1.5 text-left text-sm hover:bg-gray-50 ${n.is_read ? 'text-gray-400' : 'font-medium text-gray-900'}`}
+                      >
+                        {n.title}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <Link href="/notifications" className="mt-2 block text-center text-xs text-accent hover:underline">
+                  Ver todas
+                </Link>
+              </>
+            )}
           </PopoverContent>
         </Popover>
 

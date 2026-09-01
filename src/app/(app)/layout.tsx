@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { Sidebar } from '@/components/layout/sidebar'
 import { Header } from '@/components/layout/header'
 import { CommandPalette } from '@/components/layout/command-palette'
+import { listNotificationsForUserWithClient } from '@/server/notifications'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient()
@@ -22,6 +23,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (!memberships || memberships.length === 0) redirect('/onboarding')
 
+  const initialNotifications = await listNotificationsForUserWithClient(supabase, { limit: 10 })
+
   return (
     <div className="flex h-screen bg-gray-25">
       <Sidebar />
@@ -30,6 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           userEmail={user.email!}
           organizationName={memberships[0].organizations?.name ?? ''}
           organizationId={memberships[0].organization_id}
+          initialNotifications={initialNotifications}
         />
         <main className="flex-1 overflow-y-auto p-6">{children}</main>
       </div>

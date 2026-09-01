@@ -1,0 +1,42 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Header } from '@/components/layout/header'
+import * as notificationsActions from '@/server/notifications.actions'
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('@/server/search.actions', () => ({ searchEntities: vi.fn().mockResolvedValue({ ok: true, data: [] }) }))
+vi.mock('@/server/notifications.actions', () => ({
+  markNotificationRead: vi.fn().mockResolvedValue({ ok: true, data: null }),
+  markAllNotificationsRead: vi.fn().mockResolvedValue({ ok: true, data: null }),
+}))
+
+const notifications = [
+  { id: 'n1', organization_id: 'org-1', recipient_id: 'u1', type: 'task_due', title: 'Tarefa vencendo', body: null, link_record_type: null, link_record_id: null, is_read: false, created_at: '2026-09-01T10:00:00Z' },
+  { id: 'n2', organization_id: 'org-1', recipient_id: 'u1', type: 'automation_alert', title: 'Lead quente', body: null, link_record_type: 'lead', link_record_id: 'l1', is_read: true, created_at: '2026-09-01T09:00:00Z' },
+] as never
+
+describe('Header — notificações', () => {
+  it('mostra o contador de não lidas e lista os títulos', async () => {
+    render(<Header userEmail="ana@empresa.com" organizationName="Org" organizationId="org-1" initialNotifications={notifications} />)
+    expect(screen.getByText('1')).toBeInTheDocument() // badge de contagem
+    await userEvent.click(screen.getByLabelText(/notificações/i))
+    expect(screen.getByText('Tarefa vencendo')).toBeInTheDocument()
+    expect(screen.getByText('Lead quente')).toBeInTheDocument()
+  })
+
+  it('marcar uma como lida chama a action e some do contador', async () => {
+    render(<Header userEmail="ana@empresa.com" organizationName="Org" organizationId="org-1" initialNotifications={notifications} />)
+    await userEvent.click(screen.getByLabelText(/notificações/i))
+    await userEvent.click(screen.getByText('Tarefa vencendo'))
+    expect(notificationsActions.markNotificationRead).toHaveBeenCalledWith('n1')
+    expect(screen.queryByText('1')).not.toBeInTheDocument()
+  })
+
+  it('marcar todas como lidas chama a action', async () => {
+    render(<Header userEmail="ana@empresa.com" organizationName="Org" organizationId="org-1" initialNotifications={notifications} />)
+    await userEvent.click(screen.getByLabelText(/notificações/i))
+    await userEvent.click(screen.getByRole('button', { name: /marcar todas/i }))
+    expect(notificationsActions.markAllNotificationsRead).toHaveBeenCalled()
+  })
+})
