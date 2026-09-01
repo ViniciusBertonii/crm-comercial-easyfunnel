@@ -1,0 +1,160 @@
+import { describe, it, expect } from 'vitest'
+import { validateAutomationGraph, evaluateCondition, walkGraph, type AutomationGraph } from '@/lib/automation-graph'
+
+function node(id: string, type: 'trigger' | 'condition' | 'action', data: unknown = {}) {
+  return { id, type, position: { x: 0, y: 0 }, data } as AutomationGraph['nodes'][number]
+}
+
+describe('validateAutomationGraph', () => {
+  it('aceita um fluxo linear simples: gatilho → ação', () => {
+    const graph: AutomationGraph = {
+      nodes: [node('t', 'trigger'), node('a1', 'action', { actionType: 'create_task', params: {} })],
+      edges: [{ id: 'e1', source: 't', target: 'a1' }],
+    }
+    expect(validateAutomationGraph(graph)).toEqual({ valid: true })
+  })
+
+  it('aceita ramificação verdadeira com os dois caminhos de uma condição', () => {
+    const graph: AutomationGraph = {
+      nodes: [
+        node('t', 'trigger'),
+        node('c1', 'condition', { field: 'record.value', operator: 'gt', value: 5000 }),
+        node('a1', 'action', { actionType: 'add_tag', params: {} }),
+        node('a2', 'action', { actionType: 'reassign', params: {} }),
+      ],
+      edges: [
+        { id: 'e1', source: 't', target: 'c1' },
+        { id: 'e2', source: 'c1', target: 'a1', sourceHandle: 'true' },
+        { id: 'e3', source: 'c1', target: 'a2', sourceHandle: 'false' },
+      ],
+    }
+    expect(validateAutomationGraph(graph)).toEqual({ valid: true })
+  })
+
+  it('rejeita mais de um nó de gatilho', () => {
+    const graph: AutomationGraph = { nodes: [node('t1', 'trigger'), node('t2', 'trigger')], edges: [] }
+    const result = validateAutomationGraph(graph)
+    expect(result.valid).toBe(false)
+    if (!result.valid) expect(result.errors[0]).toMatch(/exatamente 1 nó de gatilho/)
+  })
+
+  it('rejeita ciclo', () => {
+    const graph: AutomationGraph = {
+      nodes: [node('t', 'trigger'), node('a1', 'action', { actionType: 'add_tag', params: {} }), node('a2', 'action', { actionType: 'remove_tag', params: {} })],
+      edges: [
+        { id: 'e1', source: 't', target: 'a1' },
+        { id: 'e2', source: 'a1', target: 'a2' },
+        { id: 'e3', source: 'a2', target: 'a1' },
+      ],
+    }
+    const result = validateAutomationGraph(graph)
+    expect(result.valid).toBe(false)
+    if (!result.valid) expect(result.errors.some((e) => e.includes('ciclo'))).toBe(true)
+  })
+
+  it('rejeita nó não alcançável a partir do gatilho', () => {
+    const graph: AutomationGraph = {
+      nodes: [node('t', 'trigger'), node('a1', 'action', { actionType: 'add_tag', params: {} }), node('orphan', 'action', { actionType: 'remove_tag', params: {} })],
+      edges: [{ id: 'e1', source: 't', target: 'a1' }],
+    }
+    const result = validateAutomationGraph(graph)
+    expect(result.valid).toBe(false)
+    if (!result.valid) expect(result.errors.some((e) => e.includes('orphan'))).toBe(true)
+  })
+
+  it('rejeita nó de ação com mais de uma saída', () => {
+    const graph: AutomationGraph = {
+      nodes: [node('t', 'trigger'), node('a1', 'action', { actionType: 'add_tag', params: {} }), node('a2', 'action', { actionType: 'remove_tag', params: {} }), node('a3', 'action', { actionType: 'create_alert', params: {} })],
+      edges: [
+        { id: 'e1', source: 't', target: 'a1' },
+        { id: 'e2', source: 'a1', target: 'a2' },
+        { id: 'e3', source: 'a1', target: 'a3' },
+      ],
+    }
+    const result = validateAutomationGraph(graph)
+    expect(result.valid).toBe(false)
+    if (!result.valid) expect(result.errors.some((e) => e.includes('mais de uma saída'))).toBe(true)
+  })
+})
+
+describe('evaluateCondition', () => {
+  const record = { 'record.value': 8000, 'record.status': 'novo', 'record.tags': ['quente', 'vip'], 'record.empty': null }
+
+  it('equals / not_equals', () => {
+    expect(evaluateCondition({ field: 'record.status', operator: 'equals', value: 'novo' }, record)).toBe(true)
+    expect(evaluateCondition({ field: 'record.status', operator: 'not_equals', value: 'novo' }, record)).toBe(false)
+  })
+
+  it('gt / lt / gte / lte', () => {
+    expect(evaluateCondition({ field: 'record.value', operator: 'gt', value: 5000 }, record)).toBe(true)
+    expect(evaluateCondition({ field: 'record.value', operator: 'lt', value: 5000 }, record)).toBe(false)
+    expect(evaluateCondition({ field: 'record.value', operator: 'gte', value: 8000 }, record)).toBe(true)
+    expect(evaluateCondition({ field: 'record.value', operator: 'lte', value: 8000 }, record)).toBe(true)
+  })
+
+  it('between', () => {
+    expect(evaluateCondition({ field: 'record.value', operator: 'between', value: [1000, 9000] }, record)).toBe(true)
+    expect(evaluateCondition({ field: 'record.value', operator: 'between', value: [1000, 2000] }, record)).toBe(false)
+  })
+
+  it('contains em array e em string', () => {
+    expect(evaluateCondition({ field: 'record.tags', operator: 'contains', value: 'vip' }, record)).toBe(true)
+    expect(evaluateCondition({ field: 'record.status', operator: 'contains', value: 'nov' }, record)).toBe(true)
+  })
+
+  it('is_empty / is_not_empty', () => {
+    expect(evaluateCondition({ field: 'record.empty', operator: 'is_empty' }, record)).toBe(true)
+    expect(evaluateCondition({ field: 'record.status', operator: 'is_not_empty' }, record)).toBe(true)
+  })
+})
+
+describe('walkGraph', () => {
+  it('percorre uma cadeia linear de ações na ordem', () => {
+    const graph: AutomationGraph = {
+      nodes: [
+        node('t', 'trigger'),
+        node('a1', 'action', { actionType: 'create_task', params: { title: 'Ligar' } }),
+        node('a2', 'action', { actionType: 'add_tag', params: { tagId: 'x' } }),
+      ],
+      edges: [{ id: 'e1', source: 't', target: 'a1' }, { id: 'e2', source: 'a1', target: 'a2' }],
+    }
+    const steps = walkGraph(graph, {})
+    expect(steps.map((s) => s.actionType)).toEqual(['create_task', 'add_tag'])
+  })
+
+  it('segue o branch verdadeiro quando a condição passa, e só ele', () => {
+    const graph: AutomationGraph = {
+      nodes: [
+        node('t', 'trigger'),
+        node('c1', 'condition', { field: 'record.value', operator: 'gt', value: 5000 }),
+        node('a1', 'action', { actionType: 'reassign', params: {} }),
+        node('a2', 'action', { actionType: 'add_tag', params: {} }),
+      ],
+      edges: [
+        { id: 'e1', source: 't', target: 'c1' },
+        { id: 'e2', source: 'c1', target: 'a1', sourceHandle: 'true' },
+        { id: 'e3', source: 'c1', target: 'a2', sourceHandle: 'false' },
+      ],
+    }
+    const steps = walkGraph(graph, { 'record.value': 8000 })
+    expect(steps.map((s) => s.actionType)).toEqual(['reassign'])
+  })
+
+  it('segue o branch falso quando a condição não passa', () => {
+    const graph: AutomationGraph = {
+      nodes: [
+        node('t', 'trigger'),
+        node('c1', 'condition', { field: 'record.value', operator: 'gt', value: 5000 }),
+        node('a1', 'action', { actionType: 'reassign', params: {} }),
+        node('a2', 'action', { actionType: 'add_tag', params: {} }),
+      ],
+      edges: [
+        { id: 'e1', source: 't', target: 'c1' },
+        { id: 'e2', source: 'c1', target: 'a1', sourceHandle: 'true' },
+        { id: 'e3', source: 'c1', target: 'a2', sourceHandle: 'false' },
+      ],
+    }
+    const steps = walkGraph(graph, { 'record.value': 100 })
+    expect(steps.map((s) => s.actionType)).toEqual(['add_tag'])
+  })
+})

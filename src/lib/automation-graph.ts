@@ -1,0 +1,177 @@
+export type AutomationNodeType = 'trigger' | 'condition' | 'action'
+
+// Espelha o enum automation_trigger_type (Task 1) como literal — evita puxar Database aqui só por
+// causa de um tipo, e mantém este arquivo sem dependência do Supabase (é puro/testável sem banco).
+export type AutomationTriggerType =
+  | 'lead_created' | 'deal_created' | 'deal_stage_changed' | 'deal_won' | 'deal_lost'
+  | 'tag_added' | 'field_changed' | 'task_completed' | 'deal_idle'
+
+export type ConditionOperator =
+  | 'equals' | 'not_equals' | 'gt' | 'lt' | 'gte' | 'lte' | 'between' | 'contains' | 'is_empty' | 'is_not_empty'
+
+export type AutomationActionType =
+  | 'create_task' | 'reassign' | 'move_stage' | 'add_tag' | 'remove_tag'
+  | 'update_field' | 'create_deal' | 'log_activity' | 'create_alert'
+
+export type ConditionNodeData = {
+  field: string // 'record.<coluna>' ou 'custom:<definition_id>'
+  operator: ConditionOperator
+  value?: string | number | boolean | [string | number, string | number]
+}
+
+export type ActionNodeData = {
+  actionType: AutomationActionType
+  params: Record<string, unknown>
+}
+
+export type AutomationNode =
+  | { id: string; type: 'trigger'; position: { x: number; y: number }; data: Record<string, never> }
+  | { id: string; type: 'condition'; position: { x: number; y: number }; data: ConditionNodeData }
+  | { id: string; type: 'action'; position: { x: number; y: number }; data: ActionNodeData }
+
+export type AutomationEdge = {
+  id: string
+  source: string
+  target: string
+  sourceHandle?: 'true' | 'false' | null
+}
+
+export type AutomationGraph = {
+  nodes: AutomationNode[]
+  edges: AutomationEdge[]
+}
+
+export type GraphValidationResult = { valid: true } | { valid: false; errors: string[] }
+
+export function validateAutomationGraph(graph: AutomationGraph): GraphValidationResult {
+  const errors: string[] = []
+  const nodesById = new Map(graph.nodes.map((n) => [n.id, n]))
+
+  const triggerNodes = graph.nodes.filter((n) => n.type === 'trigger')
+  if (triggerNodes.length !== 1) {
+    errors.push(`O fluxo precisa de exatamente 1 nó de gatilho (encontrados: ${triggerNodes.length}).`)
+  }
+
+  for (const edge of graph.edges) {
+    if (!nodesById.has(edge.source)) errors.push(`Aresta "${edge.id}" referencia um nó de origem inexistente.`)
+    if (!nodesById.has(edge.target)) errors.push(`Aresta "${edge.id}" referencia um nó de destino inexistente.`)
+  }
+  if (errors.length > 0) return { valid: false, errors }
+
+  for (const node of graph.nodes) {
+    const outgoing = graph.edges.filter((e) => e.source === node.id)
+    if (node.type === 'condition') {
+      const trueEdges = outgoing.filter((e) => e.sourceHandle === 'true')
+      const falseEdges = outgoing.filter((e) => e.sourceHandle === 'false')
+      if (trueEdges.length > 1) errors.push(`Nó de condição "${node.id}" tem mais de uma saída "Sim".`)
+      if (falseEdges.length > 1) errors.push(`Nó de condição "${node.id}" tem mais de uma saída "Não".`)
+      if (outgoing.some((e) => e.sourceHandle !== 'true' && e.sourceHandle !== 'false')) {
+        errors.push(`Nó de condição "${node.id}" tem uma saída sem rótulo "Sim"/"Não".`)
+      }
+    }
+    if (node.type === 'action' && outgoing.length > 1) {
+      errors.push(`Nó de ação "${node.id}" tem mais de uma saída — ações encadeiam de forma linear.`)
+    }
+    if (node.type === 'trigger') {
+      const incoming = graph.edges.filter((e) => e.target === node.id)
+      if (incoming.length > 0) errors.push(`O nó de gatilho "${node.id}" não pode ter entrada.`)
+    }
+  }
+  if (errors.length > 0) return { valid: false, errors }
+
+  // Ciclo: DFS com pilha de recursão (visiting = nós no caminho atual).
+  const visiting = new Set<string>()
+  const visited = new Set<string>()
+  let hasCycle = false
+  function dfs(nodeId: string) {
+    if (hasCycle) return
+    visiting.add(nodeId)
+    for (const edge of graph.edges.filter((e) => e.source === nodeId)) {
+      if (visiting.has(edge.target)) { hasCycle = true; return }
+      if (!visited.has(edge.target)) dfs(edge.target)
+    }
+    visiting.delete(nodeId)
+    visited.add(nodeId)
+  }
+  for (const node of graph.nodes) {
+    if (!visited.has(node.id)) dfs(node.id)
+  }
+  if (hasCycle) errors.push('O fluxo tem um ciclo — uma automação não pode voltar a um nó já percorrido.')
+
+  // Alcançabilidade a partir do gatilho (BFS).
+  const trigger = triggerNodes[0]
+  if (trigger) {
+    const reachable = new Set<string>()
+    const queue = [trigger.id]
+    while (queue.length > 0) {
+      const current = queue.shift()!
+      if (reachable.has(current)) continue
+      reachable.add(current)
+      for (const edge of graph.edges.filter((e) => e.source === current)) queue.push(edge.target)
+    }
+    for (const node of graph.nodes) {
+      if (!reachable.has(node.id)) errors.push(`O nó "${node.id}" não é alcançável a partir do gatilho.`)
+    }
+  }
+
+  return errors.length === 0 ? { valid: true } : { valid: false, errors }
+}
+
+export function evaluateCondition(condition: ConditionNodeData, record: Record<string, unknown>): boolean {
+  const actual = record[condition.field]
+  switch (condition.operator) {
+    case 'equals': return actual === condition.value
+    case 'not_equals': return actual !== condition.value
+    case 'gt': return typeof actual === 'number' && typeof condition.value === 'number' && actual > condition.value
+    case 'lt': return typeof actual === 'number' && typeof condition.value === 'number' && actual < condition.value
+    case 'gte': return typeof actual === 'number' && typeof condition.value === 'number' && actual >= condition.value
+    case 'lte': return typeof actual === 'number' && typeof condition.value === 'number' && actual <= condition.value
+    case 'between': {
+      if (!Array.isArray(condition.value) || typeof actual !== 'number') return false
+      const [min, max] = condition.value
+      return actual >= Number(min) && actual <= Number(max)
+    }
+    case 'contains': {
+      if (Array.isArray(actual)) return actual.includes(condition.value)
+      if (typeof actual === 'string' && typeof condition.value === 'string') return actual.includes(condition.value)
+      return false
+    }
+    case 'is_empty': return actual === null || actual === undefined || actual === ''
+    case 'is_not_empty': return actual !== null && actual !== undefined && actual !== ''
+    default: return false
+  }
+}
+
+export type WalkStep = { nodeId: string; actionType: AutomationActionType; params: Record<string, unknown> }
+
+// Assume um grafo já validado por validateAutomationGraph (sem ciclo, sem saída duplicada por
+// handle) — por isso a fila nunca cresce sem limite.
+export function walkGraph(graph: AutomationGraph, record: Record<string, unknown>): WalkStep[] {
+  const nodesById = new Map(graph.nodes.map((n) => [n.id, n]))
+  const trigger = graph.nodes.find((n) => n.type === 'trigger')
+  if (!trigger) return []
+
+  const steps: WalkStep[] = []
+  const queue: string[] = graph.edges.filter((e) => e.source === trigger.id).map((e) => e.target)
+  const visited = new Set<string>()
+
+  while (queue.length > 0) {
+    const nodeId = queue.shift()!
+    if (visited.has(nodeId)) continue
+    visited.add(nodeId)
+    const node = nodesById.get(nodeId)
+    if (!node) continue
+
+    if (node.type === 'action') {
+      steps.push({ nodeId: node.id, actionType: node.data.actionType, params: node.data.params })
+      for (const edge of graph.edges.filter((e) => e.source === node.id)) queue.push(edge.target)
+    } else if (node.type === 'condition') {
+      const handle = evaluateCondition(node.data, record) ? 'true' : 'false'
+      for (const edge of graph.edges.filter((e) => e.source === node.id && e.sourceHandle === handle)) {
+        queue.push(edge.target)
+      }
+    }
+  }
+
+  return steps
+}
