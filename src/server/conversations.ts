@@ -3,6 +3,8 @@ import type { Database } from '@/types/database.types'
 import type { ConversationChannel, ConversationStatus } from '@/lib/conversations'
 import type { ConversationListEntry } from '@/components/conversations/conversation-list'
 import type { NewConversationSubject } from '@/components/conversations/new-conversation-dialog'
+import type { ThreadMessage } from '@/components/conversations/conversation-thread'
+import type { SidePanelData } from '@/components/conversations/conversation-side-panel'
 
 export type ConversationRow = Database['public']['Tables']['conversations']['Row']
 export type MessageRow = Database['public']['Tables']['messages']['Row']
@@ -180,4 +182,116 @@ export async function listInboxSubjectsWithClient(
     ...(contacts ?? []).map((c) => ({ type: 'contact' as const, id: c.id, name: c.name })),
     ...(leads ?? []).map((l) => ({ type: 'lead' as const, id: l.id, name: l.name })),
   ]
+}
+
+export async function getConversationThreadWithClient(
+  supabase: SupabaseClient<Database>,
+  conversationId: string,
+): Promise<null | {
+  conversation: ConversationRow
+  channel: ConversationChannel
+  messages: ThreadMessage[]
+  sidePanel: SidePanelData
+}> {
+  const { data: conversation, error } = await supabase
+    .from('conversations').select('*').eq('id', conversationId).maybeSingle()
+  if (error) throw new Error('Não foi possível carregar a conversa.')
+  if (!conversation) return null
+
+  const organizationId = conversation.organization_id
+  const isContact = conversation.contact_id !== null
+  const subjectId = (conversation.contact_id ?? conversation.lead_id)!
+
+  // Fase 1: o sujeito (contato ou lead) já traz as tags embutidas via
+  // contact_tags(tags(...))/lead_tags(tags(...)) — não há query separada de tags.
+  const { data: subjectRow } = isContact
+    ? await supabase
+        .from('contacts')
+        .select('id, name, email, phone, contact_tags(tags(id, name, color))')
+        .eq('id', subjectId)
+        .maybeSingle()
+    : await supabase
+        .from('leads')
+        .select('id, name, email, phone, lead_tags(tags(id, name, color))')
+        .eq('id', subjectId)
+        .maybeSingle()
+
+  // Fase 2: o restante, independente entre si e do sujeito.
+  const [
+    { data: messagesRaw },
+    { data: dealRows },
+    { data: taskRows },
+    { data: memberRows },
+  ] = await Promise.all([
+    supabase
+      .from('messages')
+      .select('id, direction, body, sent_at, profiles(full_name, email)')
+      .eq('conversation_id', conversationId)
+      .order('sent_at', { ascending: true }),
+    isContact
+      ? supabase.from('deals').select('id, title, pipeline_stages(name)').eq('contact_id', subjectId)
+      : Promise.resolve({ data: [] as { id: string; title: string; pipeline_stages: { name: string } | null }[] }),
+    supabase
+      .from('tasks')
+      .select('id, title')
+      .eq(isContact ? 'contact_id' : 'lead_id', subjectId)
+      .eq('status', 'pending'),
+    supabase.from('memberships').select('user_id, profiles(id, full_name, email)').eq('organization_id', organizationId),
+  ])
+
+  const messages: ThreadMessage[] = (messagesRaw ?? []).map((m) => {
+    const author = m.profiles as unknown as { full_name: string | null; email: string } | null
+    return {
+      id: m.id,
+      direction: m.direction,
+      body: m.body,
+      sentAt: m.sent_at,
+      authorName: author ? (author.full_name ?? author.email) : null,
+    }
+  })
+
+  const subject = subjectRow as unknown as {
+    id: string
+    name: string
+    email: string | null
+    phone: string | null
+    contact_tags?: { tags: { id: string; name: string; color: string } }[]
+    lead_tags?: { tags: { id: string; name: string; color: string } }[]
+  }
+  const tags = (subject.contact_tags ?? subject.lead_tags ?? []).map((t) => t.tags)
+
+  const deals = (dealRows ?? []).map((d) => ({
+    id: d.id,
+    title: d.title,
+    stageName: (d.pipeline_stages as unknown as { name: string } | null)?.name ?? '',
+  }))
+
+  const owners = (memberRows ?? []).map((m) => {
+    const p = m.profiles as unknown as { id: string; full_name: string | null; email: string }
+    return { id: p.id, name: p.full_name ?? p.email }
+  })
+
+  const sidePanel: SidePanelData = {
+    conversationId,
+    status: conversation.status,
+    assigneeId: conversation.assignee_id,
+    subject: {
+      type: isContact ? 'contact' : 'lead',
+      id: subject.id,
+      name: subject.name,
+      email: subject.email,
+      phone: subject.phone,
+    },
+    tags,
+    deals,
+    openTasks: (taskRows ?? []).map((t) => ({ id: t.id, title: t.title })),
+    owners,
+  }
+
+  return {
+    conversation,
+    channel: conversation.channel as ConversationChannel,
+    messages,
+    sidePanel,
+  }
 }
