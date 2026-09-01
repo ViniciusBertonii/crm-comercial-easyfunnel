@@ -42,6 +42,9 @@ export function ConversationThread({
   // (React's "adjusting state when a prop changes" pattern) rather than in the effect below,
   // because calling setState synchronously inside an effect body trips the
   // react-hooks/set-state-in-effect lint rule and causes an extra cascading render.
+  // Redundante desde que page.tsx passou a usar key={id} neste componente (achado 3 da revisão
+  // final: isso força um remount completo, que já zera este estado sozinho) — mantido como
+  // belt-and-suspenders porque é inofensivo e barato; não remover um sem entender o outro.
   if (conversationId !== trackedConversationId) {
     setTrackedConversationId(conversationId)
     setAppended([])
