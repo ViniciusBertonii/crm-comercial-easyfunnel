@@ -48,7 +48,15 @@ export function ConversationThread({
   }
 
   useEffect(() => {
-    markConversationRead(conversationId)
+    markConversationRead(conversationId).then((result) => {
+      // A lista de conversas vive no layout pai, que não re-renderiza em navegação [id] (Next.js
+      // reusa o layout) — sem o refresh aqui o badge de não lidas na coluna esquerda fica preso
+      // no valor anterior até algo mais disparar um router.refresh() (achado 2 da revisão final).
+      if (result.ok) router.refresh()
+    })
+    // router é estável entre renders (identidade do useRouter() do Next.js não muda) — de
+    // propósito fora do array de deps, só conversationId deve disparar isto de novo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId])
 
   // dedupById faz "quem vem depois vence" quando os ids colidem; colocar initialMessages
@@ -89,6 +97,10 @@ export function ConversationThread({
           const result = await logInboundMessage(conversationId, text, sentAt)
           if (!result.ok) return { ok: false, message: result.message }
           setAppended((prev) => [...prev, toThreadMessage(result.data, null)])
+          // O trigger de sincronização incrementa unread_count porque a mensagem é inbound, mas
+          // ela foi registrada por quem já está vendo esta conversa — não é de fato "não lida"
+          // para ele. Zera de novo para evitar o badge fantasma (achado 2 da revisão final).
+          await markConversationRead(conversationId)
           router.refresh()
           return { ok: true }
         }}

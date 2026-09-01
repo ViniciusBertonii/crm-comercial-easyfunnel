@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ConversationThread } from '@/components/conversations/conversation-thread'
 import type { ThreadMessage } from '@/components/conversations/conversation-thread'
@@ -27,6 +27,18 @@ describe('ConversationThread', () => {
   it('marca a conversa como lida ao montar', () => {
     render(<ConversationThread conversationId="c1" channel="whatsapp" initialMessages={initial} />)
     expect(markConversationRead).toHaveBeenCalledWith('c1')
+  })
+
+  it('faz router.refresh() após marcar como lida ao montar, para o badge da lista reconciliar (achado 2 da revisão final)', async () => {
+    render(<ConversationThread conversationId="c1" channel="whatsapp" initialMessages={initial} />)
+    await waitFor(() => expect(refresh).toHaveBeenCalled())
+  })
+
+  it('não chama router.refresh() ao montar quando markConversationRead falha', async () => {
+    markConversationRead.mockResolvedValue({ ok: false, message: 'Falhou' })
+    render(<ConversationThread conversationId="c1" channel="whatsapp" initialMessages={initial} />)
+    await waitFor(() => expect(markConversationRead).toHaveBeenCalled())
+    expect(refresh).not.toHaveBeenCalled()
   })
 
   it('renderiza as mensagens em ordem cronológica', () => {
@@ -59,6 +71,11 @@ describe('ConversationThread', () => {
   it('não apende mensagem quando o envio falha', async () => {
     sendMessage.mockResolvedValue({ ok: false, message: 'Deu ruim' })
     render(<ConversationThread conversationId="c1" channel="whatsapp" initialMessages={initial} />)
+    // O mount já dispara um router.refresh() (achado 2) assim que markConversationRead resolve;
+    // espera esse refresh assentar e zera a contagem antes de testar que o ENVIO que falhou não
+    // dispara um refresh adicional.
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
+    refresh.mockClear()
     await userEvent.type(screen.getByPlaceholderText(/escreva/i), 'x')
     await userEvent.click(screen.getByRole('button', { name: /enviar/i }))
     await screen.findByText('Deu ruim')
@@ -105,6 +122,24 @@ describe('ConversationThread', () => {
     expect(bubbles).toHaveLength(3)
     expect(bubbles[2]).toHaveTextContent('Vinicius')
     expect(bubbles[2]).not.toHaveTextContent('Você')
+  })
+
+  it('registrar mensagem recebida marca a conversa como lida de novo, evitando um badge fantasma na própria conversa (achado 2 da revisão final)', async () => {
+    logInboundMessage.mockResolvedValue({
+      ok: true, data: { id: 'm4', direction: 'inbound', body: 'Cheguei', sent_at: '2026-08-20T10:20:00Z', author_id: null },
+    })
+    render(<ConversationThread conversationId="c1" channel="whatsapp" initialMessages={initial} />)
+    await waitFor(() => expect(markConversationRead).toHaveBeenCalledTimes(1))
+
+    await userEvent.click(screen.getByRole('button', { name: /registrar mensagem recebida/i }))
+    await userEvent.type(screen.getByLabelText(/texto recebido/i), 'Cheguei')
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar', exact: true }))
+
+    // O trigger de banco incrementa unread_count porque a mensagem é inbound; sem a segunda
+    // chamada a markConversationRead, a conversa que estamos vendo ganharia um badge de não lida
+    // fantasma para uma mensagem que nós mesmos acabamos de registrar.
+    await waitFor(() => expect(markConversationRead).toHaveBeenCalledTimes(2))
+    expect(markConversationRead).toHaveBeenLastCalledWith('c1')
   })
 
   it('marca como lida uma vez por conversationId: não repete em re-render, repete quando o id muda', () => {
