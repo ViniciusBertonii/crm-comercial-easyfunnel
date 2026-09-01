@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -425,6 +425,80 @@ export type Database = {
             columns: ["owner_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      conversations: {
+        Row: {
+          assignee_id: string | null
+          channel: Database["public"]["Enums"]["conversation_channel"]
+          contact_id: string | null
+          created_at: string
+          id: string
+          last_message_at: string | null
+          last_message_preview: string | null
+          lead_id: string | null
+          organization_id: string
+          status: Database["public"]["Enums"]["conversation_status"]
+          unread_count: number
+          updated_at: string
+        }
+        Insert: {
+          assignee_id?: string | null
+          channel: Database["public"]["Enums"]["conversation_channel"]
+          contact_id?: string | null
+          created_at?: string
+          id?: string
+          last_message_at?: string | null
+          last_message_preview?: string | null
+          lead_id?: string | null
+          organization_id: string
+          status?: Database["public"]["Enums"]["conversation_status"]
+          unread_count?: number
+          updated_at?: string
+        }
+        Update: {
+          assignee_id?: string | null
+          channel?: Database["public"]["Enums"]["conversation_channel"]
+          contact_id?: string | null
+          created_at?: string
+          id?: string
+          last_message_at?: string | null
+          last_message_preview?: string | null
+          lead_id?: string | null
+          organization_id?: string
+          status?: Database["public"]["Enums"]["conversation_status"]
+          unread_count?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conversations_assignee_id_fkey"
+            columns: ["assignee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversations_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversations_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -1460,6 +1534,15 @@ export type Database = {
         | "note"
         | "follow_up"
         | "custom"
+      conversation_channel:
+        | "whatsapp"
+        | "email"
+        | "sms"
+        | "phone"
+        | "instagram_dm"
+        | "facebook_messenger"
+        | "site_chat"
+      conversation_status: "open" | "closed"
       custom_field_entity: "lead" | "contact" | "company" | "deal"
       custom_field_type:
         | "text"
@@ -1482,6 +1565,7 @@ export type Database = {
         | "descartado"
       lead_temperature: "frio" | "morno" | "quente"
       membership_role: "admin" | "gestor" | "vendedor" | "sdr" | "visualizador"
+      message_direction: "inbound" | "outbound"
       pipeline_stage_type: "open" | "won" | "lost"
       task_priority: "low" | "medium" | "high"
       task_status: "pending" | "completed"
@@ -1642,6 +1726,16 @@ export const Constants = {
         "follow_up",
         "custom",
       ],
+      conversation_channel: [
+        "whatsapp",
+        "email",
+        "sms",
+        "phone",
+        "instagram_dm",
+        "facebook_messenger",
+        "site_chat",
+      ],
+      conversation_status: ["open", "closed"],
       custom_field_entity: ["lead", "contact", "company", "deal"],
       custom_field_type: [
         "text",
@@ -1666,6 +1760,7 @@ export const Constants = {
       ],
       lead_temperature: ["frio", "morno", "quente"],
       membership_role: ["admin", "gestor", "vendedor", "sdr", "visualizador"],
+      message_direction: ["inbound", "outbound"],
       pipeline_stage_type: ["open", "won", "lost"],
       task_priority: ["low", "medium", "high"],
       task_status: ["pending", "completed"],
@@ -1681,4 +1776,3 @@ export const Constants = {
     },
   },
 } as const
-
