@@ -81,11 +81,41 @@ describe('conversas — mensagens', () => {
       subjectType: 'contact', subjectId: contactA!.id, channel: 'whatsapp',
     })
     const { data: orgB } = await clientB.rpc('create_organization', { org_name: 'M3B', org_slug: `m3b-${suffix}` })
+    const orgBId = (orgB as { id: string }).id
 
     // B nem enxerga a conversa
     const { data: seen } = await clientB.from('conversations').select('*').eq('id', conv.id)
     expect(seen).toEqual([])
-    // e não consegue inserir mensagem nela
+    // sendMessageWithClient falha porque resolveConversationOrgId já não enxerga a conversa
+    // (bloqueio no lookup, mesma RLS de conversations provada acima) — não chega a exercitar
+    // o trigger de posse de messages. Esse trigger é provado no teste seguinte.
     await expect(sendMessageWithClient(clientB as never, conv.id, userA.id, 'invasão')).rejects.toThrow()
+  })
+
+  it('trigger de posse de messages bloqueia insert direto com conversation_id de outra organização', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`m4a-${suffix}@teste.local`, 'senha-teste-123')
+    const clientA = await signIn(`m4a-${suffix}@teste.local`, 'senha-teste-123')
+    await createConfirmedUser(`m4b-${suffix}@teste.local`, 'senha-teste-123')
+    const clientB = await signIn(`m4b-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: orgA } = await clientA.rpc('create_organization', { org_name: 'M4A', org_slug: `m4a-${suffix}` })
+    const orgAId = (orgA as { id: string }).id
+    const { data: contactA } = await clientA.from('contacts').insert({ organization_id: orgAId, name: 'CA' }).select().single()
+    const conv = await createConversationWithClient(clientA as never, orgAId, {
+      subjectType: 'contact', subjectId: contactA!.id, channel: 'whatsapp',
+    })
+    const { data: orgB } = await clientB.rpc('create_organization', { org_name: 'M4B', org_slug: `m4b-${suffix}` })
+    const orgBId = (orgB as { id: string }).id
+
+    // organization_id = orgBId (a própria org do client B, então a RLS de insert de messages por
+    // si só deixaria passar), mas conversation_id = conv.id (conversa da org A) — só o trigger de
+    // posse pega isso.
+    const { error } = await clientB.from('messages').insert({
+      organization_id: orgBId,
+      conversation_id: conv.id,
+      direction: 'outbound',
+      body: 'invasão direta',
+    })
+    expect(error).not.toBeNull()
   })
 })
