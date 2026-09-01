@@ -297,22 +297,16 @@ export async function processAutomationJob(
 export async function processAutomationTickWithClient(
   supabase: SupabaseClient<Database>, options: { batchSize?: number } = {},
 ): Promise<{ processed: number }> {
-  const batchSize = options.batchSize ?? 50
+  const batchSize = options.batchSize ?? 15
 
   await enqueueDealIdleJobs(supabase)
   await enqueueTaskDueNotifications(supabase)
 
-  const { data: jobs } = await supabase
-    .from('automation_jobs')
-    .select('*')
-    .eq('status', 'pending')
-    .lte('run_after', new Date().toISOString())
-    .order('created_at', { ascending: true })
-    .limit(batchSize)
+  const { data: jobs, error: claimError } = await supabase.rpc('automation_claim_jobs', { p_limit: batchSize })
+  if (claimError) throw new Error(`Não foi possível reivindicar jobs pendentes: ${claimError.message}`)
 
   let processed = 0
   for (const job of jobs ?? []) {
-    await supabase.from('automation_jobs').update({ status: 'running' }).eq('id', job.id)
     try {
       const result = await processAutomationJob(supabase, job)
       const terminalStatus = result.status === 'success' || result.status === 'error' ? 'done' : result.status

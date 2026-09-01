@@ -1700,6 +1700,29 @@ export type Database = {
         }
         Returns: undefined
       }
+      automation_claim_jobs: {
+        Args: { p_limit: number }
+        Returns: {
+          attempts: number
+          automation_id: string
+          created_at: string
+          depth: number
+          id: string
+          organization_id: string
+          record_id: string
+          record_type: Database["public"]["Enums"]["custom_field_entity"]
+          root_event_id: string
+          run_after: string
+          status: Database["public"]["Enums"]["automation_job_status"]
+          trigger_payload: Json
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "automation_jobs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       automation_create_alert: {
         Args: {
           p_automation_id: string

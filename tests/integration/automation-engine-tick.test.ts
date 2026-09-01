@@ -102,4 +102,36 @@ describe('processAutomationTickWithClient', () => {
     const { data: alert } = await admin.from('notifications').select('*').eq('recipient_id', creator.id).eq('type', 'automation_failed')
     expect(alert!.length).toBeGreaterThanOrEqual(1)
   }, 60000)
+
+  it('duas chamadas concorrentes ao tick não processam o mesmo job duas vezes', async () => {
+    const suffix = Date.now()
+    const user = await createConfirmedUser(`tick-race-${suffix}@teste.local`, 'senha-teste-123')
+    const client = await signIn(`tick-race-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: org } = await client.rpc('create_organization', { org_name: 'Tick Race', org_slug: `tick-race-${suffix}` })
+    const orgId = (org as { id: string }).id
+    const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
+    const graph = {
+      nodes: [
+        { id: 't', type: 'trigger', position: { x: 0, y: 0 }, data: {} },
+        { id: 'a1', type: 'action', position: { x: 0, y: 0 }, data: { actionType: 'create_task', params: { title: 'X', type: 'call', dueInDays: 1 } } },
+      ],
+      edges: [{ id: 'e1', source: 't', target: 'a1' }],
+    }
+    const { data: automation } = await client.from('automations').insert({
+      organization_id: orgId, name: 'Race', trigger_type: 'lead_created', graph, created_by: user.id,
+    }).select().single()
+    const { data: job } = await admin.from('automation_jobs').insert({
+      organization_id: orgId, automation_id: automation!.id, record_type: 'lead', record_id: lead!.id,
+      root_event_id: crypto.randomUUID(), run_after: new Date(Date.now() - 5 * 60_000).toISOString(),
+    }).select().single()
+
+    const [resultA, resultB] = await Promise.all([
+      processAutomationTickWithClient(admin as never, { batchSize: 10 }),
+      processAutomationTickWithClient(admin as never, { batchSize: 10 }),
+    ])
+    expect(resultA.processed + resultB.processed).toBe(1) // só uma das duas chamadas pegou o job
+
+    const { data: tasks } = await admin.from('tasks').select('id').eq('lead_id', lead!.id)
+    expect(tasks).toHaveLength(1) // não duplicou a tarefa
+  }, 30000)
 })

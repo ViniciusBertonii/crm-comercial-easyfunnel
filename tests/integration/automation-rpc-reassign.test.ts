@@ -53,6 +53,13 @@ describe('automation_reassign', () => {
     const u2 = await createConfirmedUser(`rpc-rr-2-${suffix}@teste.local`, 'senha-teste-123')
     const u3 = await createConfirmedUser(`rpc-rr-3-${suffix}@teste.local`, 'senha-teste-123')
     const members = [u1.id, u2.id, u3.id]
+    // A checagem de membership do achado I1 exige que todo alvo de atribuição pertença à
+    // organização — u2/u3 só existem como usuários, não como membros, então precisam ser
+    // adicionados diretamente (bypassando o fluxo de convite, irrelevante para este teste).
+    await admin.from('memberships').insert([
+      { organization_id: orgId, user_id: u2.id, role: 'vendedor' },
+      { organization_id: orgId, user_id: u3.id, role: 'vendedor' },
+    ])
 
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
 
@@ -128,5 +135,27 @@ describe('automation_reassign', () => {
     })
     expect(error).not.toBeNull()
     expect(error?.message).toMatch(/permission denied|privilege/)
+  })
+
+  it('rejeita quando o usuário alvo não é membro da organização', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`rpc-reassign-outsider-${suffix}@teste.local`, 'senha-teste-123')
+    const outsiderClient = await signIn(`rpc-reassign-outsider-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: outsiderOrg } = await outsiderClient.rpc('create_organization', { org_name: 'Outsider Org', org_slug: `outsider-${suffix}` })
+    const outsiderUserId = (await admin.auth.admin.listUsers()).data.users.find((u) => u.email === `rpc-reassign-outsider-${suffix}@teste.local`)!.id
+
+    await createConfirmedUser(`rpc-reassign-owner-${suffix}@teste.local`, 'senha-teste-123')
+    const client = await signIn(`rpc-reassign-owner-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: org } = await client.rpc('create_organization', { org_name: 'Reassign Membership', org_slug: `reassign-mem-${suffix}` })
+    const orgId = (org as { id: string }).id
+    const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
+
+    const { error } = await admin.rpc('automation_reassign', {
+      p_organization_id: orgId, p_automation_id: crypto.randomUUID(), p_node_id: 'a1',
+      p_record_type: 'lead', p_record_id: lead!.id, p_mode: 'fixed', p_user_id: outsiderUserId,
+    })
+    expect(error).not.toBeNull()
+    expect(error!.message).toMatch(/membro/)
+    void outsiderOrg
   })
 })
