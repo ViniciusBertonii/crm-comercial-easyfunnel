@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import type { AutomationActionType, WalkStep } from '@/lib/automation-graph'
+import { walkGraph, type AutomationGraph } from '@/lib/automation-graph'
 
 type AutomationRow = Database['public']['Tables']['automations']['Row']
 
@@ -212,4 +213,83 @@ export async function executeAction(
   } catch (err) {
     return { status: 'error', message: err instanceof Error ? err.message : 'Erro desconhecido.' }
   }
+}
+
+type AutomationJobRow = Database['public']['Tables']['automation_jobs']['Row']
+type AutomationRunStatus = Database['public']['Enums']['automation_run_status']
+
+const MAX_CASCADE_DEPTH = 5
+
+async function recordRun(
+  supabase: SupabaseClient<Database>, job: AutomationJobRow,
+  status: AutomationRunStatus, path: unknown[], error: string | null = null,
+) {
+  await supabase.from('automation_runs').insert({
+    organization_id: job.organization_id, automation_id: job.automation_id, job_id: job.id,
+    record_type: job.record_type, record_id: job.record_id, root_event_id: job.root_event_id,
+    status, path: path as never, error,
+  })
+}
+
+export async function processAutomationJob(
+  supabase: SupabaseClient<Database>, job: AutomationJobRow,
+): Promise<{ status: AutomationRunStatus }> {
+  if (job.depth > MAX_CASCADE_DEPTH) {
+    await recordRun(supabase, job, 'blocked_depth', [])
+    return { status: 'blocked_depth' }
+  }
+
+  const { data: alreadySucceeded } = await supabase
+    .from('automation_runs')
+    .select('id')
+    .eq('automation_id', job.automation_id)
+    .eq('record_id', job.record_id)
+    .eq('root_event_id', job.root_event_id)
+    .eq('status', 'success')
+    .limit(1)
+  if (alreadySucceeded && alreadySucceeded.length > 0) {
+    await recordRun(supabase, job, 'skipped_duplicate', [])
+    return { status: 'skipped_duplicate' }
+  }
+
+  const { data: automation } = await supabase.from('automations').select('*').eq('id', job.automation_id).maybeSingle()
+  if (!automation || !automation.is_active) {
+    await recordRun(supabase, job, 'error', [], 'Automação não existe mais ou está inativa.')
+    return { status: 'error' }
+  }
+
+  const record = await loadAutomationRecord(supabase, job.record_type, job.record_id)
+  if (!record) {
+    await recordRun(supabase, job, 'error', [], 'Registro alvo não existe mais.')
+    return { status: 'error' }
+  }
+
+  const steps = walkGraph(automation.graph as unknown as AutomationGraph, record)
+  const ctx: ActionContext = {
+    organizationId: job.organization_id, automationId: job.automation_id,
+    recordType: job.record_type, recordId: job.record_id,
+    rootEventId: job.root_event_id, depth: job.depth,
+  }
+
+  const path: { node_id: string; action_type: string; result: 'success' | 'error'; detail?: string }[] = []
+  for (const step of steps) {
+    const result = await executeAction(supabase, ctx, step)
+    path.push(
+      result.status === 'success'
+        ? { node_id: step.nodeId, action_type: step.actionType, result: 'success' }
+        : { node_id: step.nodeId, action_type: step.actionType, result: 'error', detail: result.message }
+    )
+  }
+
+  const firstError = path.find((p) => p.result === 'error')?.detail ?? null
+  const finalStatus: AutomationRunStatus = firstError ? 'error' : 'success'
+  await recordRun(supabase, job, finalStatus, path, firstError)
+
+  await supabase.from('automations').update({
+    run_count: automation.run_count + 1,
+    last_run_at: new Date().toISOString(),
+    last_error: firstError,
+  }).eq('id', automation.id)
+
+  return { status: finalStatus }
 }
