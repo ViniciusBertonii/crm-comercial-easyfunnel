@@ -1,0 +1,85 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { ChannelBadge } from './channel-badge'
+import { MessageComposer } from './message-composer'
+import { sendMessage, logInboundMessage, markConversationRead } from '@/server/conversations.actions'
+import { formatRelativeTime } from '@/lib/dates'
+import type { ConversationChannel } from '@/lib/conversations'
+import type { MessageRow } from '@/server/conversations'
+
+export type ThreadMessage = {
+  id: string
+  direction: 'inbound' | 'outbound'
+  body: string
+  sentAt: string
+  authorName: string | null
+}
+
+function toThreadMessage(row: MessageRow, authorName: string | null): ThreadMessage {
+  return { id: row.id, direction: row.direction, body: row.body, sentAt: row.sent_at, authorName }
+}
+
+function dedupById(messages: ThreadMessage[]): ThreadMessage[] {
+  const seen = new Map<string, ThreadMessage>()
+  for (const m of messages) seen.set(m.id, m)
+  return [...seen.values()].sort((a, b) => new Date(a.sentAt).getTime() - new Date(b.sentAt).getTime())
+}
+
+export function ConversationThread({
+  conversationId, channel, initialMessages,
+}: {
+  conversationId: string
+  channel: ConversationChannel
+  initialMessages: ThreadMessage[]
+}) {
+  const router = useRouter()
+  const [appended, setAppended] = useState<ThreadMessage[]>([])
+
+  useEffect(() => {
+    setAppended([])
+    markConversationRead(conversationId)
+  }, [conversationId])
+
+  const messages = dedupById([...initialMessages, ...appended])
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center gap-2 border-b border-gray-200 p-3">
+        <ChannelBadge channel={channel} />
+      </div>
+      <div className="flex-1 space-y-2 overflow-y-auto p-4">
+        {messages.map((m) => (
+          <div
+            key={m.id} data-testid="message-bubble"
+            className={`max-w-[70%] rounded-lg px-3 py-2 text-sm ${
+              m.direction === 'outbound' ? 'ml-auto bg-accent text-white' : 'bg-gray-100 text-gray-800'
+            }`}
+          >
+            <p>{m.body}</p>
+            <p className={`mt-1 text-xs ${m.direction === 'outbound' ? 'text-white/70' : 'text-gray-400'}`}>
+              {m.authorName ? `${m.authorName} · ` : ''}{formatRelativeTime(m.sentAt)}
+            </p>
+          </div>
+        ))}
+      </div>
+      <MessageComposer
+        onSend={async (text) => {
+          const result = await sendMessage(conversationId, text)
+          if (!result.ok) return { ok: false, message: result.message }
+          setAppended((prev) => [...prev, toThreadMessage(result.data, 'Você')])
+          router.refresh()
+          return { ok: true }
+        }}
+        onLogInbound={async (text, sentAt) => {
+          const result = await logInboundMessage(conversationId, text, sentAt)
+          if (!result.ok) return { ok: false, message: result.message }
+          setAppended((prev) => [...prev, toThreadMessage(result.data, null)])
+          router.refresh()
+          return { ok: true }
+        }}
+      />
+    </div>
+  )
+}
