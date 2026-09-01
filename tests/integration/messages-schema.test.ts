@@ -36,7 +36,7 @@ describe('messages — triggers de sincronização e posse', () => {
     await client.from('messages').insert({
       organization_id: orgId, conversation_id: conv!.id, direction: 'inbound', body: 'Oi, recebi a proposta',
     })
-    let { data: afterInbound } = await client.from('conversations').select('*').eq('id', conv!.id).single()
+    const { data: afterInbound } = await client.from('conversations').select('*').eq('id', conv!.id).single()
     expect(afterInbound!.unread_count).toBe(1)
     expect(afterInbound!.last_message_preview).toBe('Oi, recebi a proposta')
     expect(afterInbound!.last_message_at).toBeTruthy()
@@ -44,7 +44,7 @@ describe('messages — triggers de sincronização e posse', () => {
     await client.from('messages').insert({
       organization_id: orgId, conversation_id: conv!.id, direction: 'outbound', body: 'Perfeito, qualquer dúvida me chama',
     })
-    let { data: afterOutbound } = await client.from('conversations').select('*').eq('id', conv!.id).single()
+    const { data: afterOutbound } = await client.from('conversations').select('*').eq('id', conv!.id).single()
     expect(afterOutbound!.unread_count).toBe(1) // não subiu
     expect(afterOutbound!.last_message_preview).toBe('Perfeito, qualquer dúvida me chama')
   })

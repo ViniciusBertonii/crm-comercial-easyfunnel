@@ -60,11 +60,11 @@ describe('conversas — mensagens', () => {
     expect(inbound.direction).toBe('inbound')
     expect(new Date(inbound.sent_at).toISOString()).toBe(past)
 
-    let { data: convAfter } = await client.from('conversations').select('unread_count').eq('id', conv.id).single()
+    const { data: convAfter } = await client.from('conversations').select('unread_count').eq('id', conv.id).single()
     expect(convAfter!.unread_count).toBe(1)
 
     await markConversationReadWithClient(client as never, conv.id)
-    let { data: convRead } = await client.from('conversations').select('unread_count').eq('id', conv.id).single()
+    const { data: convRead } = await client.from('conversations').select('unread_count').eq('id', conv.id).single()
     expect(convRead!.unread_count).toBe(0)
   })
 
@@ -80,8 +80,7 @@ describe('conversas — mensagens', () => {
     const conv = await createConversationWithClient(clientA as never, orgAId, {
       subjectType: 'contact', subjectId: contactA!.id, channel: 'whatsapp',
     })
-    const { data: orgB } = await clientB.rpc('create_organization', { org_name: 'M3B', org_slug: `m3b-${suffix}` })
-    const orgBId = (orgB as { id: string }).id
+    await clientB.rpc('create_organization', { org_name: 'M3B', org_slug: `m3b-${suffix}` })
 
     // B nem enxerga a conversa
     const { data: seen } = await clientB.from('conversations').select('*').eq('id', conv.id)
