@@ -61,4 +61,21 @@ describe('automation_create_task', () => {
     })
     expect(error).not.toBeNull()
   })
+
+  it('rejeita quando um usuário autenticado (não service_role) tenta chamar a RPC diretamente', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`rpc-task-c-${suffix}@teste.local`, 'senha-teste-123')
+    const client = await signIn(`rpc-task-c-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: org } = await client.rpc('create_organization', { org_name: 'RPC Task C', org_slug: `rpc-task-c-${suffix}` })
+    const orgId = (org as { id: string }).id
+    const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
+
+    // Usuário autenticado NÃO pode chamar automation_create_task — apenas service_role (admin/tick)
+    const { error } = await client.rpc('automation_create_task', {
+      p_organization_id: orgId, p_automation_id: crypto.randomUUID(), p_record_type: 'lead', p_record_id: lead!.id,
+      p_title: 'Deveria falhar', p_type: 'call', p_due_in_days: 1,
+    })
+    expect(error).not.toBeNull()
+    expect(error?.message).toMatch(/permission denied|privilege/)
+  })
 })
