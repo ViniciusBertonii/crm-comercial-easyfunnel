@@ -36,9 +36,18 @@ export function ConversationThread({
 }) {
   const router = useRouter()
   const [appended, setAppended] = useState<ThreadMessage[]>([])
+  const [trackedConversationId, setTrackedConversationId] = useState(conversationId)
+
+  // Reset optimistically-appended messages when switching conversations. Done during render
+  // (React's "adjusting state when a prop changes" pattern) rather than in the effect below,
+  // because calling setState synchronously inside an effect body trips the
+  // react-hooks/set-state-in-effect lint rule and causes an extra cascading render.
+  if (conversationId !== trackedConversationId) {
+    setTrackedConversationId(conversationId)
+    setAppended([])
+  }
 
   useEffect(() => {
-    setAppended([])
     markConversationRead(conversationId)
   }, [conversationId])
 
