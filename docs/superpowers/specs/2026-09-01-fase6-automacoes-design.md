@@ -252,6 +252,9 @@ as $$
 declare
   matched automations;
   derived_trigger automation_trigger_type;
+  automation_context jsonb;
+  cascade_root uuid;
+  cascade_depth integer;
 begin
   -- deriva o tipo de gatilho a partir do event_type + payload, incluindo won/lost
   derived_trigger := case
@@ -272,15 +275,27 @@ begin
     return new;
   end if;
 
+  -- Se a mudança que gerou este activity_log veio de uma ação de automação (Task 10-13 do plano
+  -- marcam isso via set_config antes de escrever), propaga a árvore de cascata; senão é uma raiz
+  -- nova (evento causado por um usuário).
+  automation_context := nullif(current_setting('automation.context', true), '')::jsonb;
+  if automation_context is not null then
+    cascade_root := (automation_context->>'root_event_id')::uuid;
+    cascade_depth := (automation_context->>'depth')::integer + 1;
+  else
+    cascade_root := gen_random_uuid();
+    cascade_depth := 0;
+  end if;
+
   for matched in
     select * from automations
     where organization_id = new.organization_id
       and trigger_type = derived_trigger
       and is_active
-      and (trigger_config->>'record_type' is null or trigger_config->>'record_type' = new.record_type)
+      and (trigger_config->>'record_type' is null or trigger_config->>'record_type' = new.record_type::text)
   loop
-    insert into automation_jobs (organization_id, automation_id, record_type, record_id, trigger_payload, root_event_id)
-    values (new.organization_id, matched.id, new.record_type, new.record_id, new.payload, gen_random_uuid());
+    insert into automation_jobs (organization_id, automation_id, record_type, record_id, trigger_payload, depth, root_event_id)
+    values (new.organization_id, matched.id, new.record_type, new.record_id, new.payload, cascade_depth, cascade_root);
   end loop;
 
   return new;
@@ -298,12 +313,21 @@ create trigger activity_log_enqueue_automation_jobs
 
 ### Cascata: eventos gerados por ação de automação
 
-Cada RPC de ação que corresponde a um evento do catálogo (`automation_move_stage`,
+As 5 RPCs de ação que correspondem a um evento do catálogo (`automation_move_stage`,
 `automation_add_tag`, `automation_remove_tag`, `automation_update_field`, `automation_create_deal`)
-insere em `activity_log` com `payload.source = 'automation'`, `payload.automation_id`,
-`payload.depth = <depth do job atual> + 1`, `payload.root_event_id = <root_event_id do job atual>`.
-A trigger acima lê esses dois campos do `payload` recebido (em vez de gerar `root_event_id` novo)
-quando `payload->>'source' = 'automation'`, propagando a cascata em vez de iniciar uma nova árvore.
+mudam a tabela de negócio normalmente — e é a trigger de log **já existente** daquela tabela (ex.:
+`log_deal_activity`) que grava a linha em `activity_log`, exatamente como faria para uma mudança
+feita por um usuário. Não duplicamos essa escrita nem reescrevemos as 5 funções de log de fases
+anteriores para conhecer o conceito de automação.
+
+Para propagar `root_event_id`/`depth` sem tocar nelas, essas RPCs recebem `p_root_event_id`/
+`p_depth` (o job atual sabe os dois) e, antes de mudar a linha, chamam
+`perform set_config('automation.context', jsonb_build_object('root_event_id', p_root_event_id, 'depth', p_depth)::text, true)`
+— uma variável de sessão do Postgres, escopada à transação da chamada RPC (`is_local = true`, some
+sozinha ao final). A trigger de enfileiramento (seção anterior) lê
+`current_setting('automation.context', true)`: se presente, propaga `root_event_id`/`depth + 1`; se
+ausente (evento originado por um usuário), gera uma raiz nova com `depth = 0`. Nenhum `payload` de
+`activity_log` precisa carregar metadado de automação.
 
 ### RPCs de ação (`SECURITY DEFINER`, chamadas pelo tick com `service_role`)
 
