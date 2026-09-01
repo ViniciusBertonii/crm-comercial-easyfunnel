@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -215,7 +215,7 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      },
+      }
       calendar_events: {
         Row: {
           created_at: string
@@ -1655,6 +1655,28 @@ export type Database = {
         | "note"
         | "follow_up"
         | "custom"
+      automation_job_status:
+        | "pending"
+        | "running"
+        | "done"
+        | "failed"
+        | "blocked_depth"
+        | "skipped_duplicate"
+      automation_run_status:
+        | "success"
+        | "error"
+        | "blocked_depth"
+        | "skipped_duplicate"
+      automation_trigger_type:
+        | "lead_created"
+        | "deal_created"
+        | "deal_stage_changed"
+        | "deal_won"
+        | "deal_lost"
+        | "tag_added"
+        | "field_changed"
+        | "task_completed"
+        | "deal_idle"
       conversation_channel:
         | "whatsapp"
         | "email"
@@ -1687,6 +1709,11 @@ export type Database = {
       lead_temperature: "frio" | "morno" | "quente"
       membership_role: "admin" | "gestor" | "vendedor" | "sdr" | "visualizador"
       message_direction: "inbound" | "outbound"
+      notification_type:
+        | "automation_alert"
+        | "automation_failed"
+        | "task_due"
+        | "assigned_to_record"
       pipeline_stage_type: "open" | "won" | "lost"
       task_priority: "low" | "medium" | "high"
       task_status: "pending" | "completed"
@@ -1847,6 +1874,31 @@ export const Constants = {
         "follow_up",
         "custom",
       ],
+      automation_job_status: [
+        "pending",
+        "running",
+        "done",
+        "failed",
+        "blocked_depth",
+        "skipped_duplicate",
+      ],
+      automation_run_status: [
+        "success",
+        "error",
+        "blocked_depth",
+        "skipped_duplicate",
+      ],
+      automation_trigger_type: [
+        "lead_created",
+        "deal_created",
+        "deal_stage_changed",
+        "deal_won",
+        "deal_lost",
+        "tag_added",
+        "field_changed",
+        "task_completed",
+        "deal_idle",
+      ],
       conversation_channel: [
         "whatsapp",
         "email",
@@ -1882,23 +1934,15 @@ export const Constants = {
       lead_temperature: ["frio", "morno", "quente"],
       membership_role: ["admin", "gestor", "vendedor", "sdr", "visualizador"],
       message_direction: ["inbound", "outbound"],
+      notification_type: [
+        "automation_alert",
+        "automation_failed",
+        "task_due",
+        "assigned_to_record",
+      ],
       pipeline_stage_type: ["open", "won", "lost"],
       task_priority: ["low", "medium", "high"],
       task_status: ["pending", "completed"],
-      automation_job_status: ["pending", "running", "done", "failed", "blocked_depth", "skipped_duplicate"],
-      automation_run_status: ["success", "error", "blocked_depth", "skipped_duplicate"],
-      automation_trigger_type: [
-        "lead_created",
-        "deal_created",
-        "deal_stage_changed",
-        "deal_won",
-        "deal_lost",
-        "tag_added",
-        "field_changed",
-        "task_completed",
-        "deal_idle",
-      ],
-      notification_type: ["automation_alert", "automation_failed", "task_due", "assigned_to_record"],
       task_type: [
         "call",
         "whatsapp",
