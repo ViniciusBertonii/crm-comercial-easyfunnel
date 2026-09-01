@@ -1430,11 +1430,30 @@ begin
   return new_task;
 end;
 $$;
+
+-- As RPCs automation_* não têm checagem de auth.uid()/membership (o chamador é o motor, sem sessão
+-- de usuário) — a posse do registro é toda a fronteira de segurança. Sem restringir o EXECUTE,
+-- qualquer cliente autenticado chamaria isso direto via PostgREST com um (organization_id,
+-- record_id) de QUALQUER organização que ele mesmo escolha (a checagem de posse valida consistência
+-- interna do par, não que o CHAMADOR pertence a essa org) — brecha de escrita cross-tenant. Mesmo
+-- padrão de revoke/grant que toda RPC SECURITY DEFINER anterior do projeto já segue
+-- (create_organization, move_deal_to_stage, etc.), mas aqui restrito a service_role, não
+-- authenticated — nenhuma sessão de usuário comum deve chamar RPC de automação diretamente.
+revoke all on function public.assert_automation_record_ownership(custom_field_entity, uuid, uuid) from public;
+grant execute on function public.assert_automation_record_ownership(custom_field_entity, uuid, uuid) to service_role;
+
+revoke all on function public.automation_create_task(uuid, uuid, custom_field_entity, uuid, text, task_type, integer, uuid) from public;
+grant execute on function public.automation_create_task(uuid, uuid, custom_field_entity, uuid, text, task_type, integer, uuid) to service_role;
 ```
 
 - [ ] **Step 2: Aplicar a migration**
 
 `mcp__supabase__apply_migration` com `name: "20260901010500_automation_ownership_and_create_task"`.
+
+**Teste adicional obrigatório:** além do teste de posse abaixo, provar que um cliente autenticado
+comum (não `admin`/service_role) recebe erro de permissão ao chamar `automation_create_task`
+diretamente — mesmo com um par `(organization_id, record_id)` que passaria na checagem de posse. É
+o teste que prova o `revoke`/`grant` acima, não só a lógica de posse.
 
 - [ ] **Step 3: Escrever o teste**
 
@@ -1591,11 +1610,19 @@ begin
   end case;
 end;
 $$;
+
+-- Mesmo motivo da Task 8: sem RLS/auth.uid() para proteger esta RPC, restringir o EXECUTE é a
+-- fronteira de segurança contra chamada direta por um cliente autenticado comum.
+revoke all on function public.automation_reassign(uuid, uuid, text, custom_field_entity, uuid, text, uuid, uuid[]) from public;
+grant execute on function public.automation_reassign(uuid, uuid, text, custom_field_entity, uuid, text, uuid, uuid[]) to service_role;
 ```
 
 - [ ] **Step 2: Aplicar a migration**
 
 `mcp__supabase__apply_migration` com `name: "20260901010600_automation_reassign"`.
+
+**Teste adicional:** provar que um cliente autenticado comum recebe erro de permissão ao chamar
+`automation_reassign` diretamente.
 
 - [ ] **Step 3: Escrever o teste**
 
@@ -1775,11 +1802,17 @@ begin
   return updated_deal;
 end;
 $$;
+
+revoke all on function public.automation_move_stage(uuid, uuid, uuid, uuid, uuid, integer, uuid) from public;
+grant execute on function public.automation_move_stage(uuid, uuid, uuid, uuid, uuid, integer, uuid) to service_role;
 ```
 
 - [ ] **Step 2: Aplicar a migration**
 
 `mcp__supabase__apply_migration` com `name: "20260901010700_automation_move_stage"`.
+
+**Teste adicional:** provar que um cliente autenticado comum recebe erro de permissão ao chamar
+`automation_move_stage` diretamente.
 
 - [ ] **Step 3: Escrever o teste**
 
@@ -1989,11 +2022,19 @@ begin
   end case;
 end;
 $$;
+
+revoke all on function public.automation_add_tag(uuid, uuid, custom_field_entity, uuid, uuid, uuid, integer) from public;
+grant execute on function public.automation_add_tag(uuid, uuid, custom_field_entity, uuid, uuid, uuid, integer) to service_role;
+revoke all on function public.automation_remove_tag(uuid, uuid, custom_field_entity, uuid, uuid, uuid, integer) from public;
+grant execute on function public.automation_remove_tag(uuid, uuid, custom_field_entity, uuid, uuid, uuid, integer) to service_role;
 ```
 
 - [ ] **Step 2: Aplicar a migration**
 
 `mcp__supabase__apply_migration` com `name: "20260901010800_automation_tags"`.
+
+**Teste adicional:** provar que um cliente autenticado comum recebe erro de permissão ao chamar
+`automation_add_tag` (basta uma das duas — o padrão de grant é idêntico para as duas).
 
 - [ ] **Step 3: Escrever o teste**
 
@@ -2183,11 +2224,20 @@ begin
   on conflict (definition_id, record_id) do update set value = excluded.value, updated_at = now();
 end;
 $$;
+
+revoke all on function public.automation_update_field(uuid, uuid, custom_field_entity, uuid, text, jsonb, uuid, integer) from public;
+grant execute on function public.automation_update_field(uuid, uuid, custom_field_entity, uuid, text, jsonb, uuid, integer) to service_role;
 ```
+
+(`log_custom_field_value_activity` acima não precisa de revoke/grant — é uma função de trigger,
+`returns trigger`, o Postgres não permite chamá-la via `select`/RPC/PostgREST de forma alguma.)
 
 - [ ] **Step 2: Aplicar a migration**
 
 `mcp__supabase__apply_migration` com `name: "20260901010900_automation_update_field"`.
+
+**Teste adicional:** provar que um cliente autenticado comum recebe erro de permissão ao chamar
+`automation_update_field` diretamente.
 
 - [ ] **Step 3: Escrever o teste**
 
@@ -2346,11 +2396,17 @@ begin
   return new_deal;
 end;
 $$;
+
+revoke all on function public.automation_create_deal(uuid, uuid, uuid, text, uuid, uuid, uuid, integer) from public;
+grant execute on function public.automation_create_deal(uuid, uuid, uuid, text, uuid, uuid, uuid, integer) to service_role;
 ```
 
 - [ ] **Step 2: Aplicar a migration**
 
 `mcp__supabase__apply_migration` com `name: "20260901011000_automation_create_deal"`.
+
+**Teste adicional:** provar que um cliente autenticado comum recebe erro de permissão ao chamar
+`automation_create_deal` diretamente.
 
 - [ ] **Step 3: Escrever o teste**
 
@@ -2482,11 +2538,17 @@ begin
   return new_activity;
 end;
 $$;
+
+revoke all on function public.automation_log_activity(uuid, uuid, custom_field_entity, uuid, activity_type, text, text) from public;
+grant execute on function public.automation_log_activity(uuid, uuid, custom_field_entity, uuid, activity_type, text, text) to service_role;
 ```
 
 - [ ] **Step 2: Aplicar a migration**
 
 `mcp__supabase__apply_migration` com `name: "20260901011100_automation_log_activity"`.
+
+**Teste adicional:** provar que um cliente autenticado comum recebe erro de permissão ao chamar
+`automation_log_activity` diretamente.
 
 - [ ] **Step 3: Escrever o teste**
 
@@ -2622,11 +2684,17 @@ begin
   return new_notification;
 end;
 $$;
+
+revoke all on function public.automation_create_alert(uuid, uuid, uuid, text, text, custom_field_entity, uuid, notification_type) from public;
+grant execute on function public.automation_create_alert(uuid, uuid, uuid, text, text, custom_field_entity, uuid, notification_type) to service_role;
 ```
 
 - [ ] **Step 2: Aplicar a migration**
 
 `mcp__supabase__apply_migration` com `name: "20260901011200_automation_create_alert"`.
+
+**Teste adicional:** provar que um cliente autenticado comum recebe erro de permissão ao chamar
+`automation_create_alert` diretamente.
 
 - [ ] **Step 3: Escrever o teste**
 
