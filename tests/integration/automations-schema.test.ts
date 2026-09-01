@@ -1,0 +1,76 @@
+import { describe, it, expect } from 'vitest'
+import { createClient } from '@supabase/supabase-js'
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
+const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
+const admin = createClient(url, serviceKey)
+
+async function createConfirmedUser(email: string, password: string) {
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
+  if (error) throw error
+  return data.user!
+}
+async function signIn(email: string, password: string) {
+  const client = createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  const { error } = await client.auth.signInWithPassword({ email, password })
+  if (error) throw error
+  return client
+}
+
+const MINIMAL_GRAPH = {
+  nodes: [{ id: 't1', type: 'trigger', position: { x: 0, y: 0 }, data: {} }],
+  edges: [],
+}
+
+describe('automations — schema e RLS', () => {
+  it('organização A não vê nem edita automação da organização B', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`auto-a-${suffix}@teste.local`, 'senha-teste-123')
+    const clientA = await signIn(`auto-a-${suffix}@teste.local`, 'senha-teste-123')
+    await createConfirmedUser(`auto-b-${suffix}@teste.local`, 'senha-teste-123')
+    const clientB = await signIn(`auto-b-${suffix}@teste.local`, 'senha-teste-123')
+
+    const { data: orgA } = await clientA.rpc('create_organization', { org_name: 'Auto A', org_slug: `auto-a-${suffix}` })
+    const orgAId = (orgA as { id: string }).id
+    await clientB.rpc('create_organization', { org_name: 'Auto B', org_slug: `auto-b-${suffix}` })
+
+    const { data: automation, error: insertError } = await clientA
+      .from('automations')
+      .insert({ organization_id: orgAId, name: 'Lead novo', trigger_type: 'lead_created', graph: MINIMAL_GRAPH })
+      .select()
+      .single()
+    expect(insertError).toBeNull()
+    expect(automation!.is_active).toBe(true)
+    expect(automation!.run_count).toBe(0)
+
+    const { data: seenByB } = await clientB.from('automations').select('*').eq('id', automation!.id)
+    expect(seenByB).toEqual([])
+
+    const { error: updateByBError } = await clientB
+      .from('automations').update({ name: 'invasão' }).eq('id', automation!.id)
+    // RLS silenciosamente não afeta linhas (0 rows), não retorna erro — a prova real é que o nome
+    // não mudou quando lido de volta pela org A.
+    expect(updateByBError).toBeNull()
+    const { data: afterAttempt } = await clientA.from('automations').select('name').eq('id', automation!.id).single()
+    expect(afterAttempt!.name).toBe('Lead novo')
+  })
+
+  it('insert direto com organization_id de outra org falha na RLS', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`auto-c-${suffix}@teste.local`, 'senha-teste-123')
+    const clientC = await signIn(`auto-c-${suffix}@teste.local`, 'senha-teste-123')
+    await createConfirmedUser(`auto-d-${suffix}@teste.local`, 'senha-teste-123')
+    const clientD = await signIn(`auto-d-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: orgC } = await clientC.rpc('create_organization', { org_name: 'Auto C', org_slug: `auto-c-${suffix}` })
+    await clientD.rpc('create_organization', { org_name: 'Auto D', org_slug: `auto-d-${suffix}` })
+    const orgCId = (orgC as { id: string }).id
+
+    const { error } = await clientD
+      .from('automations')
+      .insert({ organization_id: orgCId, name: 'invasão', trigger_type: 'lead_created', graph: MINIMAL_GRAPH })
+    expect(error).not.toBeNull()
+  })
+})

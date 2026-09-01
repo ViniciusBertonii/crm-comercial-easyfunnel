@@ -150,6 +150,72 @@ export type Database = {
           },
         ]
       }
+      automations: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          graph: Json
+          id: string
+          is_active: boolean
+          last_error: string | null
+          last_run_at: string | null
+          name: string
+          organization_id: string
+          run_count: number
+          trigger_config: Json
+          trigger_type: Database["public"]["Enums"]["automation_trigger_type"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          graph: Json
+          id?: string
+          is_active?: boolean
+          last_error?: string | null
+          last_run_at?: string | null
+          name: string
+          organization_id: string
+          run_count?: number
+          trigger_config?: Json
+          trigger_type: Database["public"]["Enums"]["automation_trigger_type"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          graph?: Json
+          id?: string
+          is_active?: boolean
+          last_error?: string | null
+          last_run_at?: string | null
+          name?: string
+          organization_id?: string
+          run_count?: number
+          trigger_config?: Json
+          trigger_type?: Database["public"]["Enums"]["automation_trigger_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "automations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      },
       calendar_events: {
         Row: {
           created_at: string
@@ -1819,6 +1885,20 @@ export const Constants = {
       pipeline_stage_type: ["open", "won", "lost"],
       task_priority: ["low", "medium", "high"],
       task_status: ["pending", "completed"],
+      automation_job_status: ["pending", "running", "done", "failed", "blocked_depth", "skipped_duplicate"],
+      automation_run_status: ["success", "error", "blocked_depth", "skipped_duplicate"],
+      automation_trigger_type: [
+        "lead_created",
+        "deal_created",
+        "deal_stage_changed",
+        "deal_won",
+        "deal_lost",
+        "tag_added",
+        "field_changed",
+        "task_completed",
+        "deal_idle",
+      ],
+      notification_type: ["automation_alert", "automation_failed", "task_due", "assigned_to_record"],
       task_type: [
         "call",
         "whatsapp",
