@@ -150,6 +150,156 @@ export type Database = {
           },
         ]
       }
+      automation_jobs: {
+        Row: {
+          attempts: number
+          automation_id: string
+          created_at: string
+          depth: number
+          id: string
+          organization_id: string
+          record_id: string
+          record_type: Database["public"]["Enums"]["custom_field_entity"]
+          root_event_id: string
+          run_after: string
+          status: Database["public"]["Enums"]["automation_job_status"]
+          trigger_payload: Json
+        }
+        Insert: {
+          attempts?: number
+          automation_id: string
+          created_at?: string
+          depth?: number
+          id?: string
+          organization_id: string
+          record_id: string
+          record_type: Database["public"]["Enums"]["custom_field_entity"]
+          root_event_id: string
+          run_after?: string
+          status?: Database["public"]["Enums"]["automation_job_status"]
+          trigger_payload?: Json
+        }
+        Update: {
+          attempts?: number
+          automation_id?: string
+          created_at?: string
+          depth?: number
+          id?: string
+          organization_id?: string
+          record_id?: string
+          record_type?: Database["public"]["Enums"]["custom_field_entity"]
+          root_event_id?: string
+          run_after?: string
+          status?: Database["public"]["Enums"]["automation_job_status"]
+          trigger_payload?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_jobs_automation_id_fkey"
+            columns: ["automation_id"]
+            isOneToOne: false
+            referencedRelation: "automations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "automation_jobs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      automation_round_robin_state: {
+        Row: {
+          automation_id: string
+          last_assigned_index: number
+          node_id: string
+        }
+        Insert: {
+          automation_id: string
+          last_assigned_index?: number
+          node_id: string
+        }
+        Update: {
+          automation_id?: string
+          last_assigned_index?: number
+          node_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_round_robin_state_automation_id_fkey"
+            columns: ["automation_id"]
+            isOneToOne: false
+            referencedRelation: "automations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      automation_runs: {
+        Row: {
+          automation_id: string
+          created_at: string
+          error: string | null
+          id: string
+          job_id: string | null
+          organization_id: string
+          path: Json
+          record_id: string
+          record_type: Database["public"]["Enums"]["custom_field_entity"]
+          root_event_id: string
+          status: Database["public"]["Enums"]["automation_run_status"]
+        }
+        Insert: {
+          automation_id: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          job_id?: string | null
+          organization_id: string
+          path?: Json
+          record_id: string
+          record_type: Database["public"]["Enums"]["custom_field_entity"]
+          root_event_id: string
+          status: Database["public"]["Enums"]["automation_run_status"]
+        }
+        Update: {
+          automation_id?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          job_id?: string | null
+          organization_id?: string
+          path?: Json
+          record_id?: string
+          record_type?: Database["public"]["Enums"]["custom_field_entity"]
+          root_event_id?: string
+          status?: Database["public"]["Enums"]["automation_run_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_runs_automation_id_fkey"
+            columns: ["automation_id"]
+            isOneToOne: false
+            referencedRelation: "automations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "automation_runs_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "automation_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "automation_runs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       automations: {
         Row: {
           created_at: string
@@ -1955,3 +2105,4 @@ export const Constants = {
     },
   },
 } as const
+

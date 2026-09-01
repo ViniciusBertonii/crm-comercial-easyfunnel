@@ -74,3 +74,56 @@ describe('automations — schema e RLS', () => {
     expect(error).not.toBeNull()
   })
 })
+
+describe('automation_jobs / automation_runs / automation_round_robin_state — RLS', () => {
+  it('automation_jobs e automation_round_robin_state são totalmente invisíveis para um usuário autenticado', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`ajr-a-${suffix}@teste.local`, 'senha-teste-123')
+    const clientA = await signIn(`ajr-a-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: orgA } = await clientA.rpc('create_organization', { org_name: 'AJR A', org_slug: `ajr-a-${suffix}` })
+    const orgAId = (orgA as { id: string }).id
+    const { data: automation } = await clientA
+      .from('automations')
+      .insert({ organization_id: orgAId, name: 'X', trigger_type: 'lead_created', graph: MINIMAL_GRAPH })
+      .select().single()
+
+    await admin.from('automation_jobs').insert({
+      organization_id: orgAId, automation_id: automation!.id, record_type: 'lead',
+      record_id: crypto.randomUUID(), root_event_id: crypto.randomUUID(),
+    })
+
+    const { data: seenJobs } = await clientA.from('automation_jobs').select('*')
+    expect(seenJobs).toEqual([])
+
+    const { data: seenState } = await clientA.from('automation_round_robin_state').select('*')
+    expect(seenState).toEqual([])
+  })
+
+  it('automation_runs: organização A lê as próprias execuções, não as da B', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`ajr-b1-${suffix}@teste.local`, 'senha-teste-123')
+    const clientB1 = await signIn(`ajr-b1-${suffix}@teste.local`, 'senha-teste-123')
+    await createConfirmedUser(`ajr-b2-${suffix}@teste.local`, 'senha-teste-123')
+    const clientB2 = await signIn(`ajr-b2-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: orgB1 } = await clientB1.rpc('create_organization', { org_name: 'AJR B1', org_slug: `ajr-b1-${suffix}` })
+    const orgB1Id = (orgB1 as { id: string }).id
+    const { data: orgB2 } = await clientB2.rpc('create_organization', { org_name: 'AJR B2', org_slug: `ajr-b2-${suffix}` })
+    const orgB2Id = (orgB2 as { id: string }).id
+
+    const { data: automation } = await clientB1
+      .from('automations')
+      .insert({ organization_id: orgB1Id, name: 'Y', trigger_type: 'lead_created', graph: MINIMAL_GRAPH })
+      .select().single()
+
+    await admin.from('automation_runs').insert({
+      organization_id: orgB1Id, automation_id: automation!.id, record_type: 'lead',
+      record_id: crypto.randomUUID(), root_event_id: crypto.randomUUID(), status: 'success',
+    })
+
+    const { data: seenByOwner } = await clientB1.from('automation_runs').select('*').eq('automation_id', automation!.id)
+    expect(seenByOwner).toHaveLength(1)
+
+    const { data: seenByOther } = await clientB2.from('automation_runs').select('*').eq('automation_id', automation!.id)
+    expect(seenByOther).toEqual([])
+  })
+})
