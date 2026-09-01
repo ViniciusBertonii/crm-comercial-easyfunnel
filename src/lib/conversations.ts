@@ -1,4 +1,4 @@
-import { MessageCircle, Mail, MessageSquare, Phone, Globe, type LucideIcon } from 'lucide-react'
+import { MessageCircle, Mail, MessageSquare, Phone, Camera, MessagesSquare, Globe, type LucideIcon } from 'lucide-react'
 import type { Database } from '@/types/database.types'
 
 export type ConversationChannel = Database['public']['Enums']['conversation_channel']
@@ -22,8 +22,8 @@ export const CHANNEL_ICONS: Record<ConversationChannel, LucideIcon> = {
   email: Mail,
   sms: MessageSquare,
   phone: Phone,
-  instagram_dm: MessageCircle,
-  facebook_messenger: MessageCircle,
+  instagram_dm: Camera,
+  facebook_messenger: MessagesSquare,
   site_chat: Globe,
 }
 
