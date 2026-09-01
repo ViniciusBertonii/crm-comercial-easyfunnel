@@ -175,3 +175,40 @@ export function walkGraph(graph: AutomationGraph, record: Record<string, unknown
 
   return steps
 }
+
+export const AUTOMATION_TRIGGER_LABELS: Record<AutomationTriggerType, string> = {
+  lead_created: 'Lead criado',
+  deal_created: 'Negócio criado',
+  deal_stage_changed: 'Negócio mudou de etapa',
+  deal_won: 'Negócio ganho',
+  deal_lost: 'Negócio perdido',
+  tag_added: 'Tag adicionada',
+  field_changed: 'Campo alterado',
+  task_completed: 'Tarefa concluída',
+  deal_idle: 'Negócio parado',
+}
+
+export const AUTOMATION_ACTION_LABELS: Record<AutomationActionType, string> = {
+  create_task: 'Criar tarefa',
+  reassign: 'Alterar responsável',
+  move_stage: 'Mover etapa',
+  add_tag: 'Adicionar tag',
+  remove_tag: 'Remover tag',
+  update_field: 'Atualizar campo',
+  create_deal: 'Criar negócio',
+  log_activity: 'Registrar atividade',
+  create_alert: 'Criar alerta',
+}
+
+export const CONDITION_OPERATOR_LABELS: Record<ConditionOperator, string> = {
+  equals: 'é igual a',
+  not_equals: 'é diferente de',
+  gt: 'maior que',
+  lt: 'menor que',
+  gte: 'maior ou igual a',
+  lte: 'menor ou igual a',
+  between: 'entre',
+  contains: 'contém',
+  is_empty: 'está vazio',
+  is_not_empty: 'não está vazio',
+}
