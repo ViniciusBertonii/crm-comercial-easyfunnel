@@ -91,6 +91,8 @@ npm run seed
 Popula (via `scripts/seed.ts` + `.env.local`, usando a service role key):
 - uma organização de demonstração ("Steel Fit Academias");
 - 5 usuários demo com papéis distintos (`admin`, `gestor`, `vendedor`) e memberships correspondentes;
-- um pipeline de vendas ("Vendas") com 8 etapas padrão (Novo Lead → Fechado ganho/perdido).
+- um pipeline de vendas ("Vendas") com 8 etapas padrão (Novo Lead → Fechado ganho/perdido);
+- 3 contatos e 2 leads demo, e 4 conversas (canais `whatsapp`, `email`, `instagram_dm`) com histórico
+  de mensagens realista trocado entre o time demo e esses contatos/leads.
 
 O seed é idempotente: se a organização demo já existir (mesmo `slug`), ele não duplica dados — só retorna o `id` existente.
