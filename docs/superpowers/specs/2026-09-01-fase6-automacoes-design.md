@@ -152,7 +152,7 @@ create table automation_jobs (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references organizations(id) on delete cascade,
   automation_id uuid not null references automations(id) on delete cascade,
-  record_type text not null,          -- 'lead' | 'contact' | 'company' | 'deal'
+  record_type custom_field_entity not null,   -- reaproveita o enum de activity_log/custom_field_definitions
   record_id uuid not null,
   trigger_payload jsonb not null default '{}',  -- contexto do evento (ex.: stage antiga/nova)
   depth integer not null default 0,
@@ -178,7 +178,7 @@ create table automation_runs (
   organization_id uuid not null references organizations(id) on delete cascade,
   automation_id uuid not null references automations(id) on delete cascade,
   job_id uuid references automation_jobs(id) on delete set null,
-  record_type text not null,
+  record_type custom_field_entity not null,
   record_id uuid not null,
   root_event_id uuid not null,
   status automation_run_status not null,
@@ -218,7 +218,7 @@ create table notifications (
   type notification_type not null,
   title text not null,
   body text,
-  link_record_type text,
+  link_record_type custom_field_entity,
   link_record_id uuid,
   is_read boolean not null default false,
   created_at timestamptz not null default now()
