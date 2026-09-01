@@ -127,5 +127,6 @@ describe('automation_reassign', () => {
       p_record_type: 'lead', p_record_id: crypto.randomUUID(), p_mode: 'fixed', p_user_id: crypto.randomUUID(),
     })
     expect(error).not.toBeNull()
+    expect(error?.message).toMatch(/permission denied|privilege/)
   })
 })
