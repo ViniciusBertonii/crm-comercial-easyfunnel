@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
+import type { AutomationActionType, WalkStep } from '@/lib/automation-graph'
 
 type AutomationRow = Database['public']['Tables']['automations']['Row']
 
@@ -77,4 +78,138 @@ export async function enqueueTaskDueNotifications(supabase: SupabaseClient<Datab
     if (!insertError) created++
   }
   return created
+}
+
+type AutomationRecordType = Database['public']['Enums']['custom_field_entity']
+
+const TABLE_BY_RECORD_TYPE: Record<AutomationRecordType, 'leads' | 'contacts' | 'companies' | 'deals'> = {
+  lead: 'leads', contact: 'contacts', company: 'companies', deal: 'deals',
+}
+
+export async function loadAutomationRecord(
+  supabase: SupabaseClient<Database>, recordType: AutomationRecordType, recordId: string,
+): Promise<Record<string, unknown> | null> {
+  const table = TABLE_BY_RECORD_TYPE[recordType]
+  const { data: row } = await supabase.from(table).select('*').eq('id', recordId).maybeSingle()
+  if (!row) return null
+
+  const { data: customValues } = await supabase
+    .from('custom_field_values')
+    .select('definition_id, value')
+    .eq('record_id', recordId)
+
+  const merged: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(row)) {
+    merged[`record.${key}`] = value
+  }
+  for (const cv of customValues ?? []) {
+    merged[`custom:${cv.definition_id}`] = cv.value
+  }
+  return merged
+}
+
+export type ActionContext = {
+  organizationId: string
+  automationId: string
+  recordType: AutomationRecordType
+  recordId: string
+  rootEventId: string
+  depth: number
+}
+
+export type ExecuteActionResult = { status: 'success' } | { status: 'error'; message: string }
+
+export async function executeAction(
+  supabase: SupabaseClient<Database>, ctx: ActionContext, step: WalkStep,
+): Promise<ExecuteActionResult> {
+  try {
+    switch (step.actionType as AutomationActionType) {
+      case 'create_task': {
+        const p = step.params as { title: string; type: string; dueInDays: number; assigneeId?: string | null }
+        const { error } = await supabase.rpc('automation_create_task', {
+          p_organization_id: ctx.organizationId, p_automation_id: ctx.automationId,
+          p_record_type: ctx.recordType, p_record_id: ctx.recordId,
+          p_title: p.title, p_type: p.type as never, p_due_in_days: p.dueInDays, p_assignee_id: p.assigneeId ?? undefined,
+        })
+        if (error) throw new Error(error.message)
+        return { status: 'success' }
+      }
+      case 'reassign': {
+        const p = step.params as { mode: 'fixed' | 'round_robin'; userId?: string; memberIds?: string[] }
+        const { error } = await supabase.rpc('automation_reassign', {
+          p_organization_id: ctx.organizationId, p_automation_id: ctx.automationId, p_node_id: step.nodeId,
+          p_record_type: ctx.recordType, p_record_id: ctx.recordId,
+          p_mode: p.mode, p_user_id: p.userId ?? undefined, p_member_ids: p.memberIds ?? undefined,
+        })
+        if (error) throw new Error(error.message)
+        return { status: 'success' }
+      }
+      case 'move_stage': {
+        if (ctx.recordType !== 'deal') throw new Error('A ação "mover etapa" só se aplica a negócios.')
+        const p = step.params as { stageId: string; lossReasonId?: string }
+        const { error } = await supabase.rpc('automation_move_stage', {
+          p_organization_id: ctx.organizationId, p_automation_id: ctx.automationId, p_deal_id: ctx.recordId,
+          p_stage_id: p.stageId, p_root_event_id: ctx.rootEventId, p_depth: ctx.depth, p_loss_reason_id: p.lossReasonId ?? undefined,
+        })
+        if (error) throw new Error(error.message)
+        return { status: 'success' }
+      }
+      case 'add_tag':
+      case 'remove_tag': {
+        const p = step.params as { tagId: string }
+        const rpcName = step.actionType === 'add_tag' ? 'automation_add_tag' : 'automation_remove_tag'
+        const { error } = await supabase.rpc(rpcName, {
+          p_organization_id: ctx.organizationId, p_automation_id: ctx.automationId,
+          p_record_type: ctx.recordType, p_record_id: ctx.recordId, p_tag_id: p.tagId,
+          p_root_event_id: ctx.rootEventId, p_depth: ctx.depth,
+        })
+        if (error) throw new Error(error.message)
+        return { status: 'success' }
+      }
+      case 'update_field': {
+        const p = step.params as { fieldKey: string; value: unknown }
+        const { error } = await supabase.rpc('automation_update_field', {
+          p_organization_id: ctx.organizationId, p_automation_id: ctx.automationId,
+          p_record_type: ctx.recordType, p_record_id: ctx.recordId,
+          p_field_key: p.fieldKey, p_value: p.value as never, p_root_event_id: ctx.rootEventId, p_depth: ctx.depth,
+        })
+        if (error) throw new Error(error.message)
+        return { status: 'success' }
+      }
+      case 'create_deal': {
+        if (ctx.recordType !== 'lead') throw new Error('A ação "criar negócio" só se aplica a fluxos disparados por lead.')
+        const p = step.params as { title: string; pipelineId: string; stageId: string }
+        const { error } = await supabase.rpc('automation_create_deal', {
+          p_organization_id: ctx.organizationId, p_automation_id: ctx.automationId, p_lead_id: ctx.recordId,
+          p_title: p.title, p_pipeline_id: p.pipelineId, p_stage_id: p.stageId,
+          p_root_event_id: ctx.rootEventId, p_depth: ctx.depth,
+        })
+        if (error) throw new Error(error.message)
+        return { status: 'success' }
+      }
+      case 'log_activity': {
+        const p = step.params as { activityType: string; result?: string; observations?: string }
+        const { error } = await supabase.rpc('automation_log_activity', {
+          p_organization_id: ctx.organizationId, p_automation_id: ctx.automationId,
+          p_record_type: ctx.recordType, p_record_id: ctx.recordId,
+          p_activity_type: p.activityType as never, p_result: p.result ?? undefined, p_observations: p.observations ?? undefined,
+        })
+        if (error) throw new Error(error.message)
+        return { status: 'success' }
+      }
+      case 'create_alert': {
+        const p = step.params as { recipientId: string; title: string; body?: string }
+        const { error } = await supabase.rpc('automation_create_alert', {
+          p_organization_id: ctx.organizationId, p_automation_id: ctx.automationId, p_recipient_id: p.recipientId,
+          p_title: p.title, p_body: p.body ?? undefined, p_record_type: ctx.recordType, p_record_id: ctx.recordId,
+        })
+        if (error) throw new Error(error.message)
+        return { status: 'success' }
+      }
+      default:
+        return { status: 'error', message: `Tipo de ação desconhecido: ${step.actionType}` }
+    }
+  } catch (err) {
+    return { status: 'error', message: err instanceof Error ? err.message : 'Erro desconhecido.' }
+  }
 }

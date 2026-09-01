@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -1680,6 +1680,240 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      assert_automation_record_ownership: {
+        Args: {
+          p_organization_id: string
+          p_record_id: string
+          p_record_type: Database["public"]["Enums"]["custom_field_entity"]
+        }
+        Returns: undefined
+      }
+      automation_add_tag: {
+        Args: {
+          p_automation_id: string
+          p_depth: number
+          p_organization_id: string
+          p_record_id: string
+          p_record_type: Database["public"]["Enums"]["custom_field_entity"]
+          p_root_event_id: string
+          p_tag_id: string
+        }
+        Returns: undefined
+      }
+      automation_create_alert: {
+        Args: {
+          p_automation_id: string
+          p_body?: string
+          p_organization_id: string
+          p_recipient_id: string
+          p_record_id?: string
+          p_record_type?: Database["public"]["Enums"]["custom_field_entity"]
+          p_title: string
+          p_type?: Database["public"]["Enums"]["notification_type"]
+        }
+        Returns: {
+          body: string | null
+          created_at: string
+          id: string
+          is_read: boolean
+          link_record_id: string | null
+          link_record_type:
+            | Database["public"]["Enums"]["custom_field_entity"]
+            | null
+          organization_id: string
+          recipient_id: string
+          title: string
+          type: Database["public"]["Enums"]["notification_type"]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "notifications"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      automation_create_deal: {
+        Args: {
+          p_automation_id: string
+          p_depth: number
+          p_lead_id: string
+          p_organization_id: string
+          p_pipeline_id: string
+          p_root_event_id: string
+          p_stage_id: string
+          p_title: string
+        }
+        Returns: {
+          closed_at: string | null
+          company_id: string | null
+          contact_id: string | null
+          created_at: string
+          description: string | null
+          expected_close_date: string | null
+          id: string
+          loss_reason_id: string | null
+          organization_id: string
+          owner_id: string | null
+          pipeline_id: string
+          probability: number | null
+          source: string | null
+          stage_entered_at: string
+          stage_id: string
+          title: string
+          updated_at: string
+          value: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "deals"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      automation_create_task: {
+        Args: {
+          p_assignee_id?: string
+          p_automation_id: string
+          p_due_in_days: number
+          p_organization_id: string
+          p_record_id: string
+          p_record_type: Database["public"]["Enums"]["custom_field_entity"]
+          p_title: string
+          p_type: Database["public"]["Enums"]["task_type"]
+        }
+        Returns: {
+          company_id: string | null
+          completed_at: string | null
+          contact_id: string | null
+          created_at: string
+          deal_id: string | null
+          description: string | null
+          due_date: string | null
+          due_time: string | null
+          id: string
+          lead_id: string | null
+          organization_id: string
+          owner_id: string | null
+          priority: Database["public"]["Enums"]["task_priority"]
+          status: Database["public"]["Enums"]["task_status"]
+          title: string
+          type: Database["public"]["Enums"]["task_type"]
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "tasks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      automation_log_activity: {
+        Args: {
+          p_activity_type: Database["public"]["Enums"]["activity_type"]
+          p_automation_id: string
+          p_observations?: string
+          p_organization_id: string
+          p_record_id: string
+          p_record_type: Database["public"]["Enums"]["custom_field_entity"]
+          p_result?: string
+        }
+        Returns: {
+          company_id: string | null
+          contact_id: string | null
+          created_at: string
+          deal_id: string | null
+          id: string
+          lead_id: string | null
+          observations: string | null
+          occurred_at: string
+          organization_id: string
+          owner_id: string | null
+          result: string | null
+          source_task_id: string | null
+          type: Database["public"]["Enums"]["activity_type"]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "activities"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      automation_move_stage: {
+        Args: {
+          p_automation_id: string
+          p_deal_id: string
+          p_depth: number
+          p_loss_reason_id?: string
+          p_organization_id: string
+          p_root_event_id: string
+          p_stage_id: string
+        }
+        Returns: {
+          closed_at: string | null
+          company_id: string | null
+          contact_id: string | null
+          created_at: string
+          description: string | null
+          expected_close_date: string | null
+          id: string
+          loss_reason_id: string | null
+          organization_id: string
+          owner_id: string | null
+          pipeline_id: string
+          probability: number | null
+          source: string | null
+          stage_entered_at: string
+          stage_id: string
+          title: string
+          updated_at: string
+          value: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "deals"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      automation_reassign: {
+        Args: {
+          p_automation_id: string
+          p_member_ids?: string[]
+          p_mode: string
+          p_node_id: string
+          p_organization_id: string
+          p_record_id: string
+          p_record_type: Database["public"]["Enums"]["custom_field_entity"]
+          p_user_id?: string
+        }
+        Returns: undefined
+      }
+      automation_remove_tag: {
+        Args: {
+          p_automation_id: string
+          p_depth: number
+          p_organization_id: string
+          p_record_id: string
+          p_record_type: Database["public"]["Enums"]["custom_field_entity"]
+          p_root_event_id: string
+          p_tag_id: string
+        }
+        Returns: undefined
+      }
+      automation_update_field: {
+        Args: {
+          p_automation_id: string
+          p_depth: number
+          p_field_key: string
+          p_organization_id: string
+          p_record_id: string
+          p_record_type: Database["public"]["Enums"]["custom_field_entity"]
+          p_root_event_id: string
+          p_value: Json
+        }
+        Returns: undefined
+      }
       complete_task: {
         Args: {
           p_activity_observations?: string
@@ -2165,4 +2399,3 @@ export const Constants = {
     },
   },
 } as const
-
