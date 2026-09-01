@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { assignConversation, setConversationStatus } from '@/server/conversations.actions'
@@ -17,10 +18,14 @@ export type SidePanelData = {
 
 export function ConversationSidePanel({ data }: { data: SidePanelData }) {
   const router = useRouter()
+  const [assigneeId, setAssigneeId] = useState(data.assigneeId ?? '')
+  const [error, setError] = useState('')
   const subjectHref = data.subject.type === 'contact' ? `/contacts/${data.subject.id}` : `/leads/${data.subject.id}`
 
   return (
     <aside className="w-72 shrink-0 space-y-4 overflow-y-auto border-l border-gray-200 p-4 text-sm">
+      {error && <p className="text-xs text-danger-600">{error}</p>}
+
       <div>
         <h2 className="font-semibold text-gray-900">{data.subject.name}</h2>
         <p className="text-xs text-gray-500">{data.subject.email ?? '—'} · {data.subject.phone ?? '—'}</p>
@@ -32,10 +37,14 @@ export function ConversationSidePanel({ data }: { data: SidePanelData }) {
       <div>
         <label htmlFor="sp-assignee" className="block text-xs text-gray-500">Responsável</label>
         <select
-          id="sp-assignee" defaultValue={data.assigneeId ?? ''}
+          id="sp-assignee" value={assigneeId}
           onChange={async (e) => {
-            const result = await assignConversation(data.conversationId, e.target.value || null)
-            if (result.ok) router.refresh()
+            const value = e.target.value
+            const result = await assignConversation(data.conversationId, value || null)
+            if (!result.ok) { setError(result.message); return }
+            setError('')
+            setAssigneeId(value)
+            router.refresh()
           }}
           className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
         >
@@ -86,7 +95,9 @@ export function ConversationSidePanel({ data }: { data: SidePanelData }) {
         onClick={async () => {
           const next = data.status === 'open' ? 'closed' : 'open'
           const result = await setConversationStatus(data.conversationId, next)
-          if (result.ok) router.refresh()
+          if (!result.ok) { setError(result.message); return }
+          setError('')
+          router.refresh()
         }}
         className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-xs text-gray-700 hover:bg-gray-50"
       >

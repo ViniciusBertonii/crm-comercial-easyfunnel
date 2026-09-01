@@ -43,4 +43,34 @@ describe('ConversationSidePanel', () => {
     await userEvent.click(screen.getByRole('button', { name: /arquivar/i }))
     expect(setConversationStatus).toHaveBeenCalledWith('c1', 'closed')
   })
+
+  it('mostra erro e não atualiza a UI quando assignConversation falha', async () => {
+    assignConversation.mockResolvedValueOnce({ ok: false, message: 'Falha ao atribuir.' })
+    render(<ConversationSidePanel data={data} />)
+    await userEvent.selectOptions(screen.getByLabelText('Responsável'), 'u2')
+    expect(await screen.findByText('Falha ao atribuir.')).toBeInTheDocument()
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('mostra erro quando setConversationStatus falha', async () => {
+    setConversationStatus.mockResolvedValueOnce({ ok: false, message: 'Falha ao arquivar.' })
+    render(<ConversationSidePanel data={data} />)
+    await userEvent.click(screen.getByRole('button', { name: /arquivar/i }))
+    expect(await screen.findByText('Falha ao arquivar.')).toBeInTheDocument()
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('para sujeito do tipo lead, o link "Abrir lead" aponta para /leads/{id}', () => {
+    const leadData = { ...data, subject: { type: 'lead' as const, id: 'l1', name: 'Maria Lead', email: null, phone: null } }
+    render(<ConversationSidePanel data={leadData} />)
+    expect(screen.getByRole('link', { name: /abrir lead/i })).toHaveAttribute('href', '/leads/l1')
+  })
+
+  it('quando status é "closed", mostra "Reabrir conversa" e chama setConversationStatus com "open"', async () => {
+    const closedData = { ...data, status: 'closed' as const }
+    render(<ConversationSidePanel data={closedData} />)
+    const button = screen.getByRole('button', { name: /reabrir/i })
+    await userEvent.click(button)
+    expect(setConversationStatus).toHaveBeenCalledWith('c1', 'open')
+  })
 })
