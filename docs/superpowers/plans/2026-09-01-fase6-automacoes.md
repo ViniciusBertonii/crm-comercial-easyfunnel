@@ -1686,14 +1686,23 @@ describe('automation_reassign', () => {
     const members = [u1.id, u2.id, u3.id]
 
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
-    const automationId = crypto.randomUUID()
+    // automation_round_robin_state.automation_id tem FK pra automations(id) (Task 2) — precisa ser
+    // uma automação real, não um UUID solto, senão o insert dentro da RPC falha por violação de FK
+    // (silenciosamente, se o chamador não checar o `error` do rpc(), como este teste não checava
+    // antes desta correção).
+    const { data: automation } = await client.from('automations').insert({
+      organization_id: orgId, name: 'RR', trigger_type: 'lead_created',
+      graph: { nodes: [{ id: 't', type: 'trigger', position: { x: 0, y: 0 }, data: {} }], edges: [] },
+    }).select().single()
+    const automationId = automation!.id
 
     const assigned: string[] = []
     for (let i = 0; i < 4; i++) {
-      await admin.rpc('automation_reassign', {
+      const { error } = await admin.rpc('automation_reassign', {
         p_organization_id: orgId, p_automation_id: automationId, p_node_id: 'rr1',
         p_record_type: 'lead', p_record_id: lead!.id, p_mode: 'round_robin', p_member_ids: members,
       })
+      expect(error).toBeNull()
       const { data: after } = await client.from('leads').select('owner_id').eq('id', lead!.id).single()
       assigned.push(after!.owner_id!)
     }
