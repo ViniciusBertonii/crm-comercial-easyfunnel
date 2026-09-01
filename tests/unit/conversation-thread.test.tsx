@@ -82,6 +82,31 @@ describe('ConversationThread', () => {
     expect(screen.getAllByTestId('message-bubble')).toHaveLength(3)
   })
 
+  it('dedup favorece o CONTEÚDO vindo do servidor (initialMessages) sobre o apêndice local otimista quando os ids colidem', async () => {
+    // O apêndice local otimista usa authorName: 'Você' (hardcoded em handleSend); o servidor,
+    // após o refresh, resolve o nome real via join. Se o dedup mantivesse a versão local, a
+    // bolha continuaria mostrando 'Você' para sempre, mesmo com o dado real disponível.
+    sendMessage.mockResolvedValue({ ok: true, data: { id: 'm3', direction: 'outbound', body: 'Nova', sent_at: '2026-08-20T10:10:00Z', author_id: 'u1' } })
+    const { rerender } = render(<ConversationThread conversationId="c1" channel="whatsapp" initialMessages={initial} />)
+    await userEvent.type(screen.getByPlaceholderText(/escreva/i), 'Nova')
+    await userEvent.click(screen.getByRole('button', { name: /enviar/i }))
+    let bubbles = screen.getAllByTestId('message-bubble')
+    expect(bubbles).toHaveLength(3)
+    expect(bubbles[2]).toHaveTextContent('Você')
+
+    // O servidor resolveu o autor real como 'Vinicius' (diferente do 'Você' local) para o
+    // mesmo id m3 — a versão renderizada deve refletir essa, não a apensada localmente.
+    const refreshedInitial: ThreadMessage[] = [
+      ...initial,
+      { id: 'm3', direction: 'outbound', body: 'Nova', sentAt: '2026-08-20T10:10:00Z', authorName: 'Vinicius' },
+    ]
+    rerender(<ConversationThread conversationId="c1" channel="whatsapp" initialMessages={refreshedInitial} />)
+    bubbles = screen.getAllByTestId('message-bubble')
+    expect(bubbles).toHaveLength(3)
+    expect(bubbles[2]).toHaveTextContent('Vinicius')
+    expect(bubbles[2]).not.toHaveTextContent('Você')
+  })
+
   it('marca como lida uma vez por conversationId: não repete em re-render, repete quando o id muda', () => {
     const { rerender } = render(<ConversationThread conversationId="c1" channel="whatsapp" initialMessages={initial} />)
     expect(markConversationRead).toHaveBeenCalledTimes(1)

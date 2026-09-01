@@ -51,7 +51,11 @@ export function ConversationThread({
     markConversationRead(conversationId)
   }, [conversationId])
 
-  const messages = dedupById([...initialMessages, ...appended])
+  // dedupById faz "quem vem depois vence" quando os ids colidem; colocar initialMessages
+  // (a versão autoritativa do servidor) por último garante que ela prevaleça sobre um
+  // apêndice local otimista para o mesmo id, uma vez que o router.refresh() traga os
+  // dados reais (nome de autor resolvido no servidor etc.).
+  const messages = dedupById([...appended, ...initialMessages])
 
   return (
     <div className="flex h-full flex-col">
