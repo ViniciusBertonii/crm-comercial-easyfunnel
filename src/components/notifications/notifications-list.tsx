@@ -1,0 +1,60 @@
+'use client'
+
+import { useState } from 'react'
+import { markNotificationRead, markAllNotificationsRead } from '@/server/notifications.actions'
+import { NOTIFICATION_LABELS, type NotificationType } from '@/lib/notifications'
+import type { NotificationRow } from '@/server/notifications'
+
+export function NotificationsList({ initialNotifications }: { initialNotifications: NotificationRow[] }) {
+  const [notifications, setNotifications] = useState(initialNotifications)
+  const [onlyUnread, setOnlyUnread] = useState(false)
+  const visible = onlyUnread ? notifications.filter((n) => !n.is_read) : notifications
+
+  async function handleMarkRead(id: string) {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)))
+    await markNotificationRead(id)
+  }
+
+  async function handleMarkAllRead() {
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
+    await markAllNotificationsRead()
+  }
+
+  return (
+    <div className="p-6">
+      <div className="mb-4 flex items-center justify-between">
+        <h1 className="text-lg font-semibold text-gray-900">Notificações</h1>
+        <div className="flex items-center gap-3">
+          <label className="flex items-center gap-1.5 text-sm text-gray-600">
+            <input type="checkbox" checked={onlyUnread} onChange={(e) => setOnlyUnread(e.target.checked)} />
+            Só não lidas
+          </label>
+          <button type="button" onClick={handleMarkAllRead} className="text-sm text-accent hover:underline">
+            Marcar todas como lidas
+          </button>
+        </div>
+      </div>
+      {visible.length === 0 ? (
+        <p className="text-sm text-gray-500">Nenhuma notificação por aqui.</p>
+      ) : (
+        <ul className="divide-y divide-gray-100">
+          {visible.map((n) => (
+            <li key={n.id} className="flex items-center justify-between py-3">
+              <div>
+                <p className={n.is_read ? 'text-sm text-gray-500' : 'text-sm font-medium text-gray-900'}>{n.title}</p>
+                <p className="text-xs text-gray-400">
+                  {NOTIFICATION_LABELS[n.type as NotificationType]} · {new Date(n.created_at).toLocaleString('pt-BR')}
+                </p>
+              </div>
+              {!n.is_read && (
+                <button type="button" onClick={() => handleMarkRead(n.id)} className="text-xs text-accent hover:underline">
+                  Marcar como lida
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

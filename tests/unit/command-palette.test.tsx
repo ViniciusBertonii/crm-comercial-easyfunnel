@@ -62,4 +62,15 @@ describe('CommandPalette', () => {
 
     expect(push).toHaveBeenCalledWith('/tasks?new=1')
   })
+
+  it('lista a ação de criar automação e navega direto pro fluxo de criação', async () => {
+    render(<CommandPalette />)
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+
+    const input = await screen.findByPlaceholderText(/para onde você quer ir/i)
+    await userEvent.type(input, 'Criar automação')
+    await userEvent.click(screen.getByText('Criar automação'))
+
+    expect(push).toHaveBeenCalledWith('/automations/new')
+  })
 })

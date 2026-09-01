@@ -14,6 +14,7 @@ const CREATE_ACTIONS = [
   { label: 'Criar empresa', href: '/companies?new=1' },
   { label: 'Criar negócio', href: '/deals?new=1' },
   { label: 'Criar tarefa', href: '/tasks?new=1' },
+  { label: 'Criar automação', href: '/automations/new' },
 ]
 
 export function CommandPalette() {
