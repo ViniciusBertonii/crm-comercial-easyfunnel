@@ -19,7 +19,7 @@ O projeto está decomposto em 9 fases sequenciais, cada uma com seu próprio
 ciclo spec → plano → implementação: Fase 0 Fundação (concluída) → Fase 1
 Núcleo CRM (concluída) → Fase 2 Pipeline & Negócios (concluída) → Fase 3
 Tarefas/Agenda (concluída) → Fase 4 Home (concluída) → Fase 5 Conversas
-(concluída) → **Fase 6 Automações (próxima)** → Fase 7 Relatórios →
+(concluída) → Fase 6 Automações (concluída) → **Fase 7 Relatórios (próxima)** →
 Fase 8 Polimento. Nenhuma fase futura deve reimplementar o que a fase atual
 já resolveu — a infraestrutura abaixo é a fundação para todas elas.
 
