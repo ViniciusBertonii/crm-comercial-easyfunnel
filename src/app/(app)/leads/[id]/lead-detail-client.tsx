@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog'
-import { Timeline } from '@/components/timeline/timeline'
+import { Timeline, type TimelineMessageItem } from '@/components/timeline/timeline'
 import { CustomFieldsPanel } from '@/components/custom-fields/custom-fields-panel'
 import { TagPicker } from '@/components/tags/tag-picker'
 import { CompanyCombobox } from '@/components/companies/company-combobox'
@@ -36,7 +36,7 @@ type LeadOpenTask = EntityOpenTask & { priority: 'low' | 'medium' | 'high'; owne
 export function LeadDetailClient({
   organizationId, lead, availableTags, availableCompanies,
   activityLog, notes, customFieldDefinitions, customFieldValues,
-  openTasks, owners,
+  openTasks, owners, timelineMessages,
 }: {
   organizationId: string
   lead: Lead
@@ -48,6 +48,7 @@ export function LeadDetailClient({
   customFieldValues: { definition_id: string; value: unknown }[]
   openTasks: LeadOpenTask[]
   owners: { id: string; name: string }[]
+  timelineMessages: TimelineMessageItem[]
 }) {
   const router = useRouter()
   const [convertOpen, setConvertOpen] = useState(false)
@@ -229,6 +230,7 @@ export function LeadDetailClient({
           <Timeline
             activityLog={activityLog}
             notes={notes}
+            messages={timelineMessages}
             onAddNote={async (content) => {
               const result = await createNote(organizationId, 'lead', lead.id, content)
               if (!result.ok) { setActionError(result.message); return }

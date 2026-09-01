@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { listTimelineMessagesWithClient } from '@/server/conversation-timeline'
 import { ContactDetailClient } from './contact-detail-client'
 
 export default async function ContactDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -55,6 +56,8 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
     return { id: note.id, content: note.content, author_name: profile.full_name ?? profile.email, pinned: note.pinned, created_at: note.created_at }
   })
 
+  const timelineMessages = await listTimelineMessagesWithClient(supabase, { type: 'contact', id })
+
   return (
     <ContactDetailClient
       organizationId={organizationId}
@@ -73,6 +76,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
       customFieldValues={customFieldValues ?? []}
       openTasks={openTasksRaw ?? []}
       owners={owners}
+      timelineMessages={timelineMessages}
     />
   )
 }

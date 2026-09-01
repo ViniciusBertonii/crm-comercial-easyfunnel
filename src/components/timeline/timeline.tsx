@@ -3,18 +3,28 @@
 import { useState } from 'react'
 import { Pin, Trash2 } from 'lucide-react'
 import { describeActivity, type ActivityLogItem } from '@/lib/activity-log'
+import { CHANNEL_LABELS, type ConversationChannel } from '@/lib/conversations'
 
 type NoteItem = { id: string; content: string; author_name: string; pinned: boolean; created_at: string }
+
+export type TimelineMessageItem = {
+  id: string
+  direction: 'inbound' | 'outbound'
+  channel: ConversationChannel
+  body: string
+  sent_at: string
+}
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 export function Timeline({
-  activityLog, notes, onAddNote, onDeleteNote, onTogglePin,
+  activityLog, notes, messages = [], onAddNote, onDeleteNote, onTogglePin,
 }: {
   activityLog: ActivityLogItem[]
   notes: NoteItem[]
+  messages?: TimelineMessageItem[]
   onAddNote: (content: string) => Promise<void>
   onDeleteNote: (noteId: string) => void
   onTogglePin: (noteId: string, pinned: boolean) => void
@@ -28,6 +38,7 @@ export function Timeline({
   const merged = [
     ...activityLog.map((a) => ({ kind: 'activity' as const, timestamp: a.created_at, pinned: false, data: a })),
     ...notes.map((n) => ({ kind: 'note' as const, timestamp: n.created_at, pinned: n.pinned, data: n })),
+    ...messages.map((m) => ({ kind: 'message' as const, timestamp: m.sent_at, pinned: false, data: m })),
   ].sort((a, b) => {
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
     return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
@@ -61,6 +72,10 @@ export function Timeline({
             <div className="mb-1 text-xs text-gray-400">{formatDate(item.timestamp)}</div>
             {item.kind === 'activity' ? (
               <p className="text-gray-600">{describeActivity(item.data)}</p>
+            ) : item.kind === 'message' ? (
+              <p className="text-gray-600">
+                {item.data.direction === 'outbound' ? '→' : '←'} {CHANNEL_LABELS[item.data.channel]}: &ldquo;{item.data.body}&rdquo;
+              </p>
             ) : (
               <div>
                 <p className="text-gray-800">{item.data.content}</p>

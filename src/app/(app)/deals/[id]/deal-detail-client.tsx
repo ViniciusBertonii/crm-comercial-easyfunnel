@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Timeline } from '@/components/timeline/timeline'
+import { Timeline, type TimelineMessageItem } from '@/components/timeline/timeline'
 import { CustomFieldsPanel } from '@/components/custom-fields/custom-fields-panel'
 import { TagPicker } from '@/components/tags/tag-picker'
 import { CompanyCombobox } from '@/components/companies/company-combobox'
@@ -38,7 +38,7 @@ type DealOpenTask = EntityOpenTask & { priority: 'low' | 'medium' | 'high'; owne
 export function DealDetailClient({
   organizationId, deal, availableTags, availableCompanies, availableContacts,
   activityLog, notes, customFieldDefinitions, customFieldValues,
-  openTasks, owners,
+  openTasks, owners, timelineMessages,
 }: {
   organizationId: string
   deal: Deal
@@ -51,6 +51,7 @@ export function DealDetailClient({
   customFieldValues: { definition_id: string; value: unknown }[]
   openTasks: DealOpenTask[]
   owners: { id: string; name: string }[]
+  timelineMessages: TimelineMessageItem[]
 }) {
   const router = useRouter()
   const [isEditing, setIsEditing] = useState(false)
@@ -222,6 +223,7 @@ export function DealDetailClient({
           <Timeline
             activityLog={activityLog}
             notes={notes}
+            messages={timelineMessages}
             onAddNote={async (content) => {
               const result = await createNote(organizationId, 'deal', deal.id, content)
               if (!result.ok) { setActionError(result.message); return }

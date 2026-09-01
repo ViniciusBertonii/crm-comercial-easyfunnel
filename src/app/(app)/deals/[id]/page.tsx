@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { listTimelineMessagesWithClient } from '@/server/conversation-timeline'
 import { DealDetailClient } from './deal-detail-client'
 
 export default async function DealDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -50,6 +51,8 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
     return { id: note.id, content: note.content, author_name: profile.full_name ?? profile.email, pinned: note.pinned, created_at: note.created_at }
   })
 
+  const timelineMessages = await listTimelineMessagesWithClient(supabase, { type: 'deal', id })
+
   return (
     <DealDetailClient
       organizationId={organizationId}
@@ -71,6 +74,7 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
       customFieldValues={customFieldValues ?? []}
       openTasks={openTasksRaw ?? []}
       owners={owners}
+      timelineMessages={timelineMessages}
     />
   )
 }

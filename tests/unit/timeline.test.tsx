@@ -74,6 +74,32 @@ describe('Timeline', () => {
   })
 })
 
+describe('Timeline — mensagens', () => {
+  it('mescla mensagens na ordem cronológica com seta de direção e canal', () => {
+    const messages = [
+      { id: 'msg1', direction: 'inbound' as const, channel: 'whatsapp' as const, body: 'Recebi', sent_at: '2026-08-02T12:00:00Z' },
+      { id: 'msg2', direction: 'outbound' as const, channel: 'whatsapp' as const, body: 'Enviado', sent_at: '2026-08-04T12:00:00Z' },
+    ]
+    render(
+      <Timeline
+        activityLog={[{ id: 'a1', event_type: 'created', payload: {}, created_at: '2026-08-01T10:00:00Z' }]}
+        notes={[]} messages={messages}
+        onAddNote={vi.fn()} onDeleteNote={vi.fn()} onTogglePin={vi.fn()}
+      />,
+    )
+    const items = screen.getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('WhatsApp')
+    expect(items[0]).toHaveTextContent('Enviado')
+    expect(items[1]).toHaveTextContent('Recebi')
+    expect(items[2]).toHaveTextContent('Registro criado')
+  })
+
+  it('sem a prop messages, funciona como antes', () => {
+    render(<Timeline activityLog={[]} notes={[]} onAddNote={vi.fn()} onDeleteNote={vi.fn()} onTogglePin={vi.fn()} />)
+    expect(screen.getByLabelText('Nova nota')).toBeInTheDocument()
+  })
+})
+
 describe('Timeline — ordenação', () => {
   const activityLog = [
     { id: 'a1', event_type: 'created', payload: {}, created_at: '2026-08-30T12:00:00Z' },

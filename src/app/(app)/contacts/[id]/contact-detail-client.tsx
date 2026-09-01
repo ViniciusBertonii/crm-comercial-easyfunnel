@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Timeline } from '@/components/timeline/timeline'
+import { Timeline, type TimelineMessageItem } from '@/components/timeline/timeline'
 import { CustomFieldsPanel } from '@/components/custom-fields/custom-fields-panel'
 import { TagPicker } from '@/components/tags/tag-picker'
 import { CompanyCombobox } from '@/components/companies/company-combobox'
@@ -34,7 +34,7 @@ type ContactOpenTask = EntityOpenTask & { priority: 'low' | 'medium' | 'high'; o
 export function ContactDetailClient({
   organizationId, contact, availableTags, availableCompanies, deals,
   activityLog, notes, customFieldDefinitions, customFieldValues,
-  openTasks, owners,
+  openTasks, owners, timelineMessages,
 }: {
   organizationId: string
   contact: Contact
@@ -47,6 +47,7 @@ export function ContactDetailClient({
   customFieldValues: { definition_id: string; value: unknown }[]
   openTasks: ContactOpenTask[]
   owners: { id: string; name: string }[]
+  timelineMessages: TimelineMessageItem[]
 }) {
   const router = useRouter()
   const [isEditing, setIsEditing] = useState(false)
@@ -226,6 +227,7 @@ export function ContactDetailClient({
           <Timeline
             activityLog={activityLog}
             notes={notes}
+            messages={timelineMessages}
             onAddNote={async (content) => {
               const result = await createNote(organizationId, 'contact', contact.id, content)
               if (!result.ok) { setActionError(result.message); return }
