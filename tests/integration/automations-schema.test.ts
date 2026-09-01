@@ -92,6 +92,8 @@ describe('automation_jobs / automation_runs / automation_round_robin_state — R
       record_id: crypto.randomUUID(), root_event_id: crypto.randomUUID(),
     })
 
+    await admin.from('automation_round_robin_state').insert({ automation_id: automation!.id, node_id: 'n1' })
+
     const { data: seenJobs } = await clientA.from('automation_jobs').select('*')
     expect(seenJobs).toEqual([])
 
