@@ -7,7 +7,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
-  validateAutomationGraph, AUTOMATION_TRIGGER_LABELS, AUTOMATION_ACTION_LABELS,
+  validateAutomationGraph, AUTOMATION_TRIGGER_LABELS, AUTOMATION_ACTION_LABELS, generateNodeId,
   type AutomationGraph, type AutomationNode, type AutomationTriggerType, type AutomationActionType,
 } from '@/lib/automation-graph'
 import { updateAutomation } from '@/server/automations.actions'
@@ -61,7 +61,7 @@ export function AutomationEditor({ automation }: { automation: AutomationRow }) 
   const onConnect = useCallback((connection: Connection) => setEdges((eds) => addEdge(connection, eds)), [setEdges])
 
   function addNode(type: 'condition' | 'action') {
-    const id = `${type}-${Date.now()}`
+    const id = generateNodeId(type)
     const data = type === 'condition' ? { field: '', operator: 'equals', value: '' } : { actionType: 'create_task', params: {} }
     setNodes((nds) => [...nds, { id, type, position: { x: 250, y: 150 + nds.length * 90 }, data }])
   }

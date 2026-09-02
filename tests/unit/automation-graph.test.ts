@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { validateAutomationGraph, evaluateCondition, walkGraph, type AutomationGraph } from '@/lib/automation-graph'
+import { validateAutomationGraph, evaluateCondition, walkGraph, generateNodeId, type AutomationGraph } from '@/lib/automation-graph'
 
 function node(id: string, type: 'trigger' | 'condition' | 'action', data: unknown = {}) {
   return { id, type, position: { x: 0, y: 0 }, data } as AutomationGraph['nodes'][number]
@@ -180,5 +180,17 @@ describe('walkGraph', () => {
       { nodeId: 'a1', parentNodeId: null },
       { nodeId: 'a2', parentNodeId: 'a1' },
     ])
+  })
+})
+
+describe('generateNodeId', () => {
+  it('gera ids únicos mesmo chamado em sequência imediata', () => {
+    const ids = new Set(Array.from({ length: 20 }, () => generateNodeId('action')))
+    expect(ids.size).toBe(20)
+  })
+
+  it('prefixa o id com o tipo do nó', () => {
+    expect(generateNodeId('condition')).toMatch(/^condition-/)
+    expect(generateNodeId('action')).toMatch(/^action-/)
   })
 })

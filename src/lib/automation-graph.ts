@@ -246,3 +246,7 @@ export const CONDITION_OPERATOR_LABELS: Record<ConditionOperator, string> = {
   is_empty: 'está vazio',
   is_not_empty: 'não está vazio',
 }
+
+export function generateNodeId(type: 'condition' | 'action'): string {
+  return `${type}-${crypto.randomUUID()}`
+}
