@@ -183,4 +183,38 @@ describe('processAutomationJob', () => {
     expect(path.find((p) => p.node_id === 'a2')!.result).toBe('skipped')
     expect(path.find((p) => p.node_id === 'a3')!.result).toBe('success')
   })
+
+  it('condição com record.tags "contains" segue o ramo certo conforme as tags do registro', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`pj-f-${suffix}@teste.local`, 'senha-teste-123')
+    const client = await signIn(`pj-f-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: org } = await client.rpc('create_organization', { org_name: 'PJ F', org_slug: `pj-f-${suffix}` })
+    const orgId = (org as { id: string }).id
+    const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
+    const { data: tag } = await client.from('tags').insert({ organization_id: orgId, name: 'vip' }).select().single()
+    await client.from('lead_tags').insert({ lead_id: lead!.id, tag_id: tag!.id })
+    const graph = {
+      nodes: [
+        { id: 't', type: 'trigger', position: { x: 0, y: 0 }, data: {} },
+        { id: 'c1', type: 'condition', position: { x: 0, y: 0 }, data: { field: 'record.tags', operator: 'contains', value: 'vip' } },
+        { id: 'a1', type: 'action', position: { x: 0, y: 0 }, data: { actionType: 'log_activity', params: { activityType: 'note' } } },
+        { id: 'a2', type: 'action', position: { x: 0, y: 0 }, data: { actionType: 'log_activity', params: { activityType: 'call' } } },
+      ],
+      edges: [
+        { id: 'e1', source: 't', target: 'c1' },
+        { id: 'e2', source: 'c1', target: 'a1', sourceHandle: 'true' },
+        { id: 'e3', source: 'c1', target: 'a2', sourceHandle: 'false' },
+      ],
+    }
+    const { data: automation } = await client.from('automations').insert({
+      organization_id: orgId, name: 'A6', trigger_type: 'lead_created', graph,
+    }).select().single()
+
+    const job = await insertJob(orgId, automation!.id, lead!.id)
+    const result = await processAutomationJob(admin as never, job)
+    expect(result.status).toBe('success')
+    const { data: run } = await admin.from('automation_runs').select('path').eq('job_id', job.id).single()
+    const path = run!.path as { node_id: string }[]
+    expect(path.map((p) => p.node_id)).toEqual(['a1']) // ramo "Sim": o lead tem a tag "vip"
+  })
 })

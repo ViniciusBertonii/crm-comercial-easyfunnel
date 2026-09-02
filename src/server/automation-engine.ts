@@ -170,6 +170,13 @@ const TABLE_BY_RECORD_TYPE: Record<AutomationRecordType, 'leads' | 'contacts' | 
   lead: 'leads', contact: 'contacts', company: 'companies', deal: 'deals',
 }
 
+const TAG_JOIN_BY_RECORD_TYPE: Record<AutomationRecordType, { table: 'lead_tags' | 'contact_tags' | 'company_tags' | 'deal_tags'; column: string }> = {
+  lead: { table: 'lead_tags', column: 'lead_id' },
+  contact: { table: 'contact_tags', column: 'contact_id' },
+  company: { table: 'company_tags', column: 'company_id' },
+  deal: { table: 'deal_tags', column: 'deal_id' },
+}
+
 export async function loadAutomationRecord(
   supabase: SupabaseClient<Database>, recordType: AutomationRecordType, recordId: string,
 ): Promise<Record<string, unknown> | null> {
@@ -182,6 +189,12 @@ export async function loadAutomationRecord(
     .select('definition_id, value')
     .eq('record_id', recordId)
 
+  const tagJoin = TAG_JOIN_BY_RECORD_TYPE[recordType]
+  const { data: tagRows } = await supabase
+    .from(tagJoin.table)
+    .select('tags(name)')
+    .eq(tagJoin.column as never, recordId)
+
   const merged: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(row)) {
     merged[`record.${key}`] = value
@@ -189,6 +202,10 @@ export async function loadAutomationRecord(
   for (const cv of customValues ?? []) {
     merged[`custom:${cv.definition_id}`] = cv.value
   }
+  merged['record.tags'] = (tagRows ?? [])
+    .map((r) => (r as unknown as { tags: { name: string } | null }).tags?.name)
+    .filter((name): name is string => Boolean(name))
+
   return merged
 }
 

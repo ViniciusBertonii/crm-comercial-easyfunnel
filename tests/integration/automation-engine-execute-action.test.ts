@@ -44,6 +44,34 @@ describe('loadAutomationRecord', () => {
     const record = await loadAutomationRecord(admin as never, 'lead', crypto.randomUUID())
     expect(record).toBeNull()
   })
+
+  it('inclui as tags do registro em record.tags', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`load-b-${suffix}@teste.local`, 'senha-teste-123')
+    const client = await signIn(`load-b-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: org } = await client.rpc('create_organization', { org_name: 'Load B', org_slug: `load-b-${suffix}` })
+    const orgId = (org as { id: string }).id
+    const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
+    const { data: tagVip } = await client.from('tags').insert({ organization_id: orgId, name: 'VIP' }).select().single()
+    const { data: tagQuente } = await client.from('tags').insert({ organization_id: orgId, name: 'Quente' }).select().single()
+    await client.from('lead_tags').insert([{ lead_id: lead!.id, tag_id: tagVip!.id }, { lead_id: lead!.id, tag_id: tagQuente!.id }])
+
+    const record = await loadAutomationRecord(admin as never, 'lead', lead!.id)
+    expect(record!['record.tags']).toEqual(expect.arrayContaining(['VIP', 'Quente']))
+    expect((record!['record.tags'] as string[])).toHaveLength(2)
+  })
+
+  it('record.tags vem vazio quando o registro não tem tags', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`load-c-${suffix}@teste.local`, 'senha-teste-123')
+    const client = await signIn(`load-c-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: org } = await client.rpc('create_organization', { org_name: 'Load C', org_slug: `load-c-${suffix}` })
+    const orgId = (org as { id: string }).id
+    const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'Sem tag' }).select().single()
+
+    const record = await loadAutomationRecord(admin as never, 'lead', lead!.id)
+    expect(record!['record.tags']).toEqual([])
+  })
 })
 
 describe('executeAction', () => {
