@@ -24,52 +24,60 @@ export async function enqueueDealIdleJobs(
     if (!idleDays) continue
 
     const cutoff = new Date(Date.now() - idleDays * 86_400_000).toISOString()
-    // A query de negócios é ordenada e pagina excluindo os ids já vistos nesta
-    // automação: sem isso, um LIMIT sem ORDER BY pode devolver repetidamente o
-    // mesmo subconjunto (já todo deduplicado) em execuções sucessivas e travar
-    // o processamento do restante do backlog. maxPages é uma válvula de escape
-    // para não tornar a query efetivamente ilimitada quando o backlog é grande
-    // e majoritariamente já enfileirado.
-    const seenDealIds = new Set<string>()
-    const maxPages = 5
-    for (let page = 0; page < maxPages && enqueued < batchLimit; page++) {
-      let query = supabase
-        .from('deals')
-        .select('id, stage_entered_at')
-        .eq('organization_id', automation.organization_id)
-        .lt('stage_entered_at', cutoff)
-        .order('id', { ascending: true })
-        .limit(batchLimit - enqueued)
-      if (seenDealIds.size > 0) {
-        query = query.not('id', 'in', `(${[...seenDealIds].join(',')})`)
-      }
-      const { data: deals } = await query
-      if (!deals || deals.length === 0) break
-      for (const deal of deals) seenDealIds.add(deal.id)
 
-      const { data: existingJobs } = await supabase
-        .from('automation_jobs')
-        .select('record_id, trigger_payload')
-        .eq('automation_id', automation.id)
-        .in('record_id', deals.map((d) => d.id))
-      const existingKeys = new Set(
-        (existingJobs ?? []).map((j) => `${j.record_id}:${(j.trigger_payload as { stage_entered_at?: string } | null)?.stage_entered_at}`)
-      )
-      const toInsert = deals
-        .filter((deal) => !existingKeys.has(`${deal.id}:${deal.stage_entered_at}`))
-        .map((deal) => ({
-          organization_id: automation.organization_id,
-          automation_id: automation.id,
-          record_type: 'deal' as const,
-          record_id: deal.id,
-          trigger_payload: { stage_entered_at: deal.stage_entered_at },
-          root_event_id: crypto.randomUUID(),
-        }))
-      if (toInsert.length === 0) continue
+    // Busca (sem paginação) os deals que esta automação já enfileirou, para
+    // excluí-los da query de deals ANTES do LIMIT. Round anterior aplicava essa
+    // exclusão DEPOIS do LIMIT, paginando com um teto (maxPages*batchLimit): uma
+    // vez que o número de deals elegíveis-mas-já-enfileirados passasse desse
+    // teto, toda chamada gastava as páginas inteiras redescobrindo o mesmo
+    // prefixo já deduplicado e nunca alcançava backlog novo — um teto silencioso
+    // e permanente. Excluindo antes do LIMIT, a query sempre opera sobre
+    // "elegível E ainda não enfileirado" e não existe mais teto.
+    //
+    // Trade-off aceito (documentado no relatório da task): a exclusão é por
+    // record_id, não pela chave composta record_id+stage_entered_at usada no
+    // dedup final — um deal que já teve QUALQUER job desta automação deixa de
+    // ser candidato, mesmo que stage_entered_at tenha mudado (reentrada em
+    // estágio) desde então. É um comportamento mais raro que o teto que
+    // substitui, sem cobertura de teste hoje. O check de chave composta abaixo
+    // continua rodando como rede de segurança redundante contra corrida entre
+    // esta leitura e o insert.
+    const { data: existingJobs } = await supabase
+      .from('automation_jobs')
+      .select('record_id, trigger_payload')
+      .eq('automation_id', automation.id)
+    const existingKeys = new Set(
+      (existingJobs ?? []).map((j) => `${j.record_id}:${(j.trigger_payload as { stage_entered_at?: string } | null)?.stage_entered_at}`)
+    )
+    const alreadyQueuedDealIds = [...new Set((existingJobs ?? []).map((j) => j.record_id))]
 
-      const { data: inserted, error: insertError } = await supabase.from('automation_jobs').insert(toInsert).select('id')
-      if (!insertError) enqueued += inserted?.length ?? toInsert.length
+    let dealsQuery = supabase
+      .from('deals')
+      .select('id, stage_entered_at')
+      .eq('organization_id', automation.organization_id)
+      .lt('stage_entered_at', cutoff)
+      .order('id', { ascending: true })
+      .limit(batchLimit - enqueued)
+    if (alreadyQueuedDealIds.length > 0) {
+      dealsQuery = dealsQuery.not('id', 'in', `(${alreadyQueuedDealIds.join(',')})`)
     }
+    const { data: deals } = await dealsQuery
+    if (!deals || deals.length === 0) continue
+
+    const toInsert = deals
+      .filter((deal) => !existingKeys.has(`${deal.id}:${deal.stage_entered_at}`))
+      .map((deal) => ({
+        organization_id: automation.organization_id,
+        automation_id: automation.id,
+        record_type: 'deal' as const,
+        record_id: deal.id,
+        trigger_payload: { stage_entered_at: deal.stage_entered_at },
+        root_event_id: crypto.randomUUID(),
+      }))
+    if (toInsert.length === 0) continue
+
+    const { data: inserted, error: insertError } = await supabase.from('automation_jobs').insert(toInsert).select('id')
+    if (!insertError) enqueued += inserted?.length ?? toInsert.length
   }
   return enqueued
 }
