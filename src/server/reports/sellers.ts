@@ -1,0 +1,142 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '@/types/database.types'
+import type { ReportFilters } from '@/lib/reports/shared'
+import {
+  computeSellers,
+  type SellersActivityRow,
+  type SellersDealRow,
+  type SellersResult,
+} from '@/lib/reports/sellers'
+
+/**
+ * Carga server-side do relatório de performance de vendedores (Fase 7 — Task 25 / §45).
+ *
+ * Helper de servidor puro o suficiente para teste de integração (sem `'use server'`,
+ * pode `throw` como qualquer `*WithClient`). O RLS do Postgres é o mecanismo de
+ * isolamento multi-tenant; ainda assim todo SELECT carrega
+ * `.eq('organization_id', organizationId)` (ou o join equivalente) — defesa em
+ * profundidade e correto quando o viewer pertence a duas organizações.
+ *
+ * Quais negócios (mesmo padrão de `forecast.ts` — duas queries + merge/dedupe por
+ * `id`, o `.or()` aninhado do PostgREST é frágil):
+ *   (a) TODOS os negócios em etapa `open` (qualquer idade — `filters.period` NÃO
+ *       limita os abertos: `opportunities`/`pipelineValue` são snapshot); e
+ *   (b) os negócios `won`/`lost` com `closed_at` dentro de `filters.period`.
+ * `computeSellers` refaz os filtros por `stageType`/período; o merge só mantém o
+ * payload enxuto.
+ *
+ * `ownerNames`: `memberships` join `profiles` da org → `Record<userId, full_name ?? email>`.
+ * Se `filters.ownerIds` é não-nulo (papel vendedor/sdr, ou filtro de dono/equipe),
+ * o mapa é restrito a esses ids — assim o relatório de um vendedor mostra só a
+ * própria linha e um filtro de equipe só as linhas da equipe. Se é `null`, cobre
+ * todos os membros da org.
+ */
+
+type DealJoinRow = {
+  id: string
+  value: number | null
+  owner_id: string | null
+  created_at: string
+  closed_at: string | null
+  pipeline_stages: {
+    stage_type: 'open' | 'won' | 'lost'
+    pipeline_id: string
+  } | null
+}
+
+const DEAL_SELECT =
+  'id, value, owner_id, created_at, closed_at, pipeline_stages!inner(stage_type, pipeline_id)'
+
+function toDealRow(row: DealJoinRow): SellersDealRow {
+  return {
+    ownerId: row.owner_id,
+    value: row.value,
+    stageType: row.pipeline_stages?.stage_type ?? 'open',
+    createdAt: row.created_at,
+    closedAt: row.closed_at,
+  }
+}
+
+/** Query de `deals` já limitada ao tenant / pipeline / donos do filtro. */
+function scopedDeals(
+  supabase: SupabaseClient<Database>,
+  filters: ReportFilters,
+  organizationId: string,
+) {
+  let query = supabase.from('deals').select(DEAL_SELECT).eq('organization_id', organizationId)
+  if (filters.pipelineId) query = query.eq('pipeline_id', filters.pipelineId)
+  if (filters.ownerIds) query = query.in('owner_id', filters.ownerIds)
+  return query
+}
+
+async function fetchActivities(
+  supabase: SupabaseClient<Database>,
+  filters: ReportFilters,
+  organizationId: string,
+): Promise<SellersActivityRow[]> {
+  let query = supabase
+    .from('activities')
+    .select('owner_id, occurred_at')
+    .eq('organization_id', organizationId)
+    .gte('occurred_at', filters.period.start.toISOString())
+    .lte('occurred_at', filters.period.end.toISOString())
+  if (filters.ownerIds) query = query.in('owner_id', filters.ownerIds)
+
+  const { data, error } = await query
+  if (error) throw error
+  return (data ?? []).map((row) => ({ ownerId: row.owner_id, occurredAt: row.occurred_at }))
+}
+
+async function fetchOwnerNames(
+  supabase: SupabaseClient<Database>,
+  filters: ReportFilters,
+  organizationId: string,
+): Promise<Record<string, string>> {
+  let query = supabase
+    .from('memberships')
+    .select('user_id, profiles(full_name, email)')
+    .eq('organization_id', organizationId)
+  if (filters.ownerIds) query = query.in('user_id', filters.ownerIds)
+
+  const { data, error } = await query
+  if (error) throw error
+
+  const names: Record<string, string> = {}
+  for (const row of data ?? []) {
+    const profile = row.profiles as { full_name: string | null; email: string | null } | null
+    const label = profile?.full_name ?? profile?.email
+    if (label) names[row.user_id] = label
+  }
+  return names
+}
+
+export async function getSellersReportWithClient(
+  supabase: SupabaseClient<Database>,
+  filters: ReportFilters,
+  organizationId: string,
+): Promise<SellersResult> {
+  const { period } = filters
+
+  const [openResult, closedResult, activities, ownerNames] = await Promise.all([
+    scopedDeals(supabase, filters, organizationId).eq('pipeline_stages.stage_type', 'open'),
+    scopedDeals(supabase, filters, organizationId)
+      .in('pipeline_stages.stage_type', ['won', 'lost'])
+      .gte('closed_at', period.start.toISOString())
+      .lte('closed_at', period.end.toISOString()),
+    fetchActivities(supabase, filters, organizationId),
+    fetchOwnerNames(supabase, filters, organizationId),
+  ])
+
+  if (openResult.error) throw openResult.error
+  if (closedResult.error) throw closedResult.error
+
+  const byId = new Map<string, SellersDealRow>()
+  for (const raw of [
+    ...((openResult.data ?? []) as unknown as DealJoinRow[]),
+    ...((closedResult.data ?? []) as unknown as DealJoinRow[]),
+  ]) {
+    if (!byId.has(raw.id)) byId.set(raw.id, toDealRow(raw))
+  }
+
+  return computeSellers({ deals: [...byId.values()], activities, ownerNames, filters })
+}
