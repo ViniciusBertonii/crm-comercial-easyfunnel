@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import type { AutomationActionType, WalkStep } from '@/lib/automation-graph'
 import { walkGraph, type AutomationGraph } from '@/lib/automation-graph'
+import { resolveTeamMemberIdsWithClient } from '@/server/teams'
 
 type AutomationRow = Database['public']['Tables']['automations']['Row']
 
@@ -136,11 +137,18 @@ export async function executeAction(
         return { status: 'success' }
       }
       case 'reassign': {
-        const p = step.params as { mode: 'fixed' | 'round_robin'; userId?: string; memberIds?: string[] }
+        const p = step.params as { mode: 'fixed' | 'round_robin'; userId?: string; memberIds?: string[]; teamId?: string }
+        let memberIds = p.memberIds
+        if (p.mode === 'round_robin' && p.teamId && (!memberIds || memberIds.length === 0)) {
+          memberIds = await resolveTeamMemberIdsWithClient(supabase, p.teamId)
+          if (memberIds.length === 0) {
+            return { status: 'error', message: 'A equipe do round-robin não tem membros.' }
+          }
+        }
         const { error } = await supabase.rpc('automation_reassign', {
           p_organization_id: ctx.organizationId, p_automation_id: ctx.automationId, p_node_id: step.nodeId,
           p_record_type: ctx.recordType, p_record_id: ctx.recordId,
-          p_mode: p.mode, p_user_id: p.userId ?? undefined, p_member_ids: p.memberIds ?? undefined,
+          p_mode: p.mode, p_user_id: p.userId ?? undefined, p_member_ids: memberIds ?? undefined,
         })
         if (error) throw new Error(error.message)
         return { status: 'success' }

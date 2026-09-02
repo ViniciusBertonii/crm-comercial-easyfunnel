@@ -95,11 +95,18 @@ function ActionParamsFields({
             </select>
           </div>
           {mode === 'round_robin' ? (
-            <TextField
-              id="ncp-member-ids" label="IDs dos membros (separados por vírgula)"
-              value={Array.isArray(params.memberIds) ? (params.memberIds as string[]).join(',') : ''}
-              onChange={(v) => set('memberIds', v.split(',').map((s) => s.trim()).filter(Boolean))}
-            />
+            <>
+              <TextField
+                id="ncp-member-ids" label="IDs dos membros (separados por vírgula)"
+                value={Array.isArray(params.memberIds) ? (params.memberIds as string[]).join(',') : ''}
+                onChange={(v) => set('memberIds', v.split(',').map((s) => s.trim()).filter(Boolean))}
+              />
+              <TextField
+                id="ncp-team-id" label="ID da equipe (alternativa: expande para os membros na execução)"
+                value={params.teamId}
+                onChange={(v) => set('teamId', v || undefined)}
+              />
+            </>
           ) : (
             <TextField id="ncp-user-id" label="ID do usuário fixo" value={params.userId} onChange={(v) => set('userId', v)} />
           )}

@@ -66,6 +66,17 @@ describe('<NodeConfigDialog>', () => {
     expect(onSave).toHaveBeenCalledWith({ actionType: 'reassign', params: { mode: 'round_robin', memberIds: ['user-1', 'user-2', 'user-3'] } })
   })
 
+  it('reassign round-robin aceita um ID de equipe como alternativa à lista de membros', () => {
+    const node: AutomationNode = { id: 'a1', type: 'action', position: { x: 0, y: 0 }, data: { actionType: 'reassign', params: { mode: 'round_robin' } } }
+    const onSave = vi.fn()
+    render(<NodeConfigDialog node={node} onClose={vi.fn()} onSave={onSave} />)
+
+    fireEvent.change(screen.getByLabelText(/id da equipe/i), { target: { value: 'team-9' } })
+    fireEvent.click(screen.getByRole('button', { name: /salvar nó/i }))
+
+    expect(onSave).toHaveBeenCalledWith({ actionType: 'reassign', params: { mode: 'round_robin', teamId: 'team-9' } })
+  })
+
   it('log_activity salva activityType escolhido', () => {
     const node: AutomationNode = { id: 'a1', type: 'action', position: { x: 0, y: 0 }, data: { actionType: 'log_activity', params: { activityType: 'note' } } }
     const onSave = vi.fn()
