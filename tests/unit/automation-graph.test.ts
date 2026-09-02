@@ -75,6 +75,36 @@ describe('validateAutomationGraph', () => {
     expect(result.valid).toBe(false)
     if (!result.valid) expect(result.errors.some((e) => e.includes('mais de uma saída'))).toBe(true)
   })
+
+  it('rejeita condição com só o ramo "Sim" conectado', () => {
+    const graph: AutomationGraph = {
+      nodes: [
+        node('t', 'trigger'),
+        node('c1', 'condition', { field: 'record.value', operator: 'gt', value: 5000 }),
+        node('a1', 'action', { actionType: 'add_tag', params: {} }),
+      ],
+      edges: [
+        { id: 'e1', source: 't', target: 'c1' },
+        { id: 'e2', source: 'c1', target: 'a1', sourceHandle: 'true' },
+      ],
+    }
+    const result = validateAutomationGraph(graph)
+    expect(result.valid).toBe(false)
+    if (!result.valid) expect(result.errors.some((e) => e.includes('saída "Não" conectada'))).toBe(true)
+  })
+
+  it('rejeita condição sem nenhum ramo conectado', () => {
+    const graph: AutomationGraph = {
+      nodes: [node('t', 'trigger'), node('c1', 'condition', { field: 'record.value', operator: 'gt', value: 5000 })],
+      edges: [{ id: 'e1', source: 't', target: 'c1' }],
+    }
+    const result = validateAutomationGraph(graph)
+    expect(result.valid).toBe(false)
+    if (!result.valid) {
+      expect(result.errors.some((e) => e.includes('saída "Sim" conectada'))).toBe(true)
+      expect(result.errors.some((e) => e.includes('saída "Não" conectada'))).toBe(true)
+    }
+  })
 })
 
 describe('evaluateCondition', () => {

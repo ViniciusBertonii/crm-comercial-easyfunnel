@@ -65,6 +65,8 @@ export function validateAutomationGraph(graph: AutomationGraph): GraphValidation
       const falseEdges = outgoing.filter((e) => e.sourceHandle === 'false')
       if (trueEdges.length > 1) errors.push(`Nó de condição "${node.id}" tem mais de uma saída "Sim".`)
       if (falseEdges.length > 1) errors.push(`Nó de condição "${node.id}" tem mais de uma saída "Não".`)
+      if (trueEdges.length === 0) errors.push(`Nó de condição "${node.id}" não tem uma saída "Sim" conectada.`)
+      if (falseEdges.length === 0) errors.push(`Nó de condição "${node.id}" não tem uma saída "Não" conectada.`)
       if (outgoing.some((e) => e.sourceHandle !== 'true' && e.sourceHandle !== 'false')) {
         errors.push(`Nó de condição "${node.id}" tem uma saída sem rótulo "Sim"/"Não".`)
       }
