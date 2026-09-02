@@ -131,9 +131,9 @@ describe('resolveReportFilters — trava por papel', () => {
     expect(f.ownerIds).toEqual(['u1', 'u2'])
   })
 
-  it('equipe vazia vira sentinela __none__ (nunca abre o filtro)', async () => {
+  it('equipe vazia vira sentinela nil-uuid (nunca abre o filtro)', async () => {
     const f = await resolveReportFilters(fakeSupabase, { team: 't1' }, { viewerId: 'g1', role: 'gestor' }, NOW)
-    expect(f.ownerIds).toEqual(['__none__'])
+    expect(f.ownerIds).toEqual(['00000000-0000-0000-0000-000000000000'])
   })
 
   it('owner tem precedência sobre team', async () => {

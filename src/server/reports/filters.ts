@@ -17,12 +17,21 @@ import { resolveTeamMemberIdsWithClient } from '@/server/teams'
  * - `custom`: `start` = `from` 00:00 local, `end` = `to` 23:59:59.999 local (inclusivo).
  *   Se `from`/`to` ausentes, malformados ou `from > to`, cai para `30d`.
  * - `previousPeriod`: mesmo tamanho em ms, terminando 1ms antes de `period.start`.
+ * - equipe sem membros → `ownerIds = NO_MATCH_OWNER_IDS` (nil UUID) para o filtro falhar fechado.
  */
 
 export type RawReportSearchParams = Record<string, string | string[] | undefined>
 
 const DAY_MS = 86_400_000
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * Sentinela para "equipe sem membros": nil UUID. `owner_id` é coluna `uuid`, então
+ * um sentinela textual (`'__none__'`) faz o PostgREST devolver 400 no `.in('owner_id', ...)`.
+ * O nil UUID é sintaxe válida e nunca casa um id real (`gen_random_uuid()`) — o filtro
+ * continua "fechado".
+ */
+const NO_MATCH_OWNER_IDS = ['00000000-0000-0000-0000-000000000000']
 
 function first(value: string | string[] | undefined): string | undefined {
   if (Array.isArray(value)) return value[0]
@@ -120,7 +129,7 @@ export async function resolveReportFilters(
     ownerIds = [ownerParam]
   } else if (teamParam) {
     const memberIds = await resolveTeamMemberIdsWithClient(supabase, teamParam)
-    ownerIds = memberIds.length > 0 ? memberIds : ['__none__']
+    ownerIds = memberIds.length > 0 ? memberIds : NO_MATCH_OWNER_IDS
   }
 
   return { period, previousPeriod, ownerIds, pipelineId, orgWide: true }
