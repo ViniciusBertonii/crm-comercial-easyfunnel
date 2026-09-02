@@ -10,3 +10,19 @@ export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
 export function unreadCount(list: { is_read: boolean }[]): number {
   return list.filter((n) => !n.is_read).length
 }
+
+type NotificationLinkType = 'lead' | 'contact' | 'company' | 'deal'
+
+const RECORD_ROUTE_BY_TYPE: Record<NotificationLinkType, string> = {
+  lead: '/leads', contact: '/contacts', company: '/companies', deal: '/deals',
+}
+
+export function resolveNotificationHref(
+  n: { type: string; link_record_type: string | null; link_record_id: string | null },
+): string | null {
+  if (n.link_record_type && n.link_record_id) {
+    return `${RECORD_ROUTE_BY_TYPE[n.link_record_type as NotificationLinkType]}/${n.link_record_id}`
+  }
+  if (n.type === 'task_due') return '/tasks'
+  return null
+}

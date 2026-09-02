@@ -1,9 +1,11 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NotificationsList } from '@/components/notifications/notifications-list'
 import * as notificationsActions from '@/server/notifications.actions'
 
+const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: pushMock }) }))
 vi.mock('@/server/notifications.actions', () => ({
   markNotificationRead: vi.fn().mockResolvedValue({ ok: true, data: null }),
   markAllNotificationsRead: vi.fn().mockResolvedValue({ ok: true, data: null }),
@@ -15,6 +17,8 @@ const notifications = [
 ] as never
 
 describe('<NotificationsList>', () => {
+  beforeEach(() => pushMock.mockClear())
+
   it('lista todas por padrão e filtra só não lidas ao marcar o checkbox', async () => {
     render(<NotificationsList initialNotifications={notifications} />)
     expect(screen.getByText('Tarefa vencendo')).toBeInTheDocument()
@@ -30,5 +34,12 @@ describe('<NotificationsList>', () => {
     await userEvent.click(screen.getByRole('button', { name: /marcar como lida/i }))
     expect(notificationsActions.markNotificationRead).toHaveBeenCalledWith('n1')
     expect(screen.queryByRole('button', { name: /marcar como lida/i })).not.toBeInTheDocument()
+  })
+
+  it('clicar no título de uma notificação com link navega pro registro e marca como lida', async () => {
+    render(<NotificationsList initialNotifications={notifications} />)
+    await userEvent.click(screen.getByText('Lead quente'))
+    expect(pushMock).toHaveBeenCalledWith('/leads/l1')
+    expect(notificationsActions.markNotificationRead).toHaveBeenCalledWith('n2')
   })
 })

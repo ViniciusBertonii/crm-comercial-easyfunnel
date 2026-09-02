@@ -1,10 +1,11 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Header } from '@/components/layout/header'
 import * as notificationsActions from '@/server/notifications.actions'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: pushMock }) }))
 vi.mock('@/server/search.actions', () => ({ searchEntities: vi.fn().mockResolvedValue({ ok: true, data: [] }) }))
 vi.mock('@/server/notifications.actions', () => ({
   markNotificationRead: vi.fn().mockResolvedValue({ ok: true, data: null }),
@@ -17,6 +18,8 @@ const notifications = [
 ] as never
 
 describe('Header — notificações', () => {
+  beforeEach(() => pushMock.mockClear())
+
   it('mostra o contador de não lidas e lista os títulos', async () => {
     render(<Header userEmail="ana@empresa.com" organizationName="Org" organizationId="org-1" initialNotifications={notifications} />)
     expect(screen.getByText('1')).toBeInTheDocument() // badge de contagem
@@ -43,5 +46,19 @@ describe('Header — notificações', () => {
   it('usa initialUnreadCount (contagem real) em vez de derivar da lista truncada', () => {
     render(<Header userEmail="ana@empresa.com" organizationName="Org" organizationId="org-1" initialNotifications={notifications} initialUnreadCount={12} />)
     expect(screen.getByText('12')).toBeInTheDocument()
+  })
+
+  it('clicar numa notificação com link_record_type navega pro registro', async () => {
+    render(<Header userEmail="ana@empresa.com" organizationName="Org" organizationId="org-1" initialNotifications={notifications} />)
+    await userEvent.click(screen.getByLabelText(/notificações/i))
+    await userEvent.click(screen.getByText('Lead quente'))
+    expect(pushMock).toHaveBeenCalledWith('/leads/l1')
+  })
+
+  it('clicar numa notificação task_due sem link navega pra /tasks', async () => {
+    render(<Header userEmail="ana@empresa.com" organizationName="Org" organizationId="org-1" initialNotifications={notifications} />)
+    await userEvent.click(screen.getByLabelText(/notificações/i))
+    await userEvent.click(screen.getByText('Tarefa vencendo'))
+    expect(pushMock).toHaveBeenCalledWith('/tasks')
   })
 })

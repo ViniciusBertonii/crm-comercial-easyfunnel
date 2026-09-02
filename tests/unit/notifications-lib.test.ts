@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { NOTIFICATION_LABELS, unreadCount } from '@/lib/notifications'
+import { NOTIFICATION_LABELS, unreadCount, resolveNotificationHref } from '@/lib/notifications'
 
 describe('NOTIFICATION_LABELS', () => {
   it('tem rótulo em português para os quatro tipos', () => {
@@ -18,5 +18,20 @@ describe('unreadCount', () => {
 
   it('lista vazia devolve zero', () => {
     expect(unreadCount([])).toBe(0)
+  })
+})
+
+describe('resolveNotificationHref', () => {
+  it('linka pro registro quando link_record_type/id estão presentes', () => {
+    expect(resolveNotificationHref({ type: 'automation_alert', link_record_type: 'deal', link_record_id: 'd1' })).toBe('/deals/d1')
+    expect(resolveNotificationHref({ type: 'automation_alert', link_record_type: 'lead', link_record_id: 'l1' })).toBe('/leads/l1')
+  })
+
+  it('linka pra /tasks quando é task_due sem link_record_type', () => {
+    expect(resolveNotificationHref({ type: 'task_due', link_record_type: null, link_record_id: null })).toBe('/tasks')
+  })
+
+  it('sem link_record_type nem task_due, não linka', () => {
+    expect(resolveNotificationHref({ type: 'automation_failed', link_record_type: null, link_record_id: null })).toBeNull()
   })
 })

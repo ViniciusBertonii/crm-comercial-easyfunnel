@@ -1,11 +1,13 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { markNotificationRead, markAllNotificationsRead } from '@/server/notifications.actions'
-import { NOTIFICATION_LABELS, type NotificationType } from '@/lib/notifications'
+import { NOTIFICATION_LABELS, resolveNotificationHref, type NotificationType } from '@/lib/notifications'
 import type { NotificationRow } from '@/server/notifications'
 
 export function NotificationsList({ initialNotifications }: { initialNotifications: NotificationRow[] }) {
+  const router = useRouter()
   const [notifications, setNotifications] = useState(initialNotifications)
   const [onlyUnread, setOnlyUnread] = useState(false)
   const visible = onlyUnread ? notifications.filter((n) => !n.is_read) : notifications
@@ -18,6 +20,12 @@ export function NotificationsList({ initialNotifications }: { initialNotificatio
   async function handleMarkAllRead() {
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
     await markAllNotificationsRead()
+  }
+
+  async function handleNotificationClick(n: NotificationRow) {
+    await handleMarkRead(n.id)
+    const href = resolveNotificationHref(n)
+    if (href) router.push(href)
   }
 
   return (
@@ -40,12 +48,12 @@ export function NotificationsList({ initialNotifications }: { initialNotificatio
         <ul className="divide-y divide-gray-100">
           {visible.map((n) => (
             <li key={n.id} className="flex items-center justify-between py-3">
-              <div>
+              <button type="button" onClick={() => handleNotificationClick(n)} className="text-left">
                 <p className={n.is_read ? 'text-sm text-gray-500' : 'text-sm font-medium text-gray-900'}>{n.title}</p>
                 <p className="text-xs text-gray-400">
                   {NOTIFICATION_LABELS[n.type as NotificationType]} · {new Date(n.created_at).toLocaleString('pt-BR')}
                 </p>
-              </div>
+              </button>
               {!n.is_read && (
                 <button type="button" onClick={() => handleMarkRead(n.id)} className="text-xs text-accent hover:underline">
                   Marcar como lida

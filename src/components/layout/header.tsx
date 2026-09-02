@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Bell, Plus, Search } from 'lucide-react'
 import { searchEntities, type SearchResult } from '@/server/search.actions'
 import { markNotificationRead, markAllNotificationsRead } from '@/server/notifications.actions'
-import { unreadCount } from '@/lib/notifications'
+import { unreadCount, resolveNotificationHref } from '@/lib/notifications'
 import type { NotificationRow } from '@/server/notifications'
 
 const CREATE_OPTIONS = [
@@ -50,6 +50,12 @@ export function Header({
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
     setUnread(0)
     await markAllNotificationsRead()
+  }
+
+  async function handleNotificationClick(n: NotificationRow) {
+    await handleMarkRead(n.id)
+    const href = resolveNotificationHref(n)
+    if (href) router.push(href)
   }
 
   async function handleQueryChange(value: string) {
@@ -147,7 +153,7 @@ export function Header({
                   {notifications.slice(0, 10).map((n) => (
                     <li key={n.id}>
                       <button
-                        type="button" onClick={() => handleMarkRead(n.id)}
+                        type="button" onClick={() => handleNotificationClick(n)}
                         className={`block w-full rounded px-2 py-1.5 text-left text-sm hover:bg-gray-50 ${n.is_read ? 'text-gray-400' : 'font-medium text-gray-900'}`}
                       >
                         {n.title}
