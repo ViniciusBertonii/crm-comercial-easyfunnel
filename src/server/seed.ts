@@ -17,6 +17,11 @@ const DEFAULT_STAGES = [
   'Proposta enviada', 'Negociação', 'Fechado ganho', 'Fechado perdido',
 ]
 
+// Posições 0..5 (etapas "open") ganham probabilidade crescente; won/lost são fixas.
+const STAGE_PROBABILITY_BY_INDEX: Record<number, number> = {
+  0: 10, 1: 25, 2: 45, 3: 60, 4: 75, 5: 90, 6: 100, 7: 0,
+}
+
 export async function runSeed(admin: SupabaseClient<Database>) {
   const { data: existingOrg } = await admin
     .from('organizations')
@@ -25,6 +30,11 @@ export async function runSeed(admin: SupabaseClient<Database>) {
     .maybeSingle()
 
   if (existingOrg) {
+    // Org de demo já existe (rodadas anteriores do seed, antes da Fase 7, ou uma
+    // segunda chamada). As entidades da Fase 7 (equipes, probabilidade por etapa,
+    // negócios históricos, metas) são adicionadas aqui de forma idempotente —
+    // cada passo confere o que já existe antes de inserir.
+    await ensureFase7Demo(admin, existingOrg.id)
     return { organizationId: existingOrg.id, created: false }
   }
 
@@ -268,5 +278,317 @@ export async function runSeed(admin: SupabaseClient<Database>) {
     }
   }
 
+  await ensureFase7Demo(admin, organization.id)
+
   return { organizationId: organization.id, created: true }
+}
+
+// ---------------------------------------------------------------------------
+// Fase 7 (Relatórios): equipes, probabilidade por etapa, negócios históricos
+// (com deal_stage_history rico para ~4 deals) e metas de demonstração.
+//
+// Chamada tanto na criação da org quanto quando a org já existe (backfill) —
+// por isso cada passo é "check-then-insert": confere o que já está lá antes
+// de escrever, para poder rodar várias vezes sem duplicar nada.
+// ---------------------------------------------------------------------------
+
+const DEMO_TEAMS: { name: string; memberEmails: string[] }[] = [
+  { name: 'SDR', memberEmails: ['juliana.alves@steelfit.demo'] },
+  { name: 'Closers', memberEmails: ['thiago.lima@steelfit.demo', 'bianca.rocha@steelfit.demo'] },
+]
+
+const EXTRA_LOSS_REASON_LABELS = ['Sem orçamento no momento', 'Escolheu concorrente']
+
+const EXTRA_CONTACTS: { name: string; email: string; phone: string }[] = [
+  { name: 'Fernanda Costa', email: 'fernanda.costa@exemplo.com', phone: '+55 41 99333-1122' },
+  { name: 'Gustavo Ramos', email: 'gustavo.ramos@exemplo.com', phone: '+55 41 99222-3344' },
+  { name: 'Larissa Tavares', email: 'larissa.tavares@exemplo.com', phone: '+55 41 99111-5566' },
+  { name: 'Bruno Azevedo', email: 'bruno.azevedo@exemplo.com', phone: '+55 41 99888-7788' },
+  { name: 'Camila Duarte', email: 'camila.duarte@exemplo.com', phone: '+55 41 99777-9900' },
+  { name: 'Diego Martins', email: 'diego.martins@exemplo.com', phone: '+55 41 99666-1234' },
+]
+
+const DEAL_SOURCES: (string | null)[] = ['Instagram', 'Indicação', 'Site', 'Google Ads', null]
+
+async function ensureFase7Demo(admin: SupabaseClient<Database>, organizationId: string) {
+  const day = 86_400_000
+  const now = Date.now()
+
+  const { data: demoProfiles, error: demoProfilesError } = await admin
+    .from('profiles')
+    .select('id, email')
+    .in('email', DEMO_USERS.map((u) => u.email))
+  if (demoProfilesError) throw demoProfilesError
+
+  const userIdsByEmail: Record<string, string> = Object.fromEntries(
+    (demoProfiles ?? []).map((p) => [p.email, p.id])
+  )
+  const juliana = userIdsByEmail['juliana.alves@steelfit.demo']
+  const thiago = userIdsByEmail['thiago.lima@steelfit.demo']
+  const bianca = userIdsByEmail['bianca.rocha@steelfit.demo']
+  const carla = userIdsByEmail['carla.mendes@steelfit.demo']
+
+  const { data: pipeline, error: pipelineError } = await admin
+    .from('pipelines').select('id').eq('organization_id', organizationId).limit(1).single()
+  if (pipelineError) throw pipelineError
+
+  const { data: stages, error: stagesError } = await admin
+    .from('pipeline_stages').select('id, name, position, stage_type, probability').eq('pipeline_id', pipeline.id)
+  if (stagesError) throw stagesError
+  const stageByName = Object.fromEntries(stages!.map((s) => [s.name, s]))
+
+  // --- Probabilidade por etapa -------------------------------------------------
+  for (const stage of stages!) {
+    const target = STAGE_PROBABILITY_BY_INDEX[stage.position]
+    if (target === undefined || stage.probability === target) continue
+    const { error } = await admin.from('pipeline_stages').update({ probability: target }).eq('id', stage.id)
+    if (error) throw error
+  }
+
+  // --- Equipes -------------------------------------------------------------
+  const { data: existingTeams, error: existingTeamsError } = await admin
+    .from('teams').select('id, name').eq('organization_id', organizationId)
+  if (existingTeamsError) throw existingTeamsError
+  const teamIdByName: Record<string, string> = Object.fromEntries((existingTeams ?? []).map((t) => [t.name, t.id]))
+
+  for (const team of DEMO_TEAMS) {
+    let teamId = teamIdByName[team.name]
+    if (!teamId) {
+      const { data: createdTeam, error: teamError } = await admin
+        .from('teams').insert({ organization_id: organizationId, name: team.name }).select().single()
+      if (teamError) throw teamError
+      teamId = createdTeam!.id
+      teamIdByName[team.name] = teamId
+    }
+
+    const { data: existingMembers, error: existingMembersError } = await admin
+      .from('team_members').select('user_id').eq('team_id', teamId)
+    if (existingMembersError) throw existingMembersError
+    const existingMemberIds = new Set((existingMembers ?? []).map((m) => m.user_id))
+
+    for (const email of team.memberEmails) {
+      const userId = userIdsByEmail[email]
+      if (!userId || existingMemberIds.has(userId)) continue
+      const { error: memberError } = await admin.from('team_members').insert({ team_id: teamId, user_id: userId })
+      if (memberError) throw memberError
+    }
+  }
+
+  // --- Motivos de perda extras -----------------------------------------------
+  const { data: existingLossReasons, error: existingLossReasonsError } = await admin
+    .from('loss_reasons').select('id, label').eq('organization_id', organizationId)
+  if (existingLossReasonsError) throw existingLossReasonsError
+  const lossReasonIdByLabel: Record<string, string> = Object.fromEntries((existingLossReasons ?? []).map((l) => [l.label, l.id]))
+
+  for (const label of EXTRA_LOSS_REASON_LABELS) {
+    if (lossReasonIdByLabel[label]) continue
+    const { data: created, error } = await admin
+      .from('loss_reasons').insert({ organization_id: organizationId, label }).select().single()
+    if (error) throw error
+    lossReasonIdByLabel[label] = created!.id
+  }
+  const primeiroMotivoPerda = (existingLossReasons ?? [])[0]?.id ?? Object.values(lossReasonIdByLabel)[0]
+
+  // --- Contatos extras (para os negócios históricos) --------------------------
+  const { data: existingContacts, error: existingContactsError } = await admin
+    .from('contacts').select('id, email').eq('organization_id', organizationId)
+  if (existingContactsError) throw existingContactsError
+  const contactIdByEmail: Record<string, string> = Object.fromEntries(
+    (existingContacts ?? []).filter((c) => c.email).map((c) => [c.email as string, c.id])
+  )
+
+  const owners = [juliana, thiago, bianca]
+  for (let i = 0; i < EXTRA_CONTACTS.length; i++) {
+    const c = EXTRA_CONTACTS[i]
+    if (contactIdByEmail[c.email]) continue
+    const { data: created, error } = await admin.from('contacts').insert({
+      organization_id: organizationId, name: c.name, email: c.email, phone: c.phone,
+      owner_id: owners[i % owners.length],
+    }).select().single()
+    if (error) throw error
+    contactIdByEmail[c.email] = created!.id
+  }
+
+  // --- Negócios históricos ------------------------------------------------
+  // Espalhados nos últimos 90 dias; ~4 com histórico de etapas rico
+  // (deal_stage_history com múltiplas transições), o resto com uma etapa
+  // final única (o trigger de deals já cria a linha de histórico aberta).
+  type HistoricalDealPlan = {
+    title: string
+    finalStageName: string
+    ownerId: string
+    contactEmail: string
+    value: number
+    source: string | null
+    createdDaysAgo: number
+    closedDaysAgo?: number
+    expectedCloseInDays?: number
+    probability?: number
+    lossLabel?: string
+    richHistory?: { stageName: string; daysAgo: number }[]
+  }
+
+  const historicalDeals: HistoricalDealPlan[] = [
+    {
+      title: 'Fit Express — franquia bairro novo', finalStageName: 'Fechado ganho', ownerId: juliana,
+      contactEmail: EXTRA_CONTACTS[0].email, value: 9800, source: 'Indicação', createdDaysAgo: 58, closedDaysAgo: 5,
+      richHistory: [
+        { stageName: 'Novo Lead', daysAgo: 58 },
+        { stageName: 'Contato realizado', daysAgo: 50 },
+        { stageName: 'Qualificado', daysAgo: 40 },
+        { stageName: 'Reunião agendada', daysAgo: 28 },
+        { stageName: 'Proposta enviada', daysAgo: 18 },
+        { stageName: 'Negociação', daysAgo: 10 },
+        { stageName: 'Fechado ganho', daysAgo: 5 },
+      ],
+    },
+    {
+      title: 'Corpo em Forma — plano corporativo', finalStageName: 'Fechado ganho', ownerId: thiago,
+      contactEmail: EXTRA_CONTACTS[1].email, value: 15200, source: 'Site', createdDaysAgo: 45, closedDaysAgo: 3,
+      richHistory: [
+        { stageName: 'Novo Lead', daysAgo: 45 },
+        { stageName: 'Qualificado', daysAgo: 35 },
+        { stageName: 'Proposta enviada', daysAgo: 15 },
+        { stageName: 'Fechado ganho', daysAgo: 3 },
+      ],
+    },
+    {
+      title: 'Vida Ativa — turma matinal', finalStageName: 'Fechado perdido', ownerId: bianca,
+      contactEmail: EXTRA_CONTACTS[2].email, value: 5400, source: 'Google Ads', createdDaysAgo: 40, closedDaysAgo: 12,
+      lossLabel: 'Sem orçamento no momento',
+      richHistory: [
+        { stageName: 'Novo Lead', daysAgo: 40 },
+        { stageName: 'Contato realizado', daysAgo: 32 },
+        { stageName: 'Qualificado', daysAgo: 25 },
+        { stageName: 'Fechado perdido', daysAgo: 12 },
+      ],
+    },
+    {
+      title: 'Ritmo Livre — matrícula família', finalStageName: 'Negociação', ownerId: juliana,
+      contactEmail: EXTRA_CONTACTS[3].email, value: 7300, source: 'Instagram', createdDaysAgo: 30,
+      expectedCloseInDays: 10, probability: 60,
+      richHistory: [
+        { stageName: 'Novo Lead', daysAgo: 30 },
+        { stageName: 'Qualificado', daysAgo: 20 },
+        { stageName: 'Negociação', daysAgo: 8 },
+      ],
+    },
+    { title: 'Move Studio — plano trimestral', finalStageName: 'Fechado ganho', ownerId: thiago, contactEmail: EXTRA_CONTACTS[4].email, value: 4200, source: 'Indicação', createdDaysAgo: 70, closedDaysAgo: 60 },
+    { title: 'Energia Total — combo duplo', finalStageName: 'Fechado ganho', ownerId: bianca, contactEmail: EXTRA_CONTACTS[5].email, value: 8900, source: null, createdDaysAgo: 80, closedDaysAgo: 70 },
+    { title: 'Pulso Fitness — proposta recusada', finalStageName: 'Fechado perdido', ownerId: juliana, contactEmail: EXTRA_CONTACTS[0].email, value: 3600, source: 'Site', createdDaysAgo: 65, closedDaysAgo: 55, lossLabel: 'Escolheu concorrente' },
+    { title: 'Grupo Vitalis — plano família', finalStageName: 'Proposta enviada', ownerId: thiago, contactEmail: EXTRA_CONTACTS[1].email, value: 6100, source: 'Google Ads', createdDaysAgo: 20, expectedCloseInDays: 15, probability: 75 },
+    { title: 'Núcleo Saúde — expansão unidade', finalStageName: 'Reunião agendada', ownerId: bianca, contactEmail: EXTRA_CONTACTS[2].email, value: 11000, source: 'Indicação', createdDaysAgo: 14, expectedCloseInDays: 20, probability: 60 },
+    { title: 'Foco Total — reativação', finalStageName: 'Contato realizado', ownerId: juliana, contactEmail: EXTRA_CONTACTS[3].email, value: 2900, source: null, createdDaysAgo: 6, expectedCloseInDays: 25, probability: 25 },
+  ]
+
+  const { data: existingDeals, error: existingDealsError } = await admin
+    .from('deals').select('id, title').eq('organization_id', organizationId)
+  if (existingDealsError) throw existingDealsError
+  const existingDealTitles = new Set((existingDeals ?? []).map((d) => d.title))
+
+  for (const plan of historicalDeals) {
+    if (existingDealTitles.has(plan.title)) continue
+    const finalStage = stageByName[plan.finalStageName]
+    const createdAt = new Date(now - plan.createdDaysAgo * day).toISOString()
+    const closedAt = plan.closedDaysAgo !== undefined ? new Date(now - plan.closedDaysAgo * day).toISOString() : null
+    const expectedCloseDate = plan.expectedCloseInDays !== undefined
+      ? new Date(now + plan.expectedCloseInDays * day).toISOString().slice(0, 10)
+      : null
+    const lossReasonId = finalStage.stage_type === 'lost'
+      ? (plan.lossLabel ? lossReasonIdByLabel[plan.lossLabel] : primeiroMotivoPerda)
+      : null
+
+    const { data: deal, error: dealError } = await admin.from('deals').insert({
+      organization_id: organizationId, title: plan.title, pipeline_id: pipeline.id, stage_id: finalStage.id,
+      contact_id: contactIdByEmail[plan.contactEmail], owner_id: plan.ownerId, value: plan.value,
+      source: plan.source, created_at: createdAt,
+      stage_entered_at: closedAt ?? createdAt,
+      closed_at: closedAt,
+      expected_close_date: expectedCloseDate,
+      probability: plan.probability ?? null,
+      loss_reason_id: lossReasonId,
+    }).select().single()
+    if (dealError) throw dealError
+
+    if (plan.richHistory && plan.richHistory.length > 0) {
+      // O trigger de deals já criou uma linha aberta em deal_stage_history no INSERT
+      // acima (entered_at = created_at, left_at null). Substituímos por uma cadeia
+      // limpa cobrindo toda a progressão real de etapas do negócio.
+      const { error: deleteHistoryError } = await admin
+        .from('deal_stage_history').delete().eq('deal_id', deal!.id)
+      if (deleteHistoryError) throw deleteHistoryError
+
+      const rows = plan.richHistory.map((step, index) => {
+        const stage = stageByName[step.stageName]
+        const enteredAt = new Date(now - step.daysAgo * day).toISOString()
+        const next = plan.richHistory![index + 1]
+        // Intermediária: sai quando entra na próxima etapa da cadeia. Última etapa:
+        // fica aberta (left_at null), exceto se o negócio fechou (won/lost) — aí
+        // sai em closedAt, igual a um deal comum que acabou de fechar.
+        const leftAt = next ? new Date(now - next.daysAgo * day).toISOString() : closedAt
+        return {
+          organization_id: organizationId, deal_id: deal!.id, stage_id: stage.id,
+          stage_type: stage.stage_type, entered_at: enteredAt, left_at: leftAt,
+        }
+      })
+      const { error: insertHistoryError } = await admin.from('deal_stage_history').insert(rows)
+      if (insertHistoryError) throw insertHistoryError
+    }
+  }
+
+  // --- Metas de demonstração -------------------------------------------------
+  const nowDate = new Date()
+  const y = nowDate.getUTCFullYear()
+  const m = nowDate.getUTCMonth()
+  const iso = (d: Date) => d.toISOString().slice(0, 10)
+  const quarterStartMonth = Math.floor(m / 3) * 3
+  const quarterStart = iso(new Date(Date.UTC(y, quarterStartMonth, 1)))
+  const quarterEnd = iso(new Date(Date.UTC(y, quarterStartMonth + 3, 0)))
+  const monthStart = iso(new Date(Date.UTC(y, m, 1)))
+  const monthEnd = iso(new Date(Date.UTC(y, m + 1, 0)))
+  const lastMonthStart = iso(new Date(Date.UTC(y, m - 1, 1)))
+  const lastMonthEnd = iso(new Date(Date.UTC(y, m, 0)))
+
+  const { data: wonDeals, error: wonDealsError } = await admin
+    .from('deals').select('value').eq('organization_id', organizationId).eq('stage_id', stageByName['Fechado ganho'].id)
+  if (wonDealsError) throw wonDealsError
+  const wonRevenue = (wonDeals ?? []).reduce((sum, d) => sum + Number(d.value ?? 0), 0)
+  const revenueGoalTarget = Math.max(Math.round(wonRevenue * 1.3), 1000)
+
+  const closersTeamId = teamIdByName['Closers']
+
+  type GoalPlan = {
+    metric: Database['public']['Enums']['goal_metric']
+    targetValue: number
+    periodStart: string
+    periodEnd: string
+    scopeType: 'organization' | 'team' | 'user'
+    teamId?: string
+    userId?: string
+  }
+
+  const goalPlans: GoalPlan[] = [
+    { metric: 'revenue_won', targetValue: revenueGoalTarget, periodStart: quarterStart, periodEnd: quarterEnd, scopeType: 'organization' },
+    { metric: 'deals_won', targetValue: 5, periodStart: monthStart, periodEnd: monthEnd, scopeType: 'team', teamId: closersTeamId },
+    { metric: 'meetings_held', targetValue: 8, periodStart: monthStart, periodEnd: monthEnd, scopeType: 'user', userId: juliana },
+    { metric: 'activities_logged', targetValue: 20, periodStart: lastMonthStart, periodEnd: lastMonthEnd, scopeType: 'organization' },
+  ]
+
+  const { data: existingGoals, error: existingGoalsError } = await admin
+    .from('goals').select('metric, scope_type, period_start').eq('organization_id', organizationId)
+  if (existingGoalsError) throw existingGoalsError
+  const existingGoalKeys = new Set((existingGoals ?? []).map((g) => `${g.metric}|${g.scope_type}|${g.period_start}`))
+
+  for (const g of goalPlans) {
+    const key = `${g.metric}|${g.scopeType}|${g.periodStart}`
+    if (existingGoalKeys.has(key)) continue
+    if (g.scopeType === 'team' && !g.teamId) continue
+    if (g.scopeType === 'user' && !g.userId) continue
+    const { error: goalError } = await admin.from('goals').insert({
+      organization_id: organizationId, metric: g.metric, target_value: g.targetValue,
+      period_start: g.periodStart, period_end: g.periodEnd, scope_type: g.scopeType,
+      team_id: g.teamId ?? null, user_id: g.userId ?? null, created_by: carla,
+    })
+    if (goalError) throw goalError
+  }
 }
