@@ -808,6 +808,64 @@ export type Database = {
           },
         ]
       }
+      deal_stage_history: {
+        Row: {
+          created_at: string
+          deal_id: string
+          duration_seconds: number | null
+          entered_at: string
+          id: string
+          left_at: string | null
+          organization_id: string
+          stage_id: string
+          stage_type: Database["public"]["Enums"]["pipeline_stage_type"]
+        }
+        Insert: {
+          created_at?: string
+          deal_id: string
+          duration_seconds?: number | null
+          entered_at: string
+          id?: string
+          left_at?: string | null
+          organization_id: string
+          stage_id: string
+          stage_type: Database["public"]["Enums"]["pipeline_stage_type"]
+        }
+        Update: {
+          created_at?: string
+          deal_id?: string
+          duration_seconds?: number | null
+          entered_at?: string
+          id?: string
+          left_at?: string | null
+          organization_id?: string
+          stage_id?: string
+          stage_type?: Database["public"]["Enums"]["pipeline_stage_type"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deal_stage_history_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_stage_history_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_stage_history_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "pipeline_stages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       deal_tags: {
         Row: {
           deal_id: string
