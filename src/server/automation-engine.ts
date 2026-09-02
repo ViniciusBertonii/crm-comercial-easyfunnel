@@ -6,6 +6,16 @@ import { resolveTeamMemberIdsWithClient } from '@/server/teams'
 
 type AutomationRow = Database['public']['Tables']['automations']['Row']
 
+// Válvula de segurança de tamanho pra query de jobs já existentes de uma
+// automação (ver comentário em enqueueDealIdleJobs). Não é um filtro de
+// recência: um job precisa continuar valendo pra dedup enquanto o
+// stage_entered_at do deal correspondente não mudar, não importa a idade do
+// job — um deal pode ficar parado por muito tempo (é justamente o caso que
+// esse tipo de automação existe pra tratar), então descartar jobs "antigos"
+// por created_at arriscaria reprocessar um deal preso há muito tempo e criar
+// um automation_jobs duplicado.
+const EXISTING_JOBS_FETCH_CAP = 5000
+
 export async function enqueueDealIdleJobs(
   supabase: SupabaseClient<Database>, options: { batchLimit?: number } = {},
 ): Promise<number> {
@@ -25,30 +35,35 @@ export async function enqueueDealIdleJobs(
 
     const cutoff = new Date(Date.now() - idleDays * 86_400_000).toISOString()
 
-    // Busca (sem paginação) os deals que esta automação já enfileirou, para
-    // excluí-los da query de deals ANTES do LIMIT. Round anterior aplicava essa
-    // exclusão DEPOIS do LIMIT, paginando com um teto (maxPages*batchLimit): uma
-    // vez que o número de deals elegíveis-mas-já-enfileirados passasse desse
-    // teto, toda chamada gastava as páginas inteiras redescobrindo o mesmo
-    // prefixo já deduplicado e nunca alcançava backlog novo — um teto silencioso
-    // e permanente. Excluindo antes do LIMIT, a query sempre opera sobre
-    // "elegível E ainda não enfileirado" e não existe mais teto.
+    // Busca os deals que esta automação já enfileirou, para excluí-los da query
+    // de deals ANTES do LIMIT. Round anterior aplicava essa exclusão DEPOIS do
+    // LIMIT, paginando com um teto (maxPages*batchLimit): uma vez que o número
+    // de deals elegíveis-mas-já-enfileirados passasse desse teto, toda chamada
+    // gastava as páginas inteiras redescobrindo o mesmo prefixo já deduplicado
+    // e nunca alcançava backlog novo — um teto silencioso e permanente.
+    // Excluindo antes do LIMIT, a query sempre opera sobre "elegível E ainda
+    // não enfileirado" e não existe mais teto de progresso.
     //
-    // Trade-off aceito (documentado no relatório da task): a exclusão é por
-    // record_id, não pela chave composta record_id+stage_entered_at usada no
-    // dedup final — um deal que já teve QUALQUER job desta automação deixa de
-    // ser candidato, mesmo que stage_entered_at tenha mudado (reentrada em
-    // estágio) desde então. É um comportamento mais raro que o teto que
-    // substitui, sem cobertura de teste hoje. O check de chave composta abaixo
-    // continua rodando como rede de segurança redundante contra corrida entre
-    // esta leitura e o insert.
-    const { data: existingJobs } = await supabase
+    // A query em si é limitada por EXISTING_JOBS_FETCH_CAP (não por
+    // created_at — ver comentário da constante). Se der erro OU se o
+    // resultado bater no cap (não temos garantia de ter visto TODOS os jobs
+    // dessa automação), pulamos a automação neste ciclo em vez de prosseguir
+    // com um conjunto de exclusão incompleto: é melhor não enfileirar nada
+    // dela agora do que arriscar inserir um automation_jobs duplicado com
+    // dedup incompleto (pior que o teto que este mecanismo substituiu).
+    const { data: existingJobs, error: existingJobsError } = await supabase
       .from('automation_jobs')
-      .select('record_id, trigger_payload')
+      .select('record_id')
       .eq('automation_id', automation.id)
-    const existingKeys = new Set(
-      (existingJobs ?? []).map((j) => `${j.record_id}:${(j.trigger_payload as { stage_entered_at?: string } | null)?.stage_entered_at}`)
-    )
+      .limit(EXISTING_JOBS_FETCH_CAP)
+    if (existingJobsError) {
+      console.error(`[enqueueDealIdleJobs] falha ao carregar jobs existentes da automação ${automation.id}, pulando este ciclo:`, existingJobsError)
+      continue
+    }
+    if ((existingJobs ?? []).length >= EXISTING_JOBS_FETCH_CAP) {
+      console.error(`[enqueueDealIdleJobs] automação ${automation.id} tem ${EXISTING_JOBS_FETCH_CAP}+ jobs; dedup incompleto, pulando este ciclo.`)
+      continue
+    }
     const alreadyQueuedDealIds = [...new Set((existingJobs ?? []).map((j) => j.record_id))]
 
     let dealsQuery = supabase
@@ -64,17 +79,17 @@ export async function enqueueDealIdleJobs(
     const { data: deals } = await dealsQuery
     if (!deals || deals.length === 0) continue
 
-    const toInsert = deals
-      .filter((deal) => !existingKeys.has(`${deal.id}:${deal.stage_entered_at}`))
-      .map((deal) => ({
-        organization_id: automation.organization_id,
-        automation_id: automation.id,
-        record_type: 'deal' as const,
-        record_id: deal.id,
-        trigger_payload: { stage_entered_at: deal.stage_entered_at },
-        root_event_id: crypto.randomUUID(),
-      }))
-    if (toInsert.length === 0) continue
+    // Nenhum filtro extra de dedup aqui: a exclusão acima já garante que
+    // nenhum `deal` retornado tem job existente pra esta automação (dado que
+    // alreadyQueuedDealIds está completo — ver checagem do cap acima).
+    const toInsert = deals.map((deal) => ({
+      organization_id: automation.organization_id,
+      automation_id: automation.id,
+      record_type: 'deal' as const,
+      record_id: deal.id,
+      trigger_payload: { stage_entered_at: deal.stage_entered_at },
+      root_event_id: crypto.randomUUID(),
+    }))
 
     const { data: inserted, error: insertError } = await supabase.from('automation_jobs').insert(toInsert).select('id')
     if (!insertError) enqueued += inserted?.length ?? toInsert.length
