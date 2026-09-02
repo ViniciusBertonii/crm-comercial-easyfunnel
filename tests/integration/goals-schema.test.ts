@@ -43,18 +43,35 @@ describe('goals — RLS + trigger de autorização', () => {
     const { error: vendErr } = await v.from('goals').insert(base)
     expect(vendErr?.message ?? '').toMatch(/administradores e gestores/)
 
+    // admin cria — `admin` cobre `gestor`: o trigger tem um único branch `not in ('admin','gestor')`,
+    // sem lógica específica por papel, então testar com `admin` exercita o mesmo caminho que `gestor`.
     const { data: created, error: adminErr } = await a.from('goals').insert({ ...base, created_by: mA!.user_id }).select().single()
     expect(adminErr).toBeNull()
     expect(created).toBeTruthy()
 
     // check de shape: scope_type user sem user_id
     const { error: shapeErr } = await a.from('goals').insert({ ...base, scope_type: 'user' })
-    expect(shapeErr).not.toBeNull()
+    expect(shapeErr?.message ?? '').toMatch(/goals_scope_shape|violates check/)
 
-    // org B não lê
-    await createConfirmedUser(`goal-b-${s}@teste.local`)
+    // org B: cria org + time próprios
+    const bAdmin = await createConfirmedUser(`goal-b-${s}@teste.local`)
     const b = await signIn(`goal-b-${s}@teste.local`)
-    await createOrganizationWithClient(b, 'Goal Org B')
+    const orgB = await createOrganizationWithClient(b, 'Goal Org B')
+    const { data: teamB } = await b.from('teams').insert({ organization_id: orgB.id, name: 'Closers B' }).select().single()
+
+    // trigger (metade crítica): admin da org A não referencia time da org B
+    const { error: crossTeamErr } = await a.from('goals').insert({
+      ...base, scope_type: 'team' as const, team_id: teamB!.id,
+    })
+    expect(crossTeamErr?.message ?? '').toMatch(/Equipe não pertence/)
+
+    // trigger: admin da org A não referencia usuário que não é membro da org A
+    const { error: crossUserErr } = await a.from('goals').insert({
+      ...base, scope_type: 'user' as const, user_id: bAdmin.id,
+    })
+    expect(crossUserErr?.message ?? '').toMatch(/Usuário não pertence/)
+
+    // org B não lê a meta da org A
     const { data: seenByB } = await b.from('goals').select('id').eq('id', created!.id)
     expect(seenByB).toEqual([])
   }, 20_000)
