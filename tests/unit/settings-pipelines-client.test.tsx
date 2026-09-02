@@ -150,4 +150,45 @@ describe('SettingsPipelinesClient', () => {
     expect(window.confirm).toHaveBeenCalledWith('Excluir este motivo de perda?')
     expect(deleteLossReason).not.toHaveBeenCalled()
   })
+
+  it('editar a probabilidade de uma etapa chama updateStage com o novo valor', async () => {
+    updateStage.mockResolvedValue({ ok: true, data: null })
+    render(<SettingsPipelinesClient {...baseProps} />)
+    const stageItem = screen.getByText('Novo Lead').closest('li')!
+    const input = within(stageItem).getByLabelText(/prob/i)
+    expect(input).toHaveAttribute('type', 'number')
+    expect(input).toHaveAttribute('min', '0')
+    expect(input).toHaveAttribute('max', '100')
+    await userEvent.type(input, '40')
+    await userEvent.tab()
+    await waitFor(() => expect(updateStage).toHaveBeenCalledWith('stage-1', { probability: 40 }))
+  })
+
+  it('limpar o campo de probabilidade envia probability: null', async () => {
+    updateStage.mockResolvedValue({ ok: true, data: null })
+    const props = {
+      ...baseProps,
+      pipelines: [{
+        ...baseProps.pipelines[0],
+        pipeline_stages: baseProps.pipelines[0].pipeline_stages.map((s) =>
+          s.id === 'stage-1' ? { ...s, probability: 30 } : s),
+      }],
+    }
+    render(<SettingsPipelinesClient {...props} />)
+    const stageItem = screen.getByText('Novo Lead').closest('li')!
+    const input = within(stageItem).getByLabelText(/prob/i)
+    await userEvent.clear(input)
+    await userEvent.tab()
+    await waitFor(() => expect(updateStage).toHaveBeenCalledWith('stage-1', { probability: null }))
+  })
+
+  it('sair do campo de probabilidade sem alterar não chama updateStage', async () => {
+    updateStage.mockResolvedValue({ ok: true, data: null })
+    render(<SettingsPipelinesClient {...baseProps} />)
+    const stageItem = screen.getByText('Novo Lead').closest('li')!
+    const input = within(stageItem).getByLabelText(/prob/i)
+    input.focus()
+    await userEvent.tab()
+    expect(updateStage).not.toHaveBeenCalled()
+  })
 })

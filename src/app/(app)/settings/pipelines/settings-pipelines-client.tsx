@@ -7,11 +7,19 @@ import {
 } from '@/server/pipelines.actions'
 import { createLossReason, deleteLossReason } from '@/server/loss-reasons.actions'
 
-type Stage = { id: string; name: string; position: number; stage_type: 'open' | 'won' | 'lost' }
+type Stage = {
+  id: string
+  name: string
+  position: number
+  stage_type: 'open' | 'won' | 'lost'
+  probability?: number | null
+}
 type Pipeline = { id: string; name: string; pipeline_stages: Stage[] }
 type LossReason = { id: string; label: string }
 
 const STAGE_TYPE_LABELS: Record<Stage['stage_type'], string> = { open: 'Aberta', won: 'Ganho', lost: 'Perdido' }
+
+const DEFAULT_PROBABILITY: Record<Stage['stage_type'], number> = { open: 20, won: 100, lost: 0 }
 
 export function SettingsPipelinesClient({
   organizationId, pipelines, lossReasons,
@@ -25,15 +33,23 @@ export function SettingsPipelinesClient({
   const [showNewPipelineForm, setShowNewPipelineForm] = useState(false)
   const [newPipelineName, setNewPipelineName] = useState('')
   const [newStageNames, setNewStageNames] = useState(['Novo Lead', 'Fechado ganho', 'Fechado perdido'])
+  const [newStageProbabilities, setNewStageProbabilities] = useState(['20', '100', '0'])
   const [newLossReasonLabel, setNewLossReasonLabel] = useState('')
+
+  function stageTypeForIndex(index: number, total: number): Stage['stage_type'] {
+    if (index === total - 2) return 'won'
+    if (index === total - 1) return 'lost'
+    return 'open'
+  }
 
   async function handleCreatePipeline(event: React.FormEvent) {
     event.preventDefault()
-    const stages = newStageNames.map((name, index) => ({
-      name,
-      stage_type: index === newStageNames.length - 2 ? ('won' as const)
-        : index === newStageNames.length - 1 ? ('lost' as const) : ('open' as const),
-    }))
+    const stages = newStageNames.map((name, index) => {
+      const stage_type = stageTypeForIndex(index, newStageNames.length)
+      const raw = (newStageProbabilities[index] ?? '').trim()
+      const probability = raw === '' ? null : Number(raw)
+      return { name, stage_type, probability }
+    })
     const result = await createPipeline(organizationId, newPipelineName, stages)
     if (!result.ok) { setActionError(result.message); return }
     setActionError('')
@@ -77,6 +93,21 @@ export function SettingsPipelinesClient({
   async function handleDeleteStage(stageId: string) {
     if (!window.confirm('Excluir esta etapa?')) return
     const result = await deleteStage(stageId)
+    if (!result.ok) { setActionError(result.message); return }
+    setActionError('')
+    router.refresh()
+  }
+
+  async function handleStageProbability(stage: Stage, raw: string) {
+    const trimmed = raw.trim()
+    const next = trimmed === '' ? null : Number(trimmed)
+    const current = stage.probability ?? null
+    if (next === current) return
+    if (next !== null && (Number.isNaN(next) || next < 0 || next > 100)) {
+      setActionError('A probabilidade precisa estar entre 0 e 100.')
+      return
+    }
+    const result = await updateStage(stage.id, { probability: next })
     if (!result.ok) { setActionError(result.message); return }
     setActionError('')
     router.refresh()
@@ -127,12 +158,42 @@ export function SettingsPipelinesClient({
                     onChange={(e) => setNewStageNames((prev) => prev.map((n, i) => (i === index ? e.target.value : n)))}
                     className="flex-1 rounded-md border border-gray-200 px-2 py-1 text-sm"
                   />
-                  <button type="button" onClick={() => setNewStageNames((prev) => prev.filter((_, i) => i !== index))} className="text-xs text-gray-400 hover:text-danger-600">
+                  <label className="flex items-center gap-1 text-xs text-gray-500">
+                    Prob. (%)
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      aria-label={`Prob. (%) — ${name || `etapa ${index + 1}`}`}
+                      value={newStageProbabilities[index] ?? ''}
+                      onChange={(e) => setNewStageProbabilities((prev) => prev.map((p, i) => (i === index ? e.target.value : p)))}
+                      className="w-16 rounded-md border border-gray-200 px-2 py-1 text-sm"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewStageNames((prev) => prev.filter((_, i) => i !== index))
+                      setNewStageProbabilities((prev) => prev.filter((_, i) => i !== index))
+                    }}
+                    className="text-xs text-gray-400 hover:text-danger-600"
+                  >
                     Remover
                   </button>
                 </div>
               ))}
-              <button type="button" onClick={() => setNewStageNames((prev) => [...prev.slice(0, -2), 'Nova etapa', ...prev.slice(-2)])} className="text-xs font-medium text-accent hover:text-accent-hover">
+              <button
+                type="button"
+                onClick={() => {
+                  setNewStageNames((prev) => [...prev.slice(0, -2), 'Nova etapa', ...prev.slice(-2)])
+                  setNewStageProbabilities((prev) => [
+                    ...prev.slice(0, -2),
+                    String(DEFAULT_PROBABILITY.open),
+                    ...prev.slice(-2),
+                  ])
+                }}
+                className="text-xs font-medium text-accent hover:text-accent-hover"
+              >
                 + Adicionar etapa aberta
               </button>
             </div>
@@ -153,13 +214,29 @@ export function SettingsPipelinesClient({
               </div>
               <ul className="divide-y divide-gray-100">
                 {[...pipeline.pipeline_stages].sort((a, b) => a.position - b.position).map((stage) => (
-                  <li key={stage.id} className="flex items-center justify-between py-1.5 text-sm">
+                  <li key={stage.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
                     <span>{stage.name} <span className="text-xs text-gray-400">({STAGE_TYPE_LABELS[stage.stage_type]})</span></span>
-                    {stage.stage_type === 'open' && (
-                      <button type="button" onClick={() => handleDeleteStage(stage.id)} className="text-xs text-gray-400 hover:text-danger-600">
-                        Excluir
-                      </button>
-                    )}
+                    <div className="flex items-center gap-3">
+                      <label className="flex items-center gap-1 text-xs text-gray-500">
+                        Prob. (%)
+                        <input
+                          key={`prob-${stage.id}-${stage.probability ?? ''}`}
+                          type="number"
+                          min={0}
+                          max={100}
+                          aria-label={`Prob. (%) — ${stage.name}`}
+                          defaultValue={stage.probability ?? ''}
+                          placeholder={String(DEFAULT_PROBABILITY[stage.stage_type])}
+                          onBlur={(e) => handleStageProbability(stage, e.target.value)}
+                          className="w-16 rounded-md border border-gray-200 px-2 py-1 text-sm"
+                        />
+                      </label>
+                      {stage.stage_type === 'open' && (
+                        <button type="button" onClick={() => handleDeleteStage(stage.id)} className="text-xs text-gray-400 hover:text-danger-600">
+                          Excluir
+                        </button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
