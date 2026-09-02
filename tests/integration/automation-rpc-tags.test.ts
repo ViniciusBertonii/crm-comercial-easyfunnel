@@ -100,4 +100,37 @@ describe('automation_add_tag / automation_remove_tag', () => {
     })
     expect(error).not.toBeNull()
   })
+
+  it('rejeita remoção quando a tag não pertence à organização informada', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`rpc-tag-e1-${suffix}@teste.local`, 'senha-teste-123')
+    const client1 = await signIn(`rpc-tag-e1-${suffix}@teste.local`, 'senha-teste-123')
+    await createConfirmedUser(`rpc-tag-e2-${suffix}@teste.local`, 'senha-teste-123')
+    const client2 = await signIn(`rpc-tag-e2-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: org1 } = await client1.rpc('create_organization', { org_name: 'Tag E1', org_slug: `tag-e1-${suffix}` })
+    const { data: org2 } = await client2.rpc('create_organization', { org_name: 'Tag E2', org_slug: `tag-e2-${suffix}` })
+    const org1Id = (org1 as { id: string }).id
+    const org2Id = (org2 as { id: string }).id
+    const { data: lead1 } = await client1.from('leads').insert({ organization_id: org1Id, name: 'L1' }).select().single()
+    const { data: tag1 } = await client1.from('tags').insert({ organization_id: org1Id, name: 'T1' }).select().single()
+    const { data: tag2 } = await client2.from('tags').insert({ organization_id: org2Id, name: 'T2' }).select().single()
+
+    // Adiciona tag1 (de org1) ao lead1 — deve funcionar
+    const { error: addError } = await admin.rpc('automation_add_tag', {
+      p_organization_id: org1Id, p_automation_id: crypto.randomUUID(), p_record_type: 'lead',
+      p_record_id: lead1!.id, p_tag_id: tag1!.id, p_root_event_id: crypto.randomUUID(), p_depth: 0,
+    })
+    expect(addError).toBeNull()
+
+    // Tenta remover tag2 (de org2) do lead1 usando org1Id — deveria ser rejeitado
+    const { error } = await admin.rpc('automation_remove_tag', {
+      p_organization_id: org1Id, p_automation_id: crypto.randomUUID(), p_record_type: 'lead',
+      p_record_id: lead1!.id, p_tag_id: tag2!.id, p_root_event_id: crypto.randomUUID(), p_depth: 0,
+    })
+    expect(error).not.toBeNull()
+
+    // Verifica que tag1 ainda está no lead (a tentativa de remover tag2 foi rejeitada e não afetou tag1)
+    const { data: remainingTags } = await admin.from('lead_tags').select('*').eq('lead_id', lead1!.id)
+    expect(remainingTags).toHaveLength(1)
+  })
 })
