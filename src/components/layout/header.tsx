@@ -24,27 +24,31 @@ const ROUTE_BY_TYPE: Record<SearchResult['type'], string> = {
 }
 
 export function Header({
-  userEmail, organizationName, organizationId, initialNotifications = [],
+  userEmail, organizationName, organizationId, initialNotifications = [], initialUnreadCount,
 }: {
   userEmail: string
   organizationName: string
   organizationId: string
   initialNotifications?: NotificationRow[]
+  initialUnreadCount?: number
 }) {
   const router = useRouter()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResult[]>([])
   const [searchOpen, setSearchOpen] = useState(false)
   const [notifications, setNotifications] = useState(initialNotifications)
-  const unread = unreadCount(notifications)
+  const [unread, setUnread] = useState(initialUnreadCount ?? unreadCount(initialNotifications))
 
   async function handleMarkRead(id: string) {
+    const target = notifications.find((n) => n.id === id)
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)))
+    if (target && !target.is_read) setUnread((prev) => Math.max(0, prev - 1))
     await markNotificationRead(id)
   }
 
   async function handleMarkAllRead() {
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
+    setUnread(0)
     await markAllNotificationsRead()
   }
 

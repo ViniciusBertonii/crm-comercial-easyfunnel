@@ -14,6 +14,15 @@ export async function listNotificationsForUserWithClient(
   return data ?? []
 }
 
+export async function countUnreadNotificationsWithClient(supabase: SupabaseClient<Database>): Promise<number> {
+  const { count, error } = await supabase
+    .from('notifications')
+    .select('*', { count: 'exact', head: true })
+    .eq('is_read', false)
+  if (error) throw new Error('Não foi possível contar as notificações não lidas.')
+  return count ?? 0
+}
+
 export async function markNotificationReadWithClient(supabase: SupabaseClient<Database>, id: string): Promise<void> {
   const { error } = await supabase.from('notifications').update({ is_read: true }).eq('id', id)
   if (error) throw new Error('Não foi possível marcar a notificação como lida.')

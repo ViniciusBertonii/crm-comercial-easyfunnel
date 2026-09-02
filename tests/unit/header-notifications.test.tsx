@@ -39,4 +39,9 @@ describe('Header — notificações', () => {
     await userEvent.click(screen.getByRole('button', { name: /marcar todas/i }))
     expect(notificationsActions.markAllNotificationsRead).toHaveBeenCalled()
   })
+
+  it('usa initialUnreadCount (contagem real) em vez de derivar da lista truncada', () => {
+    render(<Header userEmail="ana@empresa.com" organizationName="Org" organizationId="org-1" initialNotifications={notifications} initialUnreadCount={12} />)
+    expect(screen.getByText('12')).toBeInTheDocument()
+  })
 })
