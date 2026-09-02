@@ -1,0 +1,95 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '@/types/database.types'
+import type { ReportFilters } from '@/lib/reports/shared'
+import {
+  computeFunnel,
+  type FunnelEntryRow,
+  type FunnelResult,
+  type FunnelStageRow,
+} from '@/lib/reports/funnel'
+
+/**
+ * Carga server-side do relatório de funil de conversão (Fase 7 — Task 19 / §42).
+ *
+ * Helper de servidor puro o suficiente para teste de integração (sem `'use server'`,
+ * pode `throw` como qualquer `*WithClient`). O RLS do Postgres é o mecanismo de
+ * isolamento multi-tenant; ainda assim todo SELECT carrega
+ * `.eq('organization_id', organizationId)` (defesa em profundidade + correto
+ * quando o viewer pertence a 2 organizações).
+ *
+ * Estratégia de fetch de `deal_stage_history` — join `deals!inner`:
+ * a tabela já tem `organization_id` próprio (filtrado direto), e o join
+ * `deals!inner(pipeline_id, owner_id, organization_id)` permite filtrar por
+ * `pipeline_id` / `owner_id` do lado dos negócios sem materializar a lista de
+ * ids em JS nem chunkar `.in(...)`. O PostgREST desta base aceita `.eq()` /
+ * `.in()` em coluna de tabela juntada (mesmo padrão de `dashboard.ts` com
+ * `pipeline_stages!inner`).
+ *
+ * O filtro de etapas `lost` acontece AQUI: a Task 18 (`computeFunnel`) não
+ * filtra por `stage_type` — recebe só as etapas que devem compor o funil.
+ */
+
+type HistoryJoinRow = {
+  deal_id: string
+  stage_id: string
+  entered_at: string
+  deals: { pipeline_id: string; owner_id: string | null; organization_id: string } | null
+}
+
+async function resolvePipelineId(
+  supabase: SupabaseClient<Database>,
+  filters: ReportFilters,
+  organizationId: string,
+): Promise<string | null> {
+  if (filters.pipelineId) return filters.pipelineId
+  const { data, error } = await supabase
+    .from('pipelines')
+    .select('id')
+    .eq('organization_id', organizationId)
+    .order('created_at')
+    .limit(1)
+    .maybeSingle()
+  if (error) throw error
+  return data?.id ?? null
+}
+
+export async function getFunnelReportWithClient(
+  supabase: SupabaseClient<Database>,
+  filters: ReportFilters,
+  organizationId: string,
+): Promise<FunnelResult> {
+  const pipelineId = await resolvePipelineId(supabase, filters, organizationId)
+  if (!pipelineId) return { steps: [] }
+
+  const { data: stageRows, error: stageError } = await supabase
+    .from('pipeline_stages')
+    .select('id, name, position, stage_type')
+    .eq('pipeline_id', pipelineId)
+    .order('position')
+  if (stageError) throw stageError
+
+  const stages: FunnelStageRow[] = (stageRows ?? [])
+    .filter((s) => s.stage_type !== 'lost')
+    .map((s) => ({ stageId: s.id, stageName: s.name, position: s.position }))
+  if (stages.length === 0) return { steps: [] }
+
+  const { period } = filters
+  let query = supabase
+    .from('deal_stage_history')
+    .select('deal_id, stage_id, entered_at, deals!inner(pipeline_id, owner_id, organization_id)')
+    .eq('organization_id', organizationId)
+    .eq('deals.organization_id', organizationId)
+    .eq('deals.pipeline_id', pipelineId)
+    .gte('entered_at', period.start.toISOString())
+    .lte('entered_at', period.end.toISOString())
+  if (filters.ownerIds) query = query.in('deals.owner_id', filters.ownerIds)
+
+  const { data: historyRows, error: historyError } = await query
+  if (historyError) throw historyError
+
+  const entries: FunnelEntryRow[] = ((historyRows ?? []) as unknown as HistoryJoinRow[]).map(
+    (row) => ({ dealId: row.deal_id, stageId: row.stage_id, enteredAt: row.entered_at }),
+  )
+
+  return computeFunnel({ stages, entries, filters })
+}
