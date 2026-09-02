@@ -93,6 +93,60 @@ describe('runSeed', () => {
     expect(goals!.find((g) => g.metric === 'meetings_held')!.scope_type).toBe('user')
   })
 
+  it('grava stage_entered_at do negocio aberto com historico rico a partir do ultimo passo do historico (nao do created_at)', async () => {
+    const result = await runSeed(admin)
+    const organizationId = result.organizationId
+
+    const { data: deal } = await admin
+      .from('deals')
+      .select('created_at, stage_entered_at, closed_at')
+      .eq('organization_id', organizationId)
+      .eq('title', 'Ritmo Livre — matrícula família')
+      .maybeSingle()
+
+    expect(deal).not.toBeNull()
+    expect(deal!.closed_at).toBeNull()
+
+    const day = 86_400_000
+    const now = Date.now()
+    const stageEnteredAt = new Date(deal!.stage_entered_at).getTime()
+    const createdAt = new Date(deal!.created_at).getTime()
+
+    // O ultimo passo do richHistory (etapa "Negociacao") entrou ha 8 dias, nao
+    // ha 30 dias (created_at, quando o negocio entrou na PRIMEIRA etapa da
+    // cadeia). Folga de +-1 dia por causa da latencia entre o "now" do seed e
+    // o momento em que este teste roda.
+    const daysAgoStageEntered = (now - stageEnteredAt) / day
+    expect(daysAgoStageEntered).toBeGreaterThan(6)
+    expect(daysAgoStageEntered).toBeLessThan(10)
+    expect(stageEnteredAt).toBeGreaterThan(createdAt)
+  })
+
+  it('meta activities_logged (mes passado, ja encerrado) tem progresso real >= alvo, pois o seed cria atividades no periodo', async () => {
+    const result = await runSeed(admin)
+    const organizationId = result.organizationId
+
+    const { data: goal } = await admin
+      .from('goals')
+      .select('target_value, period_start, period_end')
+      .eq('organization_id', organizationId)
+      .eq('metric', 'activities_logged')
+      .maybeSingle()
+    expect(goal).not.toBeNull()
+
+    // Mesma janela usada por `computeGoalProgressWithClient` (src/server/goals.ts):
+    // conta `activities.occurred_at` dentro de [period_start, period_end].
+    const { count, error } = await admin
+      .from('activities')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', organizationId)
+      .gte('occurred_at', `${goal!.period_start}T00:00:00.000Z`)
+      .lte('occurred_at', `${goal!.period_end}T23:59:59.999Z`)
+    expect(error).toBeNull()
+
+    expect(count ?? 0).toBeGreaterThanOrEqual(Number(goal!.target_value))
+  })
+
   it('e idempotente tambem para as entidades da Fase 7: rodar de novo nao duplica equipes, metas nem negocios historicos', async () => {
     const before = await runSeed(admin)
     const organizationId = before.organizationId
@@ -108,5 +162,18 @@ describe('runSeed', () => {
     const { data: deals } = await admin.from('deals').select('id, title').eq('organization_id', organizationId)
     const titles = deals!.map((d) => d.title)
     expect(new Set(titles).size).toBe(titles.length)
+
+    // As atividades semeadas para a meta activities_logged tambem nao devem
+    // dobrar de quantidade na segunda chamada (check-then-insert por contagem).
+    const { count: firstCount } = await admin
+      .from('activities')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', organizationId)
+    await runSeed(admin)
+    const { count: secondCount } = await admin
+      .from('activities')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', organizationId)
+    expect(secondCount).toBe(firstCount)
   })
 })

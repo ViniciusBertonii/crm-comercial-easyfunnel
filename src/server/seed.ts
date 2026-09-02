@@ -482,12 +482,30 @@ async function ensureFase7Demo(admin: SupabaseClient<Database>, organizationId: 
   ]
 
   const { data: existingDeals, error: existingDealsError } = await admin
-    .from('deals').select('id, title').eq('organization_id', organizationId)
+    .from('deals').select('id, title, stage_entered_at').eq('organization_id', organizationId)
   if (existingDealsError) throw existingDealsError
-  const existingDealTitles = new Set((existingDeals ?? []).map((d) => d.title))
+  const existingDealByTitle = new Map((existingDeals ?? []).map((d) => [d.title, d]))
 
   for (const plan of historicalDeals) {
-    if (existingDealTitles.has(plan.title)) continue
+    const existingDeal = existingDealByTitle.get(plan.title)
+    if (existingDeal) {
+      // Negócio já existe (rodada anterior do seed, possivelmente antes do fix do
+      // finding #1). Corrige `stage_entered_at` se ele foi gravado com o bug antigo
+      // (createdAt em vez do último passo de richHistory) — só se aplica ao negócio
+      // aberto com histórico rico (`richHistory` presente e sem `closedDaysAgo`);
+      // negócios fechados e "shallow" já estavam corretos e não são tocados aqui.
+      if (plan.richHistory && plan.richHistory.length > 0 && plan.closedDaysAgo === undefined) {
+        const correctStageEnteredAt = new Date(
+          now - plan.richHistory[plan.richHistory.length - 1].daysAgo * day
+        ).toISOString()
+        if (existingDeal.stage_entered_at !== correctStageEnteredAt) {
+          const { error: fixError } = await admin
+            .from('deals').update({ stage_entered_at: correctStageEnteredAt }).eq('id', existingDeal.id)
+          if (fixError) throw fixError
+        }
+      }
+      continue
+    }
     const finalStage = stageByName[plan.finalStageName]
     const createdAt = new Date(now - plan.createdDaysAgo * day).toISOString()
     const closedAt = plan.closedDaysAgo !== undefined ? new Date(now - plan.closedDaysAgo * day).toISOString() : null
@@ -497,12 +515,22 @@ async function ensureFase7Demo(admin: SupabaseClient<Database>, organizationId: 
     const lossReasonId = finalStage.stage_type === 'lost'
       ? (plan.lossLabel ? lossReasonIdByLabel[plan.lossLabel] : primeiroMotivoPerda)
       : null
+    // Para negócios com histórico rico ainda abertos (sem closedAt), `stage_entered_at`
+    // deve refletir quando o negócio entrou na etapa ATUAL — que é o `daysAgo` do
+    // último passo de `richHistory`, não `createdAt` (que é quando entrou na PRIMEIRA
+    // etapa da cadeia). Sem isso, negócios como "Ritmo Livre" reportariam tempo parado
+    // na etapa igual ao tempo total de vida do negócio. Para fechados e para os
+    // "shallow" (sem richHistory) o comportamento não muda: closedAt ?? createdAt.
+    const stageEnteredAt = closedAt
+      ?? (plan.richHistory && plan.richHistory.length > 0
+        ? new Date(now - plan.richHistory[plan.richHistory.length - 1].daysAgo * day).toISOString()
+        : createdAt)
 
     const { data: deal, error: dealError } = await admin.from('deals').insert({
       organization_id: organizationId, title: plan.title, pipeline_id: pipeline.id, stage_id: finalStage.id,
       contact_id: contactIdByEmail[plan.contactEmail], owner_id: plan.ownerId, value: plan.value,
       source: plan.source, created_at: createdAt,
-      stage_entered_at: closedAt ?? createdAt,
+      stage_entered_at: stageEnteredAt,
       closed_at: closedAt,
       expected_close_date: expectedCloseDate,
       probability: plan.probability ?? null,
@@ -548,6 +576,41 @@ async function ensureFase7Demo(admin: SupabaseClient<Database>, organizationId: 
   const monthEnd = iso(new Date(Date.UTC(y, m + 1, 0)))
   const lastMonthStart = iso(new Date(Date.UTC(y, m - 1, 1)))
   const lastMonthEnd = iso(new Date(Date.UTC(y, m, 0)))
+
+  // --- Atividades (para a meta "activities_logged" do mês passado já bater) --
+  // A meta `activities_logged`/org/mês-passado (abaixo) é lida em
+  // `computeGoalProgressWithClient` via `count(activities.occurred_at)` no
+  // período. Sem nenhuma linha em `activities` o progresso é sempre 0 — o
+  // oposto de "já batida". Semeamos algumas dezenas de atividades datadas
+  // dentro do mês passado, o suficiente para superar o alvo (20).
+  const ACTIVITIES_LOGGED_TARGET = 20
+  const ACTIVITIES_TO_SEED = ACTIVITIES_LOGGED_TARGET + 4 // folga acima do alvo
+  const daysInLastMonth = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  const lastMonthStartNoonMs = new Date(`${lastMonthStart}T12:00:00.000Z`).getTime()
+
+  const { count: existingLastMonthActivities, error: existingActivitiesError } = await admin
+    .from('activities')
+    .select('id', { count: 'exact', head: true })
+    .eq('organization_id', organizationId)
+    .gte('occurred_at', `${lastMonthStart}T00:00:00.000Z`)
+    .lte('occurred_at', `${lastMonthEnd}T23:59:59.999Z`)
+  if (existingActivitiesError) throw existingActivitiesError
+
+  if ((existingLastMonthActivities ?? 0) < ACTIVITIES_LOGGED_TARGET) {
+    const activityTypes: Database['public']['Enums']['activity_type'][] =
+      ['call', 'meeting', 'note', 'message', 'follow_up']
+    const activityOwners = [juliana, thiago, bianca]
+    const toInsert = ACTIVITIES_TO_SEED - (existingLastMonthActivities ?? 0)
+    const activityRows = Array.from({ length: toInsert }, (_, i) => ({
+      organization_id: organizationId,
+      type: activityTypes[i % activityTypes.length],
+      occurred_at: new Date(lastMonthStartNoonMs + (i % daysInLastMonth) * day).toISOString(),
+      owner_id: activityOwners[i % activityOwners.length],
+      observations: 'Atividade demo — seed Fase 7 (meta activities_logged)',
+    }))
+    const { error: activitiesInsertError } = await admin.from('activities').insert(activityRows)
+    if (activitiesInsertError) throw activitiesInsertError
+  }
 
   const { data: wonDeals, error: wonDealsError } = await admin
     .from('deals').select('value').eq('organization_id', organizationId).eq('stage_id', stageByName['Fechado ganho'].id)
