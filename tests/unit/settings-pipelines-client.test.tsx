@@ -182,6 +182,17 @@ describe('SettingsPipelinesClient', () => {
     await waitFor(() => expect(updateStage).toHaveBeenCalledWith('stage-1', { probability: null }))
   })
 
+  it('probabilidade fora de 0–100 é bloqueada na UI e não chama updateStage', async () => {
+    updateStage.mockResolvedValue({ ok: true, data: null })
+    render(<SettingsPipelinesClient {...baseProps} />)
+    const stageItem = screen.getByText('Novo Lead').closest('li')!
+    const input = within(stageItem).getByLabelText(/prob/i)
+    await userEvent.type(input, '150')
+    await userEvent.tab()
+    expect(await screen.findByText(/entre 0 e 100/i)).toBeInTheDocument()
+    expect(updateStage).not.toHaveBeenCalled()
+  })
+
   it('sair do campo de probabilidade sem alterar não chama updateStage', async () => {
     updateStage.mockResolvedValue({ ok: true, data: null })
     render(<SettingsPipelinesClient {...baseProps} />)
