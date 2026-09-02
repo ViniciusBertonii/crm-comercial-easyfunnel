@@ -6,7 +6,10 @@ import { resolveTeamMemberIdsWithClient } from '@/server/teams'
 
 type AutomationRow = Database['public']['Tables']['automations']['Row']
 
-export async function enqueueDealIdleJobs(supabase: SupabaseClient<Database>): Promise<number> {
+export async function enqueueDealIdleJobs(
+  supabase: SupabaseClient<Database>, options: { batchLimit?: number } = {},
+): Promise<number> {
+  const batchLimit = options.batchLimit ?? 500
   const { data: automations, error } = await supabase
     .from('automations')
     .select('id, organization_id, trigger_config')
@@ -16,35 +19,56 @@ export async function enqueueDealIdleJobs(supabase: SupabaseClient<Database>): P
 
   let enqueued = 0
   for (const automation of (automations ?? []) as Pick<AutomationRow, 'id' | 'organization_id' | 'trigger_config'>[]) {
+    if (enqueued >= batchLimit) break
     const idleDays = Number((automation.trigger_config as { idle_days?: number } | null)?.idle_days ?? 0)
     if (!idleDays) continue
 
     const cutoff = new Date(Date.now() - idleDays * 86_400_000).toISOString()
-    const { data: deals } = await supabase
-      .from('deals')
-      .select('id, stage_entered_at')
-      .eq('organization_id', automation.organization_id)
-      .lt('stage_entered_at', cutoff)
+    // A query de negócios é ordenada e pagina excluindo os ids já vistos nesta
+    // automação: sem isso, um LIMIT sem ORDER BY pode devolver repetidamente o
+    // mesmo subconjunto (já todo deduplicado) em execuções sucessivas e travar
+    // o processamento do restante do backlog. maxPages é uma válvula de escape
+    // para não tornar a query efetivamente ilimitada quando o backlog é grande
+    // e majoritariamente já enfileirado.
+    const seenDealIds = new Set<string>()
+    const maxPages = 5
+    for (let page = 0; page < maxPages && enqueued < batchLimit; page++) {
+      let query = supabase
+        .from('deals')
+        .select('id, stage_entered_at')
+        .eq('organization_id', automation.organization_id)
+        .lt('stage_entered_at', cutoff)
+        .order('id', { ascending: true })
+        .limit(batchLimit - enqueued)
+      if (seenDealIds.size > 0) {
+        query = query.not('id', 'in', `(${[...seenDealIds].join(',')})`)
+      }
+      const { data: deals } = await query
+      if (!deals || deals.length === 0) break
+      for (const deal of deals) seenDealIds.add(deal.id)
 
-    for (const deal of deals ?? []) {
-      const { data: existing } = await supabase
+      const { data: existingJobs } = await supabase
         .from('automation_jobs')
-        .select('id')
+        .select('record_id, trigger_payload')
         .eq('automation_id', automation.id)
-        .eq('record_id', deal.id)
-        .eq('trigger_payload->>stage_entered_at' as never, deal.stage_entered_at as never)
-        .limit(1)
-      if (existing && existing.length > 0) continue
+        .in('record_id', deals.map((d) => d.id))
+      const existingKeys = new Set(
+        (existingJobs ?? []).map((j) => `${j.record_id}:${(j.trigger_payload as { stage_entered_at?: string } | null)?.stage_entered_at}`)
+      )
+      const toInsert = deals
+        .filter((deal) => !existingKeys.has(`${deal.id}:${deal.stage_entered_at}`))
+        .map((deal) => ({
+          organization_id: automation.organization_id,
+          automation_id: automation.id,
+          record_type: 'deal' as const,
+          record_id: deal.id,
+          trigger_payload: { stage_entered_at: deal.stage_entered_at },
+          root_event_id: crypto.randomUUID(),
+        }))
+      if (toInsert.length === 0) continue
 
-      const { error: insertError } = await supabase.from('automation_jobs').insert({
-        organization_id: automation.organization_id,
-        automation_id: automation.id,
-        record_type: 'deal',
-        record_id: deal.id,
-        trigger_payload: { stage_entered_at: deal.stage_entered_at },
-        root_event_id: crypto.randomUUID(),
-      })
-      if (!insertError) enqueued++
+      const { data: inserted, error: insertError } = await supabase.from('automation_jobs').insert(toInsert).select('id')
+      if (!insertError) enqueued += inserted?.length ?? toInsert.length
     }
   }
   return enqueued

@@ -73,6 +73,40 @@ describe('enqueueDealIdleJobs', () => {
     const { data: jobs } = await admin.from('automation_jobs').select('id').eq('organization_id', orgId)
     expect(jobs).toEqual([])
   })
+
+  it('respeita o limite de lote por execução, processando o restante na chamada seguinte', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`idle-c-${suffix}@teste.local`, 'senha-teste-123')
+    const client = await signIn(`idle-c-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: org } = await client.rpc('create_organization', { org_name: 'Idle C', org_slug: `idle-c-${suffix}` })
+    const orgId = (org as { id: string }).id
+    const { data: automation } = await client.from('automations').insert({
+      organization_id: orgId, name: 'Parado C', trigger_type: 'deal_idle', trigger_config: { idle_days: 7 }, graph: MINIMAL_GRAPH,
+    }).select().single()
+    const { data: pipeline } = await client.from('pipelines').insert({ organization_id: orgId, name: 'P' }).select().single()
+    const { data: stage } = await client.from('pipeline_stages').insert({ pipeline_id: pipeline!.id, name: 'Aberto', position: 0 }).select().single()
+    const { data: contact } = await client.from('contacts').insert({ organization_id: orgId, name: 'C' }).select().single()
+    const staleDate = new Date(Date.now() - 10 * 86_400_000).toISOString()
+    const dealIds: string[] = []
+    for (let i = 0; i < 3; i++) {
+      const { data: deal } = await client.from('deals').insert({
+        organization_id: orgId, title: `D${i}`, pipeline_id: pipeline!.id, stage_id: stage!.id, contact_id: contact!.id,
+      }).select().single()
+      await admin.from('deals').update({ stage_entered_at: staleDate }).eq('id', deal!.id)
+      dealIds.push(deal!.id)
+    }
+
+    const firstRun = await enqueueDealIdleJobs(admin as never, { batchLimit: 2 })
+    expect(firstRun).toBe(2)
+    const { data: jobsAfterFirst } = await admin.from('automation_jobs').select('record_id').eq('automation_id', automation!.id)
+    expect(jobsAfterFirst).toHaveLength(2)
+
+    const secondRun = await enqueueDealIdleJobs(admin as never, { batchLimit: 2 })
+    expect(secondRun).toBe(1) // o negócio restante
+    const { data: jobsAfterSecond } = await admin.from('automation_jobs').select('record_id').eq('automation_id', automation!.id)
+    expect(jobsAfterSecond).toHaveLength(3)
+    expect(new Set(jobsAfterSecond!.map((j) => j.record_id))).toEqual(new Set(dealIds))
+  })
 })
 
 describe('enqueueTaskDueNotifications', () => {
