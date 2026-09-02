@@ -16,6 +16,17 @@ import { resolveTeamMemberIdsWithClient } from '@/server/teams'
 
 export type GoalScope = 'organization' | 'team' | 'user'
 
+export type GoalInput = {
+  organizationId: string
+  metric: GoalMetric
+  targetValue: number
+  periodStart: string // YYYY-MM-DD
+  periodEnd: string // YYYY-MM-DD
+  scopeType: GoalScope
+  teamId?: string | null
+  userId?: string | null
+}
+
 export type GoalRow = {
   id: string
   organizationId: string
@@ -212,4 +223,108 @@ export async function computeGoalProgressWithClient(
     pace,
     onTrack: current >= pace,
   }
+}
+
+/**
+ * Valida o formato da meta ANTES de tocar o banco. Só checa os campos presentes
+ * (para `updateGoalWithClient` parcial). A coerência escopo↔team/user só é
+ * checada quando `scopeType` está presente.
+ */
+function validateGoalShape(input: Partial<GoalInput>): void {
+  if (input.targetValue !== undefined && !(input.targetValue > 0)) {
+    throw new Error('O valor da meta precisa ser maior que zero.')
+  }
+  if (
+    input.periodStart !== undefined &&
+    input.periodEnd !== undefined &&
+    input.periodEnd < input.periodStart
+  ) {
+    throw new Error('A data final do período não pode ser anterior à data inicial.')
+  }
+  if (input.scopeType !== undefined) {
+    const teamId = input.teamId ?? null
+    const userId = input.userId ?? null
+    if (input.scopeType === 'organization' && (teamId !== null || userId !== null)) {
+      throw new Error('Meta de organização não pode ter equipe nem usuário.')
+    }
+    if (input.scopeType === 'team' && (teamId === null || userId !== null)) {
+      throw new Error('Meta de equipe precisa de uma equipe e nenhum usuário.')
+    }
+    if (input.scopeType === 'user' && (userId === null || teamId !== null)) {
+      throw new Error('Meta de usuário precisa de um usuário e nenhuma equipe.')
+    }
+  }
+}
+
+/**
+ * Cria uma meta. Valida o shape antes do insert; erros do trigger
+ * (`Apenas administradores e gestores...`, `Equipe não pertence...`,
+ * `Usuário não pertence...`) propagam como `throw`.
+ */
+export async function createGoalWithClient(
+  supabase: SupabaseClient<Database>,
+  input: GoalInput,
+  createdBy: string,
+): Promise<{ id: string }> {
+  validateGoalShape(input)
+
+  const { data, error } = await supabase
+    .from('goals')
+    .insert({
+      organization_id: input.organizationId,
+      metric: input.metric,
+      target_value: input.targetValue,
+      period_start: input.periodStart,
+      period_end: input.periodEnd,
+      scope_type: input.scopeType,
+      team_id: input.teamId ?? null,
+      user_id: input.userId ?? null,
+      created_by: createdBy,
+    })
+    .select('id')
+    .single()
+  if (error) throw new Error(error.message)
+  return { id: data.id }
+}
+
+/**
+ * Atualiza parcialmente uma meta. Se `scopeType` vier no payload, re-valida a
+ * coerência escopo↔team/user. Sempre carimba `updated_at`.
+ */
+export async function updateGoalWithClient(
+  supabase: SupabaseClient<Database>,
+  goalId: string,
+  input: Partial<GoalInput>,
+): Promise<{ id: string }> {
+  validateGoalShape(input)
+
+  const patch: Database['public']['Tables']['goals']['Update'] = {
+    updated_at: new Date().toISOString(),
+  }
+  if (input.metric !== undefined) patch.metric = input.metric
+  if (input.targetValue !== undefined) patch.target_value = input.targetValue
+  if (input.periodStart !== undefined) patch.period_start = input.periodStart
+  if (input.periodEnd !== undefined) patch.period_end = input.periodEnd
+  if (input.scopeType !== undefined) patch.scope_type = input.scopeType
+  if (input.teamId !== undefined) patch.team_id = input.teamId
+  if (input.userId !== undefined) patch.user_id = input.userId
+
+  const { data, error } = await supabase
+    .from('goals')
+    .update(patch)
+    .eq('id', goalId)
+    .select('id')
+    .single()
+  if (error) throw new Error(error.message)
+  return { id: data.id }
+}
+
+/** Exclui uma meta por id. */
+export async function deleteGoalWithClient(
+  supabase: SupabaseClient<Database>,
+  goalId: string,
+): Promise<void> {
+  const { data, error } = await supabase.from('goals').delete().eq('id', goalId).select('id')
+  if (error) throw new Error(error.message)
+  if (!data || data.length === 0) throw new Error('Meta não encontrada.')
 }
