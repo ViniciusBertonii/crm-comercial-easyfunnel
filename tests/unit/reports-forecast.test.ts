@@ -2,13 +2,16 @@ import { describe, it, expect } from 'vitest'
 import { computeForecast, type ForecastDealRow } from '@/lib/reports/forecast'
 import type { ReportFilters, ReportPeriod } from '@/lib/reports/shared'
 
+// Setembro/2026 no fuso de São Paulo (-03:00) — igual ao que `resolveReportFilters`
+// produz em produção (TZ pinado). Assim um `closedAt` de 30/09 23:30 local cai
+// dentro do período mesmo estando em 01/10 02:30Z.
 const PERIOD: ReportPeriod = {
-  start: new Date('2026-09-01T00:00:00Z'),
-  end: new Date('2026-09-30T23:59:59Z'),
+  start: new Date('2026-09-01T00:00:00-03:00'),
+  end: new Date('2026-09-30T23:59:59.999-03:00'),
 }
 const PREVIOUS: ReportPeriod = {
-  start: new Date('2026-08-01T00:00:00Z'),
-  end: new Date('2026-08-31T23:59:59Z'),
+  start: new Date('2026-08-01T00:00:00-03:00'),
+  end: new Date('2026-08-31T23:59:59.999-03:00'),
 }
 
 const FILTERS: ReportFilters = {
@@ -159,6 +162,19 @@ describe('computeForecast — byMonth', () => {
     const labels = out.byMonth.map((m) => m.label)
     expect(labels).not.toContain('nov/26')
     expect(labels).not.toContain('ago/26')
+  })
+
+  it('won com closedAt na virada do mês (fuso São Paulo) cai no mês LOCAL', () => {
+    // 2026-09-30 23:30 São Paulo = 2026-10-01 02:30Z — deve contar em setembro
+    const out2 = computeForecast({
+      deals: [
+        deal({ id: 'edge', stageType: 'won', value: 1234, closedAt: '2026-09-30T23:30:00-03:00' }),
+      ],
+      filters: FILTERS,
+      ownerNames: {},
+    })
+    expect(out2.byMonth.map((m) => m.label)).toEqual(['set/26'])
+    expect(out2.byMonth[0].closed).toBe(1234)
   })
 })
 

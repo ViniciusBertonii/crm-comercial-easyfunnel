@@ -1,3 +1,4 @@
+import { getLocalDateISO } from '@/lib/dates'
 import { effectiveProbability, type ReportFilters, type ReportPeriod } from './shared'
 
 /**
@@ -14,10 +15,16 @@ import { effectiveProbability, type ReportFilters, type ReportPeriod } from './s
  * Motivo: precisamos de um bucket extra `'Sem data'` para os open sem
  * `expectedCloseDate`, e só queremos linhas com movimento (weighted ou closed
  * não-zero) — `bucketByMonth` emite TODOS os meses do range, inclusive vazios,
- * e não tem noção de "sem data". A chave do mês é `YYYY-MM` extraída por
- * `slice(0, 7)` da string ISO (determinístico, sem parse de `Date` nem risco de
- * fuso); o rótulo pt-BR é `mmm/aa` (ex.: `set/26`), mesma convenção do
- * `bucketByMonth`. `'Sem data'` ordena por último.
+ * e não tem noção de "sem data". Rótulo pt-BR `mmm/aa` (ex.: `set/26`), mesma
+ * convenção do `bucketByMonth`. `'Sem data'` ordena por último.
+ *
+ * Chave do mês por branch:
+ * - `expectedCloseDate` é coluna DATE (só `YYYY-MM-DD`) → `slice(0, 7)` direto.
+ * - `closedAt` é `timestamptz` serializado em UTC → a chave vem do TEMPO LOCAL
+ *   (`getLocalDateISO(new Date(closedAt))`), igual a `dashboard.ts`/`shared.ts`,
+ *   para não jogar um negócio fechado 30/09 23:30 (São Paulo) em outubro e
+ *   divergir de `totals.closed` (comparação por epoch). `TZ` está pinado em
+ *   `next.config.ts`, então o tempo local é determinístico.
  *
  * Decisão sobre `closed` em `byMonth`/`byOwner`: usa os mesmos won-no-período
  * de `totals.closed` (won com `closedAt` dentro de `filters.period`), para que
@@ -64,9 +71,14 @@ function inPeriod(iso: string | null, period: ReportPeriod): boolean {
   return t >= period.start.getTime() && t <= period.end.getTime()
 }
 
-/** `YYYY-MM` de uma string ISO (`2026-09-20` ou `2026-09-20T10:00:00Z`). */
-function monthKey(iso: string): string {
+/** `YYYY-MM` de uma coluna DATE (`2026-09-20`) — sem tempo, sem fuso. */
+function dateColumnMonthKey(iso: string): string {
   return iso.slice(0, 7)
+}
+
+/** `YYYY-MM` de um `timestamptz` no TEMPO LOCAL (TZ pinado em next.config.ts). */
+function timestampMonthKey(iso: string): string {
+  return getLocalDateISO(new Date(iso)).slice(0, 7)
 }
 
 /** Rótulo pt-BR `mmm/aa` a partir de uma chave `YYYY-MM`. */
@@ -159,14 +171,14 @@ function buildByMonth(
     if (deal.expectedCloseDate === null) {
       ensure(SEM_DATA_SORT, SEM_DATA).weighted += contribution
     } else {
-      const key = monthKey(deal.expectedCloseDate)
+      const key = dateColumnMonthKey(deal.expectedCloseDate)
       ensure(key, monthLabel(key)).weighted += contribution
     }
   }
 
   for (const deal of deals) {
     if (deal.stageType !== 'won' || !inPeriod(deal.closedAt, period)) continue
-    const key = monthKey(deal.closedAt as string)
+    const key = timestampMonthKey(deal.closedAt as string)
     ensure(key, monthLabel(key)).closed += asNumber(deal.value)
   }
 
