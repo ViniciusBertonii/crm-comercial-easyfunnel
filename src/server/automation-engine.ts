@@ -135,7 +135,7 @@ export async function enqueueTaskDueNotifications(supabase: SupabaseClient<Datab
   const today = new Date().toISOString().slice(0, 10)
   const { data: tasks, error } = await supabase
     .from('tasks')
-    .select('id, organization_id, title, owner_id')
+    .select('id, organization_id, title, owner_id, updated_at')
     .eq('due_date', today)
     .eq('status', 'pending')
     .not('owner_id', 'is', null)
@@ -148,6 +148,7 @@ export async function enqueueTaskDueNotifications(supabase: SupabaseClient<Datab
       .select('id')
       .eq('link_record_id', task.id)
       .eq('type', 'task_due')
+      .gte('created_at', task.updated_at)
       .limit(1)
     if (existing && existing.length > 0) continue
 

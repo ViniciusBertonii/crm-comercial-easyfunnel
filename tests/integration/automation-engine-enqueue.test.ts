@@ -207,4 +207,32 @@ describe('enqueueTaskDueNotifications', () => {
     const { data: notifications } = await admin.from('notifications').select('id').eq('organization_id', orgId)
     expect(notifications).toEqual([])
   })
+
+  it('gera nova notificação depois que a tarefa é reagendada (mesmo task_id)', async () => {
+    const suffix = Date.now()
+    const owner = await createConfirmedUser(`due-c-${suffix}@teste.local`, 'senha-teste-123')
+    const client = await signIn(`due-c-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: org } = await client.rpc('create_organization', { org_name: 'Due C', org_slug: `due-c-${suffix}` })
+    const orgId = (org as { id: string }).id
+    const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
+    const today = new Date().toISOString().slice(0, 10)
+    const { data: task } = await client.from('tasks').insert({
+      organization_id: orgId, title: 'Ligar', type: 'call', owner_id: owner.id, lead_id: lead!.id, due_date: today,
+    }).select().single()
+
+    await enqueueTaskDueNotifications(admin as never)
+    const { data: firstNotifs } = await admin.from('notifications').select('id').eq('link_record_id', task!.id)
+    expect(firstNotifs).toHaveLength(1)
+    const firstNotificationId = firstNotifs![0]!.id
+
+    // Reagenda a tarefa pra hoje de novo (due_date igual, mas updated_at avança) via RPC real —
+    // simula "a tarefa venceu, foi adiada, e venceu de novo hoje".
+    const { error: rescheduleErr } = await client.rpc('reschedule_task', { p_task_id: task!.id, p_due_date: today, p_due_time: null })
+    expect(rescheduleErr).toBeNull()
+
+    await enqueueTaskDueNotifications(admin as never)
+    const { data: afterReschedule } = await admin.from('notifications').select('id').eq('link_record_id', task!.id)
+    expect(afterReschedule!.length).toBe(2) // a original + a nova pós-reagendamento
+    expect(afterReschedule!.some((n) => n.id === firstNotificationId)).toBe(true) // a original não foi apagada
+  })
 })
