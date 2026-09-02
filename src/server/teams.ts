@@ -59,8 +59,15 @@ export async function removeTeamMemberWithClient(supabase: SupabaseClient<Databa
   if (error) throw new Error('Não foi possível remover o membro.')
 }
 
+/**
+ * Membros de uma equipe, em ordem ESTÁVEL (`user_id`). A ordem é load-bearing: a RPC
+ * `automation_reassign` faz round-robin indexando o array por posição e guarda
+ * `last_assigned_index` entre execuções — sem `order by`, o Postgres não promete ordem
+ * nenhuma e o rodízio passa a repetir um membro e pular outro. Também deixa determinístico
+ * o `ownerIds` do filtro de equipe nos relatórios e o escopo das metas de equipe.
+ */
 export async function resolveTeamMemberIdsWithClient(supabase: SupabaseClient<Database>, teamId: string): Promise<string[]> {
-  const { data, error } = await supabase.from('team_members').select('user_id').eq('team_id', teamId)
+  const { data, error } = await supabase.from('team_members').select('user_id').eq('team_id', teamId).order('user_id')
   if (error) throw new Error('Não foi possível carregar os membros da equipe.')
   return (data ?? []).map((r) => r.user_id)
 }

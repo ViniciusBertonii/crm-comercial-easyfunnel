@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import type { ReportFilters, ReportPeriod, ReportRole } from '@/lib/reports/shared'
+import { isOrgWideReportRole } from '@/lib/reports/shared'
 import { resolveTeamMemberIdsWithClient } from '@/server/teams'
 
 /**
@@ -110,7 +111,9 @@ export async function resolveReportFilters(
   const previousPeriod = previousOf(period)
   const pipelineId = first(searchParams.pipeline) ?? null
 
-  const selfOnly = ctx.role === 'vendedor' || ctx.role === 'sdr'
+  // Allow-list (não deny-list): qualquer papel que não seja explicitamente org-wide fica
+  // travado nos próprios dados. Papel novo/desconhecido falha fechado.
+  const selfOnly = !isOrgWideReportRole(ctx.role)
   if (selfOnly) {
     return {
       period,

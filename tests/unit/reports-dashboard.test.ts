@@ -149,6 +149,25 @@ describe('computeDashboard — deltas', () => {
     expect(out.deltas.dealsWon).toBeNull() // previous dealsWon = 0
     expect(out.deltas.dealsLost).toBe(0) // 1 (atual, deal C) vs 1 (anterior, P1) → 0%
   })
+
+  it('KPIs de snapshot (pipelineValue/weightedForecast) nunca têm delta', () => {
+    // Regressão da revisão final da Fase 7: o SELECT traz o snapshot de abertos só para o
+    // período atual; no anterior vêm apenas os abertos criados/fechados naquela janela.
+    // Comparar os dois inflava o Δ% sistematicamente — agora é `null` ("—" no card).
+    const out = computeDashboard({
+      current: { deals: CURRENT_DEALS, activities: CURRENT_ACTIVITIES },
+      previous: {
+        deals: [
+          { id: 'P1', value: 1000, createdAt: '2026-07-01T12:00:00', closedAt: null, stageType: 'open', probability: 50, stageProbability: 50 },
+        ],
+        activities: [],
+      },
+      filters: filters(),
+    })
+    expect(out.kpis.pipelineValue).toBeGreaterThan(0)
+    expect(out.deltas.pipelineValue).toBeNull()
+    expect(out.deltas.weightedForecast).toBeNull()
+  })
 })
 
 describe('computeDashboard — weightedForecast', () => {

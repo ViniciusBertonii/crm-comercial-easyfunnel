@@ -7,6 +7,7 @@ import {
   bucketByWeek,
   chooseBucket,
   conversionRate,
+  isOrgWideReportRole,
 } from '@/lib/reports/shared'
 import { resolveTeamMemberIdsWithClient } from '@/server/teams'
 
@@ -59,8 +60,6 @@ export type GoalProgress = {
    */
   series: { label: string; value: number }[]
 }
-
-const ORG_WIDE_ROLES: ReportRole[] = ['admin', 'gestor', 'visualizador']
 
 const GOAL_SELECT =
   'id, organization_id, metric, target_value, period_start, period_end, scope_type, team_id, user_id, teams(name), profiles!goals_user_id_fkey(full_name)'
@@ -122,7 +121,7 @@ export async function listGoalsForViewerWithClient(
 
   const rows = (data ?? []).map((r) => mapGoalRow(r as never))
 
-  if (ORG_WIDE_ROLES.includes(ctx.role)) return rows
+  if (isOrgWideReportRole(ctx.role)) return rows
 
   const { data: teamRows, error: teamError } = await supabase
     .from('team_members')

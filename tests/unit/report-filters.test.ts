@@ -11,7 +11,11 @@ function makeSupabase(rows: { user_id: string }[]): SupabaseClient<Database> {
   return {
     from: () => ({
       select: () => ({
-        eq: () => Promise.resolve({ data: rows, error: null }),
+        // `resolveTeamMemberIdsWithClient` encadeia `.eq(...).order('user_id')` — a ordem
+        // é load-bearing para o round-robin da automação, então o mock precisa dela.
+        eq: () => ({
+          order: () => Promise.resolve({ data: rows, error: null }),
+        }),
       }),
     }),
   } as unknown as SupabaseClient<Database>

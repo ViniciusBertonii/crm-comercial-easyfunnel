@@ -147,6 +147,33 @@ describe('computeSources — filtro de período', () => {
     })
     expect(out.rows.some((r) => r.source === 'Antiga')).toBe(false)
   })
+
+  it('origem cujo ÚNICO evento no período é um negócio ganho ainda gera row com a receita', () => {
+    // Regressão da revisão final da Fase 7: o universo de origens era montado só com
+    // leads/negócios CRIADOS no período, então um negócio criado antes e ganho dentro
+    // sumia junto com a receita — o caso comum em ciclo de venda longo.
+    const out = computeSources({
+      leads: [],
+      deals: [
+        deal({
+          source: 'Google Ads',
+          stageType: 'won',
+          value: 50000,
+          createdAt: '2026-07-01T10:00:00Z',
+          closedAt: '2026-09-18T10:00:00Z',
+        }),
+      ],
+      filters: FILTERS,
+    })
+    const row = out.rows.find((r) => r.source === 'Google Ads')
+    expect(row).toBeDefined()
+    expect(row!.won).toBe(1)
+    expect(row!.revenue).toBe(50000)
+    expect(row!.leads).toBe(0)
+    expect(row!.opportunities).toBe(0)
+    expect(row!.conversionRate).toBe(0) // sem oportunidades no período — sem divisão por zero
+    expect(row!.averageTicket).toBe(50000)
+  })
 })
 
 describe('computeSources — normalização de origem', () => {

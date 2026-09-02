@@ -104,7 +104,7 @@ function FragmentRow({
               <span className="text-xs text-gray-400">({row.campaigns.length})</span>
             </button>
           ) : (
-            <span className="pl-[1.125rem]">{row.source}</span>
+            <span className="pl-5">{row.source}</span>
           )}
         </td>
         <td className="px-4 py-2 text-right tabular-nums text-gray-600">{row.leads}</td>

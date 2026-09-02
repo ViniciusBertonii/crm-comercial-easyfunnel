@@ -1,13 +1,12 @@
 // tests/unit/placeholder-pages.test.tsx
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import ReportsPage from '@/app/(app)/reports/page'
 import ProductsPage from '@/app/(app)/products/page'
 
-const pages = [
-  { Component: ReportsPage, heading: /seus relatórios vão aparecer aqui/i },
-  { Component: ProductsPage, heading: /nenhum produto cadastrado/i },
-]
+// `/reports` deixou de ser placeholder na Fase 7 (Task 17): virou o dashboard comercial
+// real, um Server Component async que este `render()` síncrono nem consegue montar.
+// Sobrou só `/products` como página de placeholder de verdade.
+const pages = [{ Component: ProductsPage, heading: /nenhum produto cadastrado/i }]
 
 describe('Paginas placeholder', () => {
   it.each(pages)('renderiza um estado vazio informativo', ({ Component, heading }) => {

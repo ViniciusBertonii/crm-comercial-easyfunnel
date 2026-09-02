@@ -71,10 +71,16 @@ export function computeSources(input: {
     .filter((d) => d.stageType === 'won' && inPeriod(d.closedAt, period))
     .map((d) => ({ ...d, source: normalizeSource(d.source) }))
 
-  // Universo de origens: só as que aparecem em linhas DENTRO do período.
+  // Universo de origens: as que aparecem em QUALQUER linha contabilizada no período —
+  // leads criados, negócios criados E negócios ganhos. Os ganhos precisam entrar aqui
+  // justamente porque a janela deles é `closedAt`, não `createdAt`: sem isso, um negócio
+  // criado antes do período e ganho dentro dele sumia do relatório (com a receita junto)
+  // sempre que a origem não tivesse nenhuma outra atividade na janela — que é o caso comum
+  // em ciclo de venda longo.
   const sources = new Set<string>()
   for (const l of leadsInPeriod) sources.add(l.source)
   for (const d of dealsCreatedInPeriod) sources.add(d.source)
+  for (const d of dealsWonInPeriod) sources.add(d.source)
 
   const rows = [...sources].map((source) => {
     const sourceLeads = leadsInPeriod.filter((l) => l.source === source)

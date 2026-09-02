@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import type { ReportRole } from '@/lib/reports/shared'
+import { isOrgWideReportRole } from '@/lib/reports/shared'
 
 type Option = { id: string; name: string }
 
@@ -17,10 +18,6 @@ const PERIOD_OPTIONS = [
 const SELECT_CLASS =
   'rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-900'
 const LABEL_CLASS = 'flex flex-col gap-1 text-xs font-medium text-gray-500'
-
-function isOrgWideRole(role: ReportRole): boolean {
-  return role === 'admin' || role === 'gestor' || role === 'visualizador'
-}
 
 export function ReportFilters({
   role,
@@ -38,7 +35,7 @@ export function ReportFilters({
   const searchParams = useSearchParams()
 
   const period = searchParams.get('period') ?? '30d'
-  const orgWide = isOrgWideRole(role)
+  const orgWide = isOrgWideReportRole(role)
 
   function apply(updates: Record<string, string | null>) {
     const params = new URLSearchParams(searchParams.toString())

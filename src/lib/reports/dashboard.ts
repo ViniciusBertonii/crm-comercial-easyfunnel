@@ -18,12 +18,13 @@ import {
  * limita ao tenant/pipeline/donos e clampa ao período) e devolve KPIs, deltas
  * vs. período anterior e a série de receita ganha por bucket.
  *
- * Decisão sobre `pipelineValue` / `weightedForecast` no período anterior:
- * eles são um "snapshot" de negócios abertos e não têm significado histórico
- * real. Ainda assim calculamos os dois da MESMA forma sobre `previous.deals`
- * (normalmente 0 ou um valor pequeno) para que exista um delta consistente —
- * em vez de forçar `null`. O contrato de `deltas` fica uniforme: toda chave de
- * KPI tem `percentDelta(atual, anterior)`.
+ * Decisão sobre `pipelineValue` / `weightedForecast` no período anterior: eles são
+ * um "snapshot" de negócios abertos AGORA e não têm equivalente histórico — o
+ * SELECT da Task 17 traz o snapshot de abertos só para o período atual, e para o
+ * anterior traz apenas os abertos criados/fechados naquela janela. Comparar os dois
+ * produz um Δ% sistematicamente inflado (pipeline inteiro vs. um recorte dele), então
+ * o delta dessas duas chaves é forçado a `null` — `KpiCard` já renderiza `—` nesse
+ * caso. As outras 8 chaves têm janelas simétricas e mantêm `percentDelta` normal.
  */
 
 export type DashboardDealRow = {
@@ -56,6 +57,12 @@ export type DashboardResult = {
   deltas: Record<keyof DashboardKpis, number | null>
   revenueSeries: { label: string; value: number }[]
 }
+
+/**
+ * KPIs que são snapshot do estado atual dos negócios abertos, não uma medida do
+ * período. Não existe base comparável no período anterior → `delta` sempre `null`.
+ */
+const SNAPSHOT_KPIS = new Set<keyof DashboardKpis>(['pipelineValue', 'weightedForecast'])
 
 const asNumber = (value: number | null): number => (value == null ? 0 : value)
 
@@ -138,7 +145,7 @@ export function computeDashboard(input: {
 
   const deltas = {} as Record<keyof DashboardKpis, number | null>
   for (const key of Object.keys(kpis) as (keyof DashboardKpis)[]) {
-    deltas[key] = percentDelta(kpis[key], previousKpis[key])
+    deltas[key] = SNAPSHOT_KPIS.has(key) ? null : percentDelta(kpis[key], previousKpis[key])
   }
 
   return {

@@ -2,10 +2,9 @@ import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { listTeamsWithClient } from '@/server/teams'
 import type { ReportRole } from '@/lib/reports/shared'
+import { isOrgWideReportRole } from '@/lib/reports/shared'
 import { ReportFilters } from '@/components/reports/report-filters'
 import { ReportTabs } from '@/components/reports/report-tabs'
-
-const ORG_WIDE_ROLES: ReportRole[] = ['admin', 'gestor', 'visualizador']
 
 type Option = { id: string; name: string }
 
@@ -25,7 +24,7 @@ export default async function ReportsLayout({ children }: { children: React.Reac
 
   const organizationId = membership!.organization_id
   const role = membership!.role as ReportRole
-  const orgWide = ORG_WIDE_ROLES.includes(role)
+  const orgWide = isOrgWideReportRole(role)
 
   let sellers: Option[] = []
   let teams: Option[] = []

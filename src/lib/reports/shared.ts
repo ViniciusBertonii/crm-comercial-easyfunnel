@@ -19,6 +19,20 @@ export type ReportFilters = {
   orgWide: boolean // false para vendedor/sdr
 }
 
+/**
+ * Papéis que enxergam a organização inteira nos relatórios/metas (§39).
+ * Definição ÚNICA da fase — `filters.ts`, `reports/layout.tsx`, `report-filters.tsx` e
+ * `goals.ts` consomem daqui. Antes cada um tinha sua cópia, e `filters.ts` usava a lista
+ * complementar (deny-list de `vendedor`/`sdr`): um papel novo no union viraria org-wide por
+ * omissão. Sendo allow-list em um lugar só, papel desconhecido falha FECHADO (só os próprios
+ * dados), que é o lado seguro.
+ */
+const ORG_WIDE_REPORT_ROLES: readonly ReportRole[] = ['admin', 'gestor', 'visualizador']
+
+export function isOrgWideReportRole(role: ReportRole): boolean {
+  return ORG_WIDE_REPORT_ROLES.includes(role)
+}
+
 export type GoalMetric =
   | 'revenue_won'
   | 'deals_won'
