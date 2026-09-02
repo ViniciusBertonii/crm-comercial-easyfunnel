@@ -1,6 +1,6 @@
 import {
   Home, Users, Building2, Handshake, KanbanSquare, CheckSquare,
-  Calendar, MessagesSquare, BarChart3, Workflow, Package, Settings, Contact,
+  Calendar, MessagesSquare, BarChart3, Target, Workflow, Package, Settings, Contact,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -17,6 +17,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Agenda', href: '/calendar', icon: Calendar },
   { label: 'Conversas', href: '/conversations', icon: MessagesSquare },
   { label: 'Relatórios', href: '/reports', icon: BarChart3 },
+  { label: 'Metas', href: '/goals', icon: Target },
   { label: 'Automações', href: '/automations', icon: Workflow },
   { label: 'Produtos', href: '/products', icon: Package },
 ]
