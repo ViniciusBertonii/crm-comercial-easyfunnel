@@ -103,15 +103,28 @@ O seed é idempotente: se a organização demo já existir (mesmo `slug`), ele n
 
 A migration `20260901011500_automation_cron.sql` agenda um job `pg_cron`
 (`automation-tick`, a cada minuto) que chama `POST /api/automations/tick` via
-`pg_net`, usando duas configurações de banco que só existem depois do
-primeiro deploy em produção. Até lá, o job roda a cada minuto e falha
-silenciosamente (erro fica em `cron.job_run_details`, sem afetar o resto do
-app) — comportamento esperado, não um bug.
+`pg_net`. A migration `20260902110500_automation_cron_vault_secret.sql`
+reponta esse job pra ler o secret do header `x-automation-secret` do
+**Supabase Vault** (`vault.decrypted_secrets`) em vez de um GUC de banco
+legível em texto plano — mas o job depende de duas configurações que só
+existem depois do primeiro deploy real em produção. Até lá, o job roda a
+cada minuto e falha silenciosamente (erro fica em `cron.job_run_details`,
+sem afetar o resto do app) — comportamento esperado, não um bug.
 
 Depois do primeiro deploy em produção, rode **uma vez** contra o projeto
-Supabase (via `execute_sql` do MCP ou pelo SQL Editor do dashboard):
+Supabase (via `execute_sql`/`apply_migration` do MCP ou pelo SQL Editor do
+dashboard):
 
 ```sql
 alter database postgres set app.settings.automation_tick_url = 'https://<seu-dominio>/api/automations/tick';
-alter database postgres set app.settings.automation_tick_secret = '<mesmo valor de AUTOMATION_CRON_SECRET no .env de produção>';
+select vault.create_secret(
+  '<mesmo valor de AUTOMATION_CRON_SECRET no .env de produção>',
+  'automation_tick_secret',
+  'Secret do header x-automation-secret usado por pg_cron para chamar POST /api/automations/tick'
+);
 ```
+
+Depois, aplique `20260902110500_automation_cron_vault_secret.sql` (via MCP
+`apply_migration`), se ainda não tiver sido aplicada. O secret vive só no
+Vault — não existe (nem nunca precisa existir) um
+`app.settings.automation_tick_secret` legível em texto plano.
