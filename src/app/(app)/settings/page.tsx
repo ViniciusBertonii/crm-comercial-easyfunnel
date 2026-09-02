@@ -53,6 +53,15 @@ export default async function SettingsPage() {
           Configurar pipelines e motivos de perda
         </Link>
       </section>
+
+      {(membership?.role === 'admin' || membership?.role === 'gestor') && (
+        <section>
+          <h2 className="mb-3 text-sm font-semibold text-gray-700">Equipes</h2>
+          <Link href="/settings/teams" className="text-sm text-accent hover:underline">
+            Gerenciar equipes
+          </Link>
+        </section>
+      )}
     </div>
   )
 }
