@@ -2060,6 +2060,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      backfill_deal_stage_history: {
+        Args: { p_deal_id?: string }
+        Returns: undefined
+      }
       complete_task: {
         Args: {
           p_activity_observations?: string
