@@ -1009,6 +1009,80 @@ export type Database = {
           },
         ]
       }
+      goals: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          metric: Database["public"]["Enums"]["goal_metric"]
+          organization_id: string
+          period_end: string
+          period_start: string
+          scope_type: string
+          target_value: number
+          team_id: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          metric: Database["public"]["Enums"]["goal_metric"]
+          organization_id: string
+          period_end: string
+          period_start: string
+          scope_type: string
+          target_value: number
+          team_id?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          metric?: Database["public"]["Enums"]["goal_metric"]
+          organization_id?: string
+          period_end?: string
+          period_start?: string
+          scope_type?: string
+          target_value?: number
+          team_id?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "goals_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "goals_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "goals_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "goals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invitations: {
         Row: {
           created_at: string
@@ -2294,6 +2368,12 @@ export type Database = {
         | "phone"
         | "email"
         | "url"
+      goal_metric:
+        | "revenue_won"
+        | "deals_won"
+        | "deals_created"
+        | "meetings_held"
+        | "activities_logged"
       lead_status:
         | "novo"
         | "contatado"
@@ -2517,6 +2597,13 @@ export const Constants = {
         "phone",
         "email",
         "url",
+      ],
+      goal_metric: [
+        "revenue_won",
+        "deals_won",
+        "deals_created",
+        "meetings_held",
+        "activities_logged",
       ],
       lead_status: [
         "novo",
