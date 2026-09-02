@@ -185,6 +185,16 @@ describe('src/server/goals — listagem por papel + progresso', () => {
     expect(orgProgress.pace).toBeLessThan(1050)
     expect(orgProgress.onTrack).toBe(true) // 1500 >= ~966
 
+    // --- série acumulada bucketizada ---
+    expect(Array.isArray(orgProgress.series)).toBe(true)
+    expect(orgProgress.series.length).toBeGreaterThan(0)
+    const lastPoint = orgProgress.series[orgProgress.series.length - 1]
+    expect(Math.abs(lastPoint.value - orgProgress.current)).toBeLessThan(1) // acumulado final ≈ current
+    // monotônica não-decrescente
+    for (let i = 1; i < orgProgress.series.length; i++) {
+      expect(orgProgress.series[i].value).toBeGreaterThanOrEqual(orgProgress.series[i - 1].value)
+    }
+
     // --- progresso: meta de escopo user só conta o dono ---
     const userProgress = await computeGoalProgressWithClient(gestorClient, userGoalVendedor, now)
     expect(userProgress.current).toBe(1000) // só o negócio do vendedor

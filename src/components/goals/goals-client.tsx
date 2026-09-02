@@ -91,6 +91,7 @@ export function GoalsClient({
               key={goal.id}
               goal={goal}
               progress={progress}
+              accumulativeSeries={progress.series}
               canManage={canManage}
               onEdit={() => setDialog({ mode: 'edit', goal })}
               onDelete={() => handleDelete(goal)}

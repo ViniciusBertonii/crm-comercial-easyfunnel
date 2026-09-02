@@ -28,7 +28,7 @@ const GOAL: GoalRow = {
   teamName: null,
   userName: null,
 }
-const PROGRESS: GoalProgress = { current: 7400, target: 10000, pct: 74, pace: 6000, onTrack: true }
+const PROGRESS: GoalProgress = { current: 7400, target: 10000, pct: 74, pace: 6000, onTrack: true, series: [] }
 
 function renderClient(role: 'gestor' | 'vendedor') {
   return render(

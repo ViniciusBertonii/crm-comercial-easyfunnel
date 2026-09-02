@@ -1,7 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
-import type { GoalMetric, ReportRole } from '@/lib/reports/shared'
-import { conversionRate } from '@/lib/reports/shared'
+import type { GoalMetric, ReportPeriod, ReportRole } from '@/lib/reports/shared'
+import {
+  bucketByDay,
+  bucketByMonth,
+  bucketByWeek,
+  chooseBucket,
+  conversionRate,
+} from '@/lib/reports/shared'
 import { resolveTeamMemberIdsWithClient } from '@/server/teams'
 
 /**
@@ -47,6 +53,11 @@ export type GoalProgress = {
   pct: number
   pace: number
   onTrack: boolean
+  /**
+   * Valor acumulado da métrica ao longo do período da meta, bucketizado
+   * (dia/semana/mês conforme a duração). O último ponto ≈ `current`.
+   */
+  series: { label: string; value: number }[]
 }
 
 const ORG_WIDE_ROLES: ReportRole[] = ['admin', 'gestor', 'visualizador']
@@ -139,49 +150,52 @@ async function resolveGoalOwnerIds(
   return null
 }
 
-async function aggregateMetric(
+/** Um evento datado que conta para a métrica: `value` é a receita (revenue_won) ou 1. */
+type MetricEvent = { at: string; value: number }
+
+async function aggregateMetricEvents(
   supabase: SupabaseClient<Database>,
   goal: GoalRow,
   ownerIds: string[] | null,
-): Promise<number> {
+): Promise<MetricEvent[]> {
   const startTs = new Date(localDayMs(goal.periodStart)).toISOString()
   const endTs = new Date(localDayMs(goal.periodEnd, 1) - 1).toISOString()
 
   if (goal.metric === 'revenue_won' || goal.metric === 'deals_won') {
     let query = supabase
       .from('deals')
-      .select('value, pipeline_stages(stage_type)')
+      .select('value, closed_at, pipeline_stages(stage_type)')
       .eq('organization_id', goal.organizationId)
       .gte('closed_at', startTs)
       .lte('closed_at', endTs)
     if (ownerIds !== null) query = query.in('owner_id', ownerIds)
     const { data, error } = await query
     if (error) throw new Error('Não foi possível calcular o progresso da meta.')
-    const won = (data ?? []).filter(
-      (d) => (d.pipeline_stages as { stage_type: string } | null)?.stage_type === 'won',
-    )
-    return goal.metric === 'revenue_won'
-      ? won.reduce((sum, d) => sum + (d.value ?? 0), 0)
-      : won.length
+    return (data ?? [])
+      .filter((d) => (d.pipeline_stages as { stage_type: string } | null)?.stage_type === 'won')
+      .map((d) => ({
+        at: String(d.closed_at),
+        value: goal.metric === 'revenue_won' ? (d.value ?? 0) : 1,
+      }))
   }
 
   if (goal.metric === 'deals_created') {
     let query = supabase
       .from('deals')
-      .select('id')
+      .select('created_at')
       .eq('organization_id', goal.organizationId)
       .gte('created_at', startTs)
       .lte('created_at', endTs)
     if (ownerIds !== null) query = query.in('owner_id', ownerIds)
     const { data, error } = await query
     if (error) throw new Error('Não foi possível calcular o progresso da meta.')
-    return (data ?? []).length
+    return (data ?? []).map((d) => ({ at: String(d.created_at), value: 1 }))
   }
 
   // meetings_held / activities_logged
   let query = supabase
     .from('activities')
-    .select('id')
+    .select('occurred_at')
     .eq('organization_id', goal.organizationId)
     .gte('occurred_at', startTs)
     .lte('occurred_at', endTs)
@@ -189,7 +203,31 @@ async function aggregateMetric(
   if (ownerIds !== null) query = query.in('owner_id', ownerIds)
   const { data, error } = await query
   if (error) throw new Error('Não foi possível calcular o progresso da meta.')
-  return (data ?? []).length
+  return (data ?? []).map((a) => ({ at: String(a.occurred_at), value: 1 }))
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100
+
+/** Série acumulada da métrica ao longo do período, bucketizada pela duração. */
+function buildCumulativeSeries(
+  events: MetricEvent[],
+  periodStart: string,
+  periodEnd: string,
+): { label: string; value: number }[] {
+  const range: ReportPeriod = {
+    start: new Date(localDayMs(periodStart)),
+    end: new Date(localDayMs(periodEnd)),
+  }
+  const bucket = chooseBucket(range)
+  const bucketOf =
+    bucket === 'day' ? bucketByDay : bucket === 'week' ? bucketByWeek : bucketByMonth
+  const buckets = bucketOf<MetricEvent>(events, (e) => e.at, range)
+
+  let running = 0
+  return buckets.map((bucket) => {
+    running += bucket.items.reduce((sum, e) => sum + e.value, 0)
+    return { label: bucket.label, value: round2(running) }
+  })
 }
 
 /**
@@ -206,7 +244,9 @@ export async function computeGoalProgressWithClient(
   now: Date = new Date(),
 ): Promise<GoalProgress> {
   const ownerIds = await resolveGoalOwnerIds(supabase, goal)
-  const current = await aggregateMetric(supabase, goal, ownerIds)
+  const events = await aggregateMetricEvents(supabase, goal, ownerIds)
+  const current = round2(events.reduce((sum, e) => sum + e.value, 0))
+  const series = buildCumulativeSeries(events, goal.periodStart, goal.periodEnd)
   const target = goal.targetValue
 
   const startMs = localDayMs(goal.periodStart)
@@ -222,6 +262,7 @@ export async function computeGoalProgressWithClient(
     pct: conversionRate(current, target),
     pace,
     onTrack: current >= pace,
+    series,
   }
 }
 

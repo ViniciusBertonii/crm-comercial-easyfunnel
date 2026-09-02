@@ -2,6 +2,7 @@
 
 import type { GoalRow, GoalProgress } from '@/server/goals'
 import type { GoalMetric } from '@/lib/reports/shared'
+import { TimeSeries } from '@/components/reports/charts/time-series'
 
 const METRIC_LABELS: Record<GoalMetric, string> = {
   revenue_won: 'Receita ganha',
@@ -35,6 +36,7 @@ export function GoalCard({
   canManage = false,
   onEdit,
   onDelete,
+  accumulativeSeries,
   children,
 }: {
   goal: GoalRow
@@ -42,6 +44,7 @@ export function GoalCard({
   canManage?: boolean
   onEdit?: () => void
   onDelete?: () => void
+  accumulativeSeries?: { label: string; value: number }[]
   children?: React.ReactNode
 }) {
   const barWidth = Math.max(0, Math.min(100, progress.pct))
@@ -81,6 +84,15 @@ export function GoalCard({
       </div>
 
       <p className="text-xs text-gray-400">{formatDate(goal.periodStart)} – {formatDate(goal.periodEnd)}</p>
+
+      {accumulativeSeries && accumulativeSeries.length > 0 && (
+        <TimeSeries
+          data={accumulativeSeries}
+          height={48}
+          valueFormat={(n) => formatGoalValue(goal.metric, n)}
+          ariaLabel={`Evolução acumulada de ${METRIC_LABELS[goal.metric].toLowerCase()} no período`}
+        />
+      )}
 
       {children}
 
