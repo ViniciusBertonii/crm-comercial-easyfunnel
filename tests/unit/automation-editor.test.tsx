@@ -18,11 +18,24 @@ function makeAutomation(graph: unknown): AutomationRow {
 describe('<AutomationEditor>', () => {
   beforeEach(() => vi.mocked(automationsActions.updateAutomation).mockReset())
 
-  it('adicionar um nó de condição sem ligá-lo ao gatilho bloqueia o salvar com erro inline', async () => {
+  it('adicionar um nó de condição sem ligar os ramos bloqueia o salvar com erro inline', async () => {
     const graph = { nodes: [{ id: 't', type: 'trigger', position: { x: 0, y: 0 }, data: {} }], edges: [] }
     render(<AutomationEditor automation={makeAutomation(graph)} />)
 
     fireEvent.click(screen.getByRole('button', { name: /\+ condição/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^salvar$/i }))
+
+    // condição sem nenhum ramo conectado dispara os dois erros ("Sim" e "Não" não conectados) —
+    // getAllByText porque ambos compartilham a substring "não tem uma saída".
+    await waitFor(() => expect(screen.getAllByText(/não tem uma saída/i).length).toBeGreaterThan(0))
+    expect(automationsActions.updateAutomation).not.toHaveBeenCalled()
+  })
+
+  it('adicionar um nó de ação sem ligá-lo ao gatilho bloqueia o salvar com erro de alcançabilidade', async () => {
+    const graph = { nodes: [{ id: 't', type: 'trigger', position: { x: 0, y: 0 }, data: {} }], edges: [] }
+    render(<AutomationEditor automation={makeAutomation(graph)} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /\+ ação/i }))
     fireEvent.click(screen.getByRole('button', { name: /^salvar$/i }))
 
     await waitFor(() => expect(screen.getByText(/alcançável/i)).toBeInTheDocument())

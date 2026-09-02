@@ -39,10 +39,14 @@ describe('validateAutomationGraph', () => {
   })
 
   it('rejeita ciclo', () => {
+    // Cicло isolado (a1 <-> a2, desconectado do gatilho): se t->a1 também existisse, a1 teria
+    // 2 entradas (de t e do back-edge de a2) e cairia no novo check de nó convergente (Fase 8.1,
+    // finding 1) antes de chegar na detecção de ciclo — todo ciclo alcançável do gatilho tem por
+    // definição um nó de entrada com in-degree >= 2. Isolado do gatilho, testa só a detecção de
+    // ciclo (DFS roda sobre todos os nós, não só os alcançáveis a partir do gatilho).
     const graph: AutomationGraph = {
       nodes: [node('t', 'trigger'), node('a1', 'action', { actionType: 'add_tag', params: {} }), node('a2', 'action', { actionType: 'remove_tag', params: {} })],
       edges: [
-        { id: 'e1', source: 't', target: 'a1' },
         { id: 'e2', source: 'a1', target: 'a2' },
         { id: 'e3', source: 'a2', target: 'a1' },
       ],
@@ -104,6 +108,26 @@ describe('validateAutomationGraph', () => {
       expect(result.errors.some((e) => e.includes('saída "Sim" conectada'))).toBe(true)
       expect(result.errors.some((e) => e.includes('saída "Não" conectada'))).toBe(true)
     }
+  })
+
+  it('rejeita nó convergente (duas arestas de entrada de ações independentes)', () => {
+    const graph: AutomationGraph = {
+      nodes: [
+        node('t', 'trigger'),
+        node('a1', 'action', { actionType: 'add_tag', params: {} }),
+        node('a2', 'action', { actionType: 'reassign', params: {} }),
+        node('a3', 'action', { actionType: 'log_activity', params: {} }),
+      ],
+      edges: [
+        { id: 'e1', source: 't', target: 'a1' },
+        { id: 'e2', source: 't', target: 'a2' },
+        { id: 'e3', source: 'a1', target: 'a3' },
+        { id: 'e4', source: 'a2', target: 'a3' },
+      ],
+    }
+    const result = validateAutomationGraph(graph)
+    expect(result.valid).toBe(false)
+    if (!result.valid) expect(result.errors.some((e) => e.includes('nós convergentes'))).toBe(true)
   })
 })
 

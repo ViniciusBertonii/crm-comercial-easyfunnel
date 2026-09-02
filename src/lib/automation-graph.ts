@@ -78,6 +78,12 @@ export function validateAutomationGraph(graph: AutomationGraph): GraphValidation
       const incoming = graph.edges.filter((e) => e.target === node.id)
       if (incoming.length > 0) errors.push(`O nó de gatilho "${node.id}" não pode ter entrada.`)
     }
+    if (node.type === 'action' || node.type === 'condition') {
+      const incoming = graph.edges.filter((e) => e.target === node.id)
+      if (incoming.length > 1) {
+        errors.push(`Nó "${node.id}" tem mais de uma entrada — o fluxo não suporta nós convergentes (múltiplos caminhos levando ao mesmo nó).`)
+      }
+    }
   }
   if (errors.length > 0) return { valid: false, errors }
 
