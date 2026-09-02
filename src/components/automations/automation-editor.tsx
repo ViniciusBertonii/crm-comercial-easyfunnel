@@ -50,7 +50,7 @@ function ActionNodeView({ data }: NodeProps) {
 
 const NODE_TYPES = { trigger: TriggerNodeView, condition: ConditionNodeView, action: ActionNodeView }
 
-export function AutomationEditor({ automation }: { automation: AutomationRow }) {
+export function AutomationEditor({ automation, teams = [] }: { automation: AutomationRow; teams?: { id: string; name: string }[] }) {
   const initialGraph = automation.graph as unknown as AutomationGraph
   const [nodes, setNodes, onNodesChange] = useNodesState(initialGraph.nodes as unknown as Node[])
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialGraph.edges as unknown as Edge[])
@@ -121,6 +121,7 @@ export function AutomationEditor({ automation }: { automation: AutomationRow }) 
       {selectedNode && (
         <NodeConfigDialog
           node={selectedNode}
+          teams={teams}
           onClose={() => setSelectedNodeId(null)}
           onSave={(data) => { updateNodeData(selectedNode.id, data); setSelectedNodeId(null) }}
         />

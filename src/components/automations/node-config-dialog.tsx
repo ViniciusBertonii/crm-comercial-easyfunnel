@@ -52,11 +52,12 @@ function TextField({
 }
 
 function ActionParamsFields({
-  actionType, params, onChange,
+  actionType, params, onChange, teams,
 }: {
   actionType: AutomationActionType
   params: Record<string, unknown>
   onChange: (params: Record<string, unknown>) => void
+  teams: { id: string; name: string }[]
 }) {
   const set = (key: string, value: unknown) => onChange({ ...params, [key]: value })
 
@@ -101,11 +102,17 @@ function ActionParamsFields({
                 value={Array.isArray(params.memberIds) ? (params.memberIds as string[]).join(',') : ''}
                 onChange={(v) => set('memberIds', v.split(',').map((s) => s.trim()).filter(Boolean))}
               />
-              <TextField
-                id="ncp-team-id" label="ID da equipe (alternativa: expande para os membros na execução)"
-                value={params.teamId}
-                onChange={(v) => set('teamId', v || undefined)}
-              />
+              <div>
+                <label htmlFor="ncp-team-id" className="block text-xs text-gray-500">Equipe (alternativa: expande para os membros na execução)</label>
+                <select
+                  id="ncp-team-id" value={String(params.teamId ?? '')}
+                  onChange={(e) => set('teamId', e.target.value || undefined)}
+                  className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+                >
+                  <option value="">(nenhuma)</option>
+                  {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </div>
             </>
           ) : (
             <TextField id="ncp-user-id" label="ID do usuário fixo" value={params.userId} onChange={(v) => set('userId', v)} />
@@ -167,11 +174,12 @@ function ActionParamsFields({
 }
 
 export function NodeConfigDialog({
-  node, onClose, onSave,
+  node, onClose, onSave, teams = [],
 }: {
   node: AutomationNode
   onClose: () => void
   onSave: (data: Record<string, unknown>) => void
+  teams?: { id: string; name: string }[]
 }) {
   const [data, setData] = useState<Record<string, unknown>>(() => {
     const initial = node.data as Record<string, unknown>
@@ -247,6 +255,7 @@ export function NodeConfigDialog({
                 actionType={((data as { actionType?: AutomationActionType }).actionType) ?? 'create_task'}
                 params={(data as { params?: Record<string, unknown> }).params ?? {}}
                 onChange={(params) => setData({ ...data, params })}
+                teams={teams}
               />
             </>
           )}

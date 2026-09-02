@@ -6,8 +6,8 @@ import { AutomationHistoryTab } from '@/components/automations/automation-histor
 import type { AutomationRow, AutomationRunRow } from '@/server/automations'
 
 export function AutomationDetailClient({
-  automation, initialRuns,
-}: { automation: AutomationRow; initialRuns: AutomationRunRow[] }) {
+  automation, initialRuns, teams = [],
+}: { automation: AutomationRow; initialRuns: AutomationRunRow[]; teams?: { id: string; name: string }[] }) {
   const [tab, setTab] = useState<'editor' | 'history'>('editor')
 
   return (
@@ -26,7 +26,7 @@ export function AutomationDetailClient({
           Histórico
         </button>
       </div>
-      {tab === 'editor' ? <AutomationEditor automation={automation} /> : <AutomationHistoryTab runs={initialRuns} />}
+      {tab === 'editor' ? <AutomationEditor automation={automation} teams={teams} /> : <AutomationHistoryTab runs={initialRuns} />}
     </div>
   )
 }

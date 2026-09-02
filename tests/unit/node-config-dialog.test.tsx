@@ -66,15 +66,26 @@ describe('<NodeConfigDialog>', () => {
     expect(onSave).toHaveBeenCalledWith({ actionType: 'reassign', params: { mode: 'round_robin', memberIds: ['user-1', 'user-2', 'user-3'] } })
   })
 
-  it('reassign round-robin aceita um ID de equipe como alternativa à lista de membros', () => {
+  it('reassign round-robin aceita uma equipe escolhida no select como alternativa à lista de membros', () => {
     const node: AutomationNode = { id: 'a1', type: 'action', position: { x: 0, y: 0 }, data: { actionType: 'reassign', params: { mode: 'round_robin' } } }
     const onSave = vi.fn()
-    render(<NodeConfigDialog node={node} onClose={vi.fn()} onSave={onSave} />)
+    const teams = [{ id: 'team-9', name: 'Closers' }]
+    render(<NodeConfigDialog node={node} onClose={vi.fn()} onSave={onSave} teams={teams} />)
 
-    fireEvent.change(screen.getByLabelText(/id da equipe/i), { target: { value: 'team-9' } })
+    fireEvent.change(screen.getByLabelText(/equipe/i), { target: { value: 'team-9' } })
     fireEvent.click(screen.getByRole('button', { name: /salvar nó/i }))
 
     expect(onSave).toHaveBeenCalledWith({ actionType: 'reassign', params: { mode: 'round_robin', teamId: 'team-9' } })
+  })
+
+  it('lista as equipes recebidas via prop como opções do select de equipe', () => {
+    const node: AutomationNode = { id: 'a1', type: 'action', position: { x: 0, y: 0 }, data: { actionType: 'reassign', params: { mode: 'round_robin' } } }
+    const teams = [{ id: 'team-1', name: 'SDR' }, { id: 'team-2', name: 'Closers' }]
+    render(<NodeConfigDialog node={node} onClose={vi.fn()} onSave={vi.fn()} teams={teams} />)
+
+    const select = screen.getByLabelText(/equipe/i) as HTMLSelectElement
+    const optionLabels = Array.from(select.options).map((o) => o.textContent)
+    expect(optionLabels).toEqual(['(nenhuma)', 'SDR', 'Closers'])
   })
 
   it('log_activity salva activityType escolhido', () => {
