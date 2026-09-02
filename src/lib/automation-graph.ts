@@ -166,33 +166,43 @@ export function evaluateCondition(condition: ConditionNodeData, record: Record<s
   }
 }
 
-export type WalkStep = { nodeId: string; actionType: AutomationActionType; params: Record<string, unknown> }
+export type WalkStep = {
+  nodeId: string
+  parentNodeId: string | null
+  actionType: AutomationActionType
+  params: Record<string, unknown>
+}
 
 // Assume um grafo já validado por validateAutomationGraph (sem ciclo, sem saída duplicada por
-// handle) — por isso a fila nunca cresce sem limite.
+// handle) — por isso a fila nunca cresce sem limite. `parentNodeId` rastreia a ação mais próxima
+// no caminho até aqui (atravessando condições sem resetar), usado por processAutomationJob (Fase
+// 8.1, I2) pra pular descendentes de uma ação que falhou.
 export function walkGraph(graph: AutomationGraph, record: Record<string, unknown>): WalkStep[] {
   const nodesById = new Map(graph.nodes.map((n) => [n.id, n]))
   const trigger = graph.nodes.find((n) => n.type === 'trigger')
   if (!trigger) return []
 
   const steps: WalkStep[] = []
-  const queue: string[] = graph.edges.filter((e) => e.source === trigger.id).map((e) => e.target)
+  const queue: { nodeId: string; parentNodeId: string | null }[] =
+    graph.edges.filter((e) => e.source === trigger.id).map((e) => ({ nodeId: e.target, parentNodeId: null }))
   const visited = new Set<string>()
 
   while (queue.length > 0) {
-    const nodeId = queue.shift()!
+    const { nodeId, parentNodeId } = queue.shift()!
     if (visited.has(nodeId)) continue
     visited.add(nodeId)
     const node = nodesById.get(nodeId)
     if (!node) continue
 
     if (node.type === 'action') {
-      steps.push({ nodeId: node.id, actionType: node.data.actionType, params: node.data.params })
-      for (const edge of graph.edges.filter((e) => e.source === node.id)) queue.push(edge.target)
+      steps.push({ nodeId: node.id, parentNodeId, actionType: node.data.actionType, params: node.data.params })
+      for (const edge of graph.edges.filter((e) => e.source === node.id)) {
+        queue.push({ nodeId: edge.target, parentNodeId: node.id })
+      }
     } else if (node.type === 'condition') {
       const handle = evaluateCondition(node.data, record) ? 'true' : 'false'
       for (const edge of graph.edges.filter((e) => e.source === node.id && e.sourceHandle === handle)) {
-        queue.push(edge.target)
+        queue.push({ nodeId: edge.target, parentNodeId })
       }
     }
   }

@@ -165,4 +165,20 @@ describe('walkGraph', () => {
     const steps = walkGraph(graph, { 'record.value': 100 })
     expect(steps.map((s) => s.actionType)).toEqual(['add_tag'])
   })
+
+  it('marca o nó-pai (ação mais próxima) de cada passo — nulo quando vem direto do gatilho', () => {
+    const graph: AutomationGraph = {
+      nodes: [
+        node('t', 'trigger'),
+        node('a1', 'action', { actionType: 'create_task', params: {} }),
+        node('a2', 'action', { actionType: 'add_tag', params: {} }),
+      ],
+      edges: [{ id: 'e1', source: 't', target: 'a1' }, { id: 'e2', source: 'a1', target: 'a2' }],
+    }
+    const steps = walkGraph(graph, {})
+    expect(steps.map((s) => ({ nodeId: s.nodeId, parentNodeId: s.parentNodeId }))).toEqual([
+      { nodeId: 'a1', parentNodeId: null },
+      { nodeId: 'a2', parentNodeId: 'a1' },
+    ])
+  })
 })

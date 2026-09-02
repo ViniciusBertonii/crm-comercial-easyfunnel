@@ -143,4 +143,44 @@ describe('processAutomationJob', () => {
     const { data: automationAfter } = await admin.from('automations').select('last_error').eq('id', automation!.id).single()
     expect(automationAfter!.last_error).not.toBeNull()
   })
+
+  it('ação que falha pula os nós que dependem dela, mas não ramos irmãos independentes do gatilho', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`pj-e-${suffix}@teste.local`, 'senha-teste-123')
+    const client = await signIn(`pj-e-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: org } = await client.rpc('create_organization', { org_name: 'PJ E', org_slug: `pj-e-${suffix}` })
+    const orgId = (org as { id: string }).id
+    const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
+    // a1 falha (tag inexistente na org) -> a2 (filho de a1) deve ser pulado. a3 (ramo
+    // independente, direto do gatilho) deve rodar normalmente.
+    const graph = {
+      nodes: [
+        { id: 't', type: 'trigger', position: { x: 0, y: 0 }, data: {} },
+        { id: 'a1', type: 'action', position: { x: 0, y: 0 }, data: { actionType: 'add_tag', params: { tagId: crypto.randomUUID() } } },
+        { id: 'a2', type: 'action', position: { x: 0, y: 0 }, data: { actionType: 'create_task', params: { title: 'Não deveria criar', type: 'call', dueInDays: 1 } } },
+        { id: 'a3', type: 'action', position: { x: 0, y: 0 }, data: { actionType: 'log_activity', params: { activityType: 'note' } } },
+      ],
+      edges: [
+        { id: 'e1', source: 't', target: 'a1' },
+        { id: 'e2', source: 'a1', target: 'a2' },
+        { id: 'e3', source: 't', target: 'a3' },
+      ],
+    }
+    const { data: automation } = await client.from('automations').insert({
+      organization_id: orgId, name: 'A5', trigger_type: 'lead_created', graph,
+    }).select().single()
+
+    const job = await insertJob(orgId, automation!.id, lead!.id)
+    const result = await processAutomationJob(admin as never, job)
+    expect(result.status).toBe('error')
+
+    const { data: tasks } = await admin.from('tasks').select('id').eq('lead_id', lead!.id)
+    expect(tasks).toEqual([]) // a2 nunca rodou
+
+    const { data: run } = await admin.from('automation_runs').select('path').eq('job_id', job.id).single()
+    const path = run!.path as { node_id: string; result: string }[]
+    expect(path.find((p) => p.node_id === 'a1')!.result).toBe('error')
+    expect(path.find((p) => p.node_id === 'a2')!.result).toBe('skipped')
+    expect(path.find((p) => p.node_id === 'a3')!.result).toBe('success')
+  })
 })

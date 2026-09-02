@@ -279,14 +279,21 @@ export async function processAutomationJob(
     rootEventId: job.root_event_id, depth: job.depth,
   }
 
-  const path: { node_id: string; action_type: string; result: 'success' | 'error'; detail?: string }[] = []
+  const path: { node_id: string; action_type: string; result: 'success' | 'error' | 'skipped'; detail?: string }[] = []
+  const failedNodeIds = new Set<string>()
   for (const step of steps) {
+    if (step.parentNodeId && failedNodeIds.has(step.parentNodeId)) {
+      failedNodeIds.add(step.nodeId)
+      path.push({ node_id: step.nodeId, action_type: step.actionType, result: 'skipped' })
+      continue
+    }
     const result = await executeAction(supabase, ctx, step)
-    path.push(
-      result.status === 'success'
-        ? { node_id: step.nodeId, action_type: step.actionType, result: 'success' }
-        : { node_id: step.nodeId, action_type: step.actionType, result: 'error', detail: result.message }
-    )
+    if (result.status === 'error') {
+      failedNodeIds.add(step.nodeId)
+      path.push({ node_id: step.nodeId, action_type: step.actionType, result: 'error', detail: result.message })
+    } else {
+      path.push({ node_id: step.nodeId, action_type: step.actionType, result: 'success' })
+    }
   }
 
   const firstError = path.find((p) => p.result === 'error')?.detail ?? null
