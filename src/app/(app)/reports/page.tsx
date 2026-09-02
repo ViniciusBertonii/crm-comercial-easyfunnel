@@ -1,10 +1,10 @@
-import { PlaceholderPage } from '@/components/empty-states/placeholder-page'
+import { EmptyReport } from '@/components/reports/empty-report'
 
 export default function ReportsPage() {
   return (
-    <PlaceholderPage
-      title="Seus relatórios vão aparecer aqui"
-      description="Assim que houver dados de negócios e atividades, você poderá acompanhar forecast, funil e performance."
+    <EmptyReport
+      title="Selecione um período"
+      description="Escolha o período e os filtros acima para acompanhar forecast, funil e performance da equipe."
     />
   )
 }
