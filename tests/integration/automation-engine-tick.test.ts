@@ -134,4 +134,62 @@ describe('processAutomationTickWithClient', () => {
     const { data: tasks } = await admin.from('tasks').select('id').eq('lead_id', lead!.id)
     expect(tasks).toHaveLength(1) // não duplicou a tarefa
   }, 30000)
+
+  it('erro ao enfileirar negócios parados não impede o processamento de jobs pendentes no mesmo tick', async () => {
+    const suffix = Date.now()
+    const user = await createConfirmedUser(`tick-c-${suffix}@teste.local`, 'senha-teste-123')
+    const client = await signIn(`tick-c-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: org } = await client.rpc('create_organization', { org_name: 'Tick C', org_slug: `tick-c-${suffix}` })
+    const orgId = (org as { id: string }).id
+    const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
+    const graph = {
+      nodes: [
+        { id: 't', type: 'trigger', position: { x: 0, y: 0 }, data: {} },
+        { id: 'a1', type: 'action', position: { x: 0, y: 0 }, data: { actionType: 'create_alert', params: { recipientId: user.id, title: 'Oi' } } },
+      ],
+      edges: [{ id: 'e1', source: 't', target: 'a1' }],
+    }
+    const { data: automation } = await client.from('automations').insert({
+      organization_id: orgId, name: 'Tick C', trigger_type: 'lead_created', graph, created_by: user.id,
+    }).select().single()
+    const { data: job } = await admin.from('automation_jobs').insert({
+      organization_id: orgId, automation_id: automation!.id, record_type: 'lead', record_id: lead!.id,
+      root_event_id: crypto.randomUUID(),
+      run_after: new Date(Date.now() - 5 * 60_000).toISOString(),
+    }).select().single()
+
+    // Proxy que faz a query de automações deal_idle (usada só por enqueueDealIdleJobs) falhar,
+    // delegando todo o resto — inclusive claim/processamento de jobs — pro client admin real.
+    // Prova que um erro de enqueue não aborta o resto do tick (I3), sem precisar simular uma
+    // falha de rede/permissão real contra o Supabase.
+    let dealIdleQueryCount = 0
+    const flakyClient = new Proxy(admin, {
+      get(target, prop, receiver) {
+        if (prop === 'from') {
+          return (table: string) => {
+            if (table === 'automations') {
+              dealIdleQueryCount++
+              // Quebra apenas a primeira query de automações (enqueueDealIdleJobs).
+              // Queries subsequentes (processAutomationJob) passam normalmente.
+              if (dealIdleQueryCount === 1) {
+                return { select: () => ({ eq: () => ({ eq: () => Promise.resolve({ data: null, error: { message: 'falha simulada' } }) }) }) }
+              }
+            }
+            return target.from(table)
+          }
+        }
+        const value = Reflect.get(target, prop, receiver)
+        if (typeof value === 'function') {
+          return value.bind(target)
+        }
+        return value
+      },
+    })
+
+    const result = await processAutomationTickWithClient(flakyClient as never, { batchSize: 10 })
+    expect(result.processed).toBeGreaterThanOrEqual(1)
+
+    const { data: jobAfter } = await admin.from('automation_jobs').select('status').eq('id', job!.id).single()
+    expect(jobAfter!.status).toBe('done')
+  }, 30000)
 })

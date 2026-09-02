@@ -314,8 +314,16 @@ export async function processAutomationTickWithClient(
 ): Promise<{ processed: number }> {
   const batchSize = options.batchSize ?? 15
 
-  await enqueueDealIdleJobs(supabase)
-  await enqueueTaskDueNotifications(supabase)
+  try {
+    await enqueueDealIdleJobs(supabase)
+  } catch (err) {
+    console.error('Falha ao enfileirar jobs de negócio parado:', err)
+  }
+  try {
+    await enqueueTaskDueNotifications(supabase)
+  } catch (err) {
+    console.error('Falha ao enfileirar notificações de tarefa vencendo:', err)
+  }
 
   const { data: jobs, error: claimError } = await supabase.rpc('automation_claim_jobs', { p_limit: batchSize })
   if (claimError) throw new Error(`Não foi possível reivindicar jobs pendentes: ${claimError.message}`)
