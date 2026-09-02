@@ -1392,6 +1392,7 @@ export type Database = {
           name: string
           pipeline_id: string
           position: number
+          probability: number | null
           stage_type: Database["public"]["Enums"]["pipeline_stage_type"]
         }
         Insert: {
@@ -1400,6 +1401,7 @@ export type Database = {
           name: string
           pipeline_id: string
           position: number
+          probability?: number | null
           stage_type?: Database["public"]["Enums"]["pipeline_stage_type"]
         }
         Update: {
@@ -1408,6 +1410,7 @@ export type Database = {
           name?: string
           pipeline_id?: string
           position?: number
+          probability?: number | null
           stage_type?: Database["public"]["Enums"]["pipeline_stage_type"]
         }
         Relationships: [

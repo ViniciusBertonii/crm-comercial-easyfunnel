@@ -40,7 +40,7 @@ export async function createDefaultPipelineWithClient(
   return pipeline
 }
 
-export type StageInput = { name: string; stage_type?: StageType }
+export type StageInput = { name: string; stage_type?: StageType; probability?: number | null }
 
 export async function createPipelineWithClient(
   supabase: SupabaseClient<Database>,
@@ -63,6 +63,7 @@ export async function createPipelineWithClient(
 
   const stagesPayload = stages.map((stage, index) => ({
     pipeline_id: pipeline.id, name: stage.name, position: index, stage_type: stage.stage_type ?? 'open',
+    ...(stage.probability != null ? { probability: stage.probability } : {}),
   }))
   const { error: stagesError } = await supabase.from('pipeline_stages').insert(stagesPayload)
   if (stagesError) throw new Error('Não foi possível criar as etapas do pipeline.')
@@ -86,11 +87,18 @@ export async function createStageWithClient(
   supabase: SupabaseClient<Database>,
   pipelineId: string,
   name: string,
-  position: number
+  position: number,
+  probability?: number | null
 ) {
   const { data, error } = await supabase
     .from('pipeline_stages')
-    .insert({ pipeline_id: pipelineId, name, position, stage_type: 'open' })
+    .insert({
+      pipeline_id: pipelineId,
+      name,
+      position,
+      stage_type: 'open',
+      ...(probability != null ? { probability } : {}),
+    })
     .select()
     .single()
   if (error) throw new Error('Não foi possível criar a etapa.')
@@ -100,7 +108,7 @@ export async function createStageWithClient(
 export async function updateStageWithClient(
   supabase: SupabaseClient<Database>,
   stageId: string,
-  input: Partial<{ name: string; stage_type: StageType; position: number }>
+  input: Partial<{ name: string; stage_type: StageType; position: number; probability: number | null }>
 ) {
   const { data, error } = await supabase.from('pipeline_stages').update(input).eq('id', stageId).select().single()
   if (error) throw new Error(error.message)
