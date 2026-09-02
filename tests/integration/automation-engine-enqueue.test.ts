@@ -107,6 +107,63 @@ describe('enqueueDealIdleJobs', () => {
     expect(jobsAfterSecond).toHaveLength(3)
     expect(new Set(jobsAfterSecond!.map((j) => j.record_id))).toEqual(new Set(dealIds))
   })
+
+  it('cursor avança entre chamadas mesmo quando a primeira página vem inteiramente já enfileirada, alcançando o negócio no fim da ordenação por id', async () => {
+    const suffix = Date.now()
+    await createConfirmedUser(`idle-e-${suffix}@teste.local`, 'senha-teste-123')
+    const client = await signIn(`idle-e-${suffix}@teste.local`, 'senha-teste-123')
+    const { data: org } = await client.rpc('create_organization', { org_name: 'Idle E', org_slug: `idle-e-${suffix}` })
+    const orgId = (org as { id: string }).id
+    const { data: automation } = await client.from('automations').insert({
+      organization_id: orgId, name: 'Parado E', trigger_type: 'deal_idle', trigger_config: { idle_days: 7 }, graph: MINIMAL_GRAPH,
+    }).select().single()
+    const { data: pipeline } = await client.from('pipelines').insert({ organization_id: orgId, name: 'P' }).select().single()
+    const { data: stage } = await client.from('pipeline_stages').insert({ pipeline_id: pipeline!.id, name: 'Aberto', position: 0 }).select().single()
+    const { data: contact } = await client.from('contacts').insert({ organization_id: orgId, name: 'C' }).select().single()
+    const staleDate = new Date(Date.now() - 10 * 86_400_000).toISOString()
+
+    const dealIds: string[] = []
+    for (let i = 0; i < 4; i++) {
+      const { data: deal } = await client.from('deals').insert({
+        organization_id: orgId, title: `D${i}`, pipeline_id: pipeline!.id, stage_id: stage!.id, contact_id: contact!.id,
+      }).select().single()
+      await admin.from('deals').update({ stage_entered_at: staleDate }).eq('id', deal!.id)
+      dealIds.push(deal!.id)
+    }
+    // Descobre a ordem real que a função usa (order by id ascending) relendo
+    // do banco — inclusive o stage_entered_at EXATAMENTE como o
+    // Postgres/PostgREST o serializa (pode diferir em formatação da string
+    // ISO original em JS, ex. "+00:00" vs "Z"), porque o dedup por chave
+    // composta compara string a string contra o que a função lê da tabela
+    // deals, não contra a string original que escrevemos no UPDATE.
+    const { data: dealsFromDb } = await admin
+      .from('deals').select('id, stage_entered_at').in('id', dealIds).order('id', { ascending: true })
+    const [seeded1, seeded2, , last] = dealsFromDb!
+    const lastInOrder = last.id
+    // Simula estado "já enfileirado de execuções anteriores" pros 2 primeiros
+    // nessa ordem — sem passar pela função, direto no banco — deixando os
+    // outros 2 (incluindo o último na ordenação) como backlog novo.
+    await admin.from('automation_jobs').insert([
+      { organization_id: orgId, automation_id: automation!.id, record_type: 'deal', record_id: seeded1.id, trigger_payload: { stage_entered_at: seeded1.stage_entered_at }, root_event_id: crypto.randomUUID() },
+      { organization_id: orgId, automation_id: automation!.id, record_type: 'deal', record_id: seeded2.id, trigger_payload: { stage_entered_at: seeded2.stage_entered_at }, root_event_id: crypto.randomUUID() },
+    ])
+
+    // batchLimit pequeno (2) faz a primeira página bater exatamente nos 2
+    // negócios que já têm job (os primeiros na ordenação por id) — sem
+    // cursor, a função ficaria presa reexaminando essa mesma página pra
+    // sempre (o teto silencioso que este round corrige). Com cursor
+    // persistido, mesmo uma página inteiramente deduplicada avança o cursor,
+    // e chamadas seguintes alcançam o backlog novo, incluindo o negócio no
+    // fim da ordenação por id.
+    for (let i = 0; i < 4; i++) {
+      await enqueueDealIdleJobs(admin as never, { batchLimit: 2 })
+    }
+
+    const { data: jobs } = await admin.from('automation_jobs').select('record_id').eq('automation_id', automation!.id)
+    expect(jobs).toHaveLength(4) // os 2 pré-existentes + os 2 novos, sem duplicar
+    expect(new Set(jobs!.map((j) => j.record_id))).toEqual(new Set(dealIds))
+    expect(jobs!.some((j) => j.record_id === lastInOrder)).toBe(true) // alcançou o último da ordenação
+  })
 })
 
 describe('enqueueTaskDueNotifications', () => {

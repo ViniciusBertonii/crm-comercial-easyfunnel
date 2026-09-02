@@ -6,16 +6,6 @@ import { resolveTeamMemberIdsWithClient } from '@/server/teams'
 
 type AutomationRow = Database['public']['Tables']['automations']['Row']
 
-// Válvula de segurança de tamanho pra query de jobs já existentes de uma
-// automação (ver comentário em enqueueDealIdleJobs). Não é um filtro de
-// recência: um job precisa continuar valendo pra dedup enquanto o
-// stage_entered_at do deal correspondente não mudar, não importa a idade do
-// job — um deal pode ficar parado por muito tempo (é justamente o caso que
-// esse tipo de automação existe pra tratar), então descartar jobs "antigos"
-// por created_at arriscaria reprocessar um deal preso há muito tempo e criar
-// um automation_jobs duplicado.
-const EXISTING_JOBS_FETCH_CAP = 5000
-
 export async function enqueueDealIdleJobs(
   supabase: SupabaseClient<Database>, options: { batchLimit?: number } = {},
 ): Promise<number> {
@@ -30,69 +20,113 @@ export async function enqueueDealIdleJobs(
   let enqueued = 0
   for (const automation of (automations ?? []) as Pick<AutomationRow, 'id' | 'organization_id' | 'trigger_config'>[]) {
     if (enqueued >= batchLimit) break
-    const idleDays = Number((automation.trigger_config as { idle_days?: number } | null)?.idle_days ?? 0)
+    const config = (automation.trigger_config as { idle_days?: number; deal_idle_cursor?: string | null } | null) ?? {}
+    const idleDays = Number(config.idle_days ?? 0)
     if (!idleDays) continue
 
     const cutoff = new Date(Date.now() - idleDays * 86_400_000).toISOString()
+    const pageLimit = batchLimit - enqueued
 
-    // Busca os deals que esta automação já enfileirou, para excluí-los da query
-    // de deals ANTES do LIMIT. Round anterior aplicava essa exclusão DEPOIS do
-    // LIMIT, paginando com um teto (maxPages*batchLimit): uma vez que o número
-    // de deals elegíveis-mas-já-enfileirados passasse desse teto, toda chamada
-    // gastava as páginas inteiras redescobrindo o mesmo prefixo já deduplicado
-    // e nunca alcançava backlog novo — um teto silencioso e permanente.
-    // Excluindo antes do LIMIT, a query sempre opera sobre "elegível E ainda
-    // não enfileirado" e não existe mais teto de progresso.
-    //
-    // A query em si é limitada por EXISTING_JOBS_FETCH_CAP (não por
-    // created_at — ver comentário da constante). Se der erro OU se o
-    // resultado bater no cap (não temos garantia de ter visto TODOS os jobs
-    // dessa automação), pulamos a automação neste ciclo em vez de prosseguir
-    // com um conjunto de exclusão incompleto: é melhor não enfileirar nada
-    // dela agora do que arriscar inserir um automation_jobs duplicado com
-    // dedup incompleto (pior que o teto que este mecanismo substituiu).
-    const { data: existingJobs, error: existingJobsError } = await supabase
-      .from('automation_jobs')
-      .select('record_id')
-      .eq('automation_id', automation.id)
-      .limit(EXISTING_JOBS_FETCH_CAP)
-    if (existingJobsError) {
-      console.error(`[enqueueDealIdleJobs] falha ao carregar jobs existentes da automação ${automation.id}, pulando este ciclo:`, existingJobsError)
-      continue
-    }
-    if ((existingJobs ?? []).length >= EXISTING_JOBS_FETCH_CAP) {
-      console.error(`[enqueueDealIdleJobs] automação ${automation.id} tem ${EXISTING_JOBS_FETCH_CAP}+ jobs; dedup incompleto, pulando este ciclo.`)
-      continue
-    }
-    const alreadyQueuedDealIds = [...new Set((existingJobs ?? []).map((j) => j.record_id))]
-
+    // Cursor persistido em automations.trigger_config.deal_idle_cursor (jsonb
+    // já existente, sem migration nova): id do último deal já examinado por
+    // esta automação, ou null pra recomeçar do início. Substitui por completo
+    // a leitura de histórico de automation_jobs dos rounds anteriores — que,
+    // não importa se sem limite (round 1) ou com um cap fixo (round 2),
+    // sempre acabava batendo num teto permanente, porque automation_jobs
+    // nunca tem linha deletada (só status é atualizado) e o histórico total
+    // só cresce ao longo da vida da automação. Com cursor, cada chamada faz
+    // no máximo 1 query de deals (bounded pelo tamanho da página, nunca pelo
+    // histórico) + 1 query de jobs existentes ESCOPADA a essa página pequena
+    // (no máximo `pageLimit` ids) — nenhuma query cresce com o histórico.
     let dealsQuery = supabase
       .from('deals')
       .select('id, stage_entered_at')
       .eq('organization_id', automation.organization_id)
       .lt('stage_entered_at', cutoff)
       .order('id', { ascending: true })
-      .limit(batchLimit - enqueued)
-    if (alreadyQueuedDealIds.length > 0) {
-      dealsQuery = dealsQuery.not('id', 'in', `(${alreadyQueuedDealIds.join(',')})`)
+      .limit(pageLimit)
+    if (config.deal_idle_cursor) {
+      dealsQuery = dealsQuery.gt('id', config.deal_idle_cursor)
     }
-    const { data: deals } = await dealsQuery
-    if (!deals || deals.length === 0) continue
+    const { data: dealsResult, error: dealsError } = await dealsQuery
+    if (dealsError) {
+      console.error(`[enqueueDealIdleJobs] falha ao buscar página de deals da automação ${automation.id}, pulando este ciclo:`, dealsError)
+      continue
+    }
+    const deals = dealsResult ?? []
 
-    // Nenhum filtro extra de dedup aqui: a exclusão acima já garante que
-    // nenhum `deal` retornado tem job existente pra esta automação (dado que
-    // alreadyQueuedDealIds está completo — ver checagem do cap acima).
-    const toInsert = deals.map((deal) => ({
-      organization_id: automation.organization_id,
-      automation_id: automation.id,
-      record_type: 'deal' as const,
-      record_id: deal.id,
-      trigger_payload: { stage_entered_at: deal.stage_entered_at },
-      root_event_id: crypto.randomUUID(),
-    }))
+    // Chegou ao fim da tabela (pra este cursor/critério): a página veio com
+    // menos itens do que o pedido. Reseta o cursor pra o próximo ciclo
+    // recomeçar do início — cobre deals que ficaram elegíveis "por baixo" do
+    // cursor antigo (ex.: reentraram em estágio depois que o cursor já tinha
+    // avançado além do id deles). Se a página veio cheia, apenas avança o
+    // cursor pro último id visto; ambíguo se há mais ou não, mas seguro: na
+    // pior hipótese a próxima chamada faz uma página a mais sem retorno útil
+    // e então reseta sozinha.
+    //
+    // Persistência adiada pro fim do processamento desta página (depois do
+    // dedup e do insert, não aqui): se qualquer passo seguinte falhar, o
+    // cursor NÃO avança e a próxima chamada reexamina a mesma página — retry
+    // seguro, em vez de arriscar pular uma página que não foi de fato
+    // processada com sucesso.
+    const reachedEnd = deals.length < pageLimit
+    const newCursor = reachedEnd ? null : (deals[deals.length - 1]?.id ?? config.deal_idle_cursor ?? null)
+    const persistCursor = async () => {
+      if (newCursor === (config.deal_idle_cursor ?? null)) return
+      const { error: cursorError } = await supabase
+        .from('automations')
+        .update({ trigger_config: { ...config, deal_idle_cursor: newCursor } })
+        .eq('id', automation.id)
+      if (cursorError) {
+        console.error(`[enqueueDealIdleJobs] falha ao gravar cursor da automação ${automation.id} (não fatal, próxima chamada reexamina esta página):`, cursorError)
+      }
+    }
+
+    if (deals.length === 0) {
+      await persistCursor()
+      continue
+    }
+
+    // Dedup por chave composta (record_id + stage_entered_at), restrito a
+    // esta página pequena (no máximo pageLimit ids) — barato porque nunca
+    // olha o histórico inteiro, e preciso porque usa a chave composta
+    // completa (ao contrário do record_id sozinho dos rounds 1-2): um deal
+    // que reentrou em estágio com um novo stage_entered_at volta a ser
+    // candidato a um novo job, como o dedup original sempre pretendeu.
+    const { data: existingJobs, error: existingJobsError } = await supabase
+      .from('automation_jobs')
+      .select('record_id, trigger_payload')
+      .eq('automation_id', automation.id)
+      .in('record_id', deals.map((d) => d.id))
+    if (existingJobsError) {
+      console.error(`[enqueueDealIdleJobs] falha ao checar dedup da página da automação ${automation.id}, pulando este ciclo:`, existingJobsError)
+      continue
+    }
+    const existingKeys = new Set(
+      (existingJobs ?? []).map((j) => `${j.record_id}:${(j.trigger_payload as { stage_entered_at?: string } | null)?.stage_entered_at}`)
+    )
+    const toInsert = deals
+      .filter((deal) => !existingKeys.has(`${deal.id}:${deal.stage_entered_at}`))
+      .map((deal) => ({
+        organization_id: automation.organization_id,
+        automation_id: automation.id,
+        record_type: 'deal' as const,
+        record_id: deal.id,
+        trigger_payload: { stage_entered_at: deal.stage_entered_at },
+        root_event_id: crypto.randomUUID(),
+      }))
+    if (toInsert.length === 0) {
+      await persistCursor()
+      continue
+    }
 
     const { data: inserted, error: insertError } = await supabase.from('automation_jobs').insert(toInsert).select('id')
-    if (!insertError) enqueued += inserted?.length ?? toInsert.length
+    if (insertError) {
+      console.error(`[enqueueDealIdleJobs] falha ao inserir jobs da automação ${automation.id}; cursor não avança, próxima chamada reexamina esta página:`, insertError)
+      continue
+    }
+    enqueued += inserted?.length ?? toInsert.length
+    await persistCursor()
   }
   return enqueued
 }
