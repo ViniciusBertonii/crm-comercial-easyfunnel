@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { listGoalsForViewerWithClient, computeGoalProgressWithClient } from '@/server/goals'
 import { listTeamsWithClient } from '@/server/teams'
 import { getLocalDateISO } from '@/lib/dates'
-import type { ReportRole } from '@/lib/reports/shared'
+import { resolveViewerMembership } from '@/server/reports/viewer'
 import { GoalsClient, type GoalWithProgress } from '@/components/goals/goals-client'
 
 export default async function GoalsPage({
@@ -16,16 +16,7 @@ export default async function GoalsPage({
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  const { data: membership } = await supabase
-    .from('memberships')
-    .select('organization_id, role')
-    .eq('user_id', user!.id)
-    .order('created_at')
-    .limit(1)
-    .maybeSingle()
-
-  const organizationId = membership!.organization_id
-  const role = membership!.role as ReportRole
+  const { organizationId, role } = await resolveViewerMembership(supabase, user!.id)
 
   const goalRows = await listGoalsForViewerWithClient(supabase, {
     organizationId,

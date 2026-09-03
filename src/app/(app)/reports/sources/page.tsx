@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { resolveReportFilters } from '@/server/reports/filters'
 import { getSourcesReportWithClient } from '@/server/reports/sources'
-import type { ReportRole } from '@/lib/reports/shared'
+import { resolveViewerMembership } from '@/server/reports/viewer'
 import { EmptyReport } from '@/components/reports/empty-report'
 import { SourcesView } from '@/components/reports/sources/sources-view'
 
@@ -15,16 +15,7 @@ export default async function SourcesReportPage({
     data: { user },
   } = await supabase.auth.getUser()
 
-  const { data: membership } = await supabase
-    .from('memberships')
-    .select('organization_id, role')
-    .eq('user_id', user!.id)
-    .order('created_at')
-    .limit(1)
-    .maybeSingle()
-
-  const organizationId = membership!.organization_id
-  const role = membership!.role as ReportRole
+  const { organizationId, role } = await resolveViewerMembership(supabase, user!.id)
 
   const filters = await resolveReportFilters(supabase, await searchParams, {
     viewerId: user!.id,
