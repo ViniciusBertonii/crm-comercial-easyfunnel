@@ -7,13 +7,13 @@ import { moveDealToStage } from '@/server/deals.actions'
 import { toggleFavorite } from '@/server/favorites.actions'
 
 export function PipelineKanbanClient({
-  organizationId, currentUserId, pipelines, selectedPipelineId, isFavoritePipeline, stages, deals, lossReasons,
+  organizationId, currentUserId, pipelines, selectedPipelineId, favoritePipelineId, stages, deals, lossReasons,
 }: {
   organizationId: string
   currentUserId: string
   pipelines: { id: string; name: string }[]
   selectedPipelineId: string | null
-  isFavoritePipeline: boolean
+  favoritePipelineId: string | null
   stages: KanbanStage[]
   deals: KanbanDeal[]
   lossReasons: LossReason[]
@@ -24,6 +24,8 @@ export function PipelineKanbanClient({
   const [actionError, setActionError] = useState('')
   const [, startTransition] = useTransition()
 
+  const isFavoritePipeline = favoritePipelineId === selectedPipelineId
+
   function handleSelectPipeline(pipelineId: string) {
     const params = new URLSearchParams(searchParams.toString())
     params.set('pipeline', pipelineId)
@@ -33,6 +35,12 @@ export function PipelineKanbanClient({
   function handleToggleFavorite() {
     if (!selectedPipelineId) return
     startTransition(async () => {
+      // When marking as favorite, clear any previous favorite first
+      if (!isFavoritePipeline && favoritePipelineId) {
+        const clearResult = await toggleFavorite(organizationId, currentUserId, 'pipeline', favoritePipelineId, false)
+        if (!clearResult.ok) { setActionError(clearResult.message); return }
+      }
+
       const result = await toggleFavorite(organizationId, currentUserId, 'pipeline', selectedPipelineId, !isFavoritePipeline)
       if (!result.ok) { setActionError(result.message); return }
       setActionError('')

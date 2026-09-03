@@ -24,7 +24,7 @@ export default async function PipelinePage({
     return (
       <PipelineKanbanClient
         organizationId={organizationId} currentUserId={user!.id} pipelines={[]} selectedPipelineId={null}
-        isFavoritePipeline={false} stages={[]} deals={[]} lossReasons={[]}
+        favoritePipelineId={null} stages={[]} deals={[]} lossReasons={[]}
       />
     )
   }
@@ -68,7 +68,7 @@ export default async function PipelinePage({
       currentUserId={user!.id}
       pipelines={pipelines}
       selectedPipelineId={selectedPipelineId}
-      isFavoritePipeline={favoritePipelineId === selectedPipelineId}
+      favoritePipelineId={favoritePipelineId}
       stages={stages ?? []}
       deals={deals}
       lossReasons={lossReasons ?? []}
