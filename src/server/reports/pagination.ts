@@ -3,7 +3,12 @@
  *
  * O PostgREST (Supabase) trunca em silêncio, sem erro, qualquer SELECT que devolva
  * mais de 1000 linhas (o teto `max_rows` padrão). `fetchAllRows` pagina em blocos de
- * `PAGE_SIZE` via `.range()` até a última página vir incompleta.
+ * `PAGE_SIZE` via `.range()`, avançando o offset pelo tamanho REAL de cada página
+ * recebida (não por `PAGE_SIZE` fixo) até uma página vir genuinamente vazia. Isso
+ * torna o helper imune a um `max_rows` do projeto menor que `PAGE_SIZE` (configurável
+ * em Settings → API) — se cada página real vier truncada abaixo de `PAGE_SIZE`, a
+ * próxima requisição ainda começa exatamente onde a anterior parou, em vez de pular
+ * direto pro próximo múltiplo fixo de `PAGE_SIZE` e perder linhas em silêncio.
  *
  * `buildQuery` é uma FACTORY — chamada de novo a cada página, não um builder já
  * construído — porque os builders do supabase-js mutam ao encadear `.range()`;
@@ -31,12 +36,14 @@ type RangeCapableQuery<T> = {
 
 export async function fetchAllRows<T>(buildQuery: () => RangeCapableQuery<T>): Promise<T[]> {
   const rows: T[] = []
-  for (let from = 0; ; from += PAGE_SIZE) {
+  let from = 0
+  for (;;) {
     const { data, error } = await buildQuery().range(from, from + PAGE_SIZE - 1)
     if (error) throw error
     const page = data ?? []
+    if (page.length === 0) break
     rows.push(...page)
-    if (page.length < PAGE_SIZE) break
+    from += page.length
   }
   return rows
 }
