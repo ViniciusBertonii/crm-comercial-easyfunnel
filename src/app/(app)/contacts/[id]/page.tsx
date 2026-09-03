@@ -38,7 +38,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   const { data: lastActivityRaw } = await supabase
     .from('activities').select('occurred_at').eq('contact_id', id).order('occurred_at', { ascending: false }).limit(1).maybeSingle()
   const { data: lastConversationRaw } = await supabase
-    .from('conversations').select('last_message_at').eq('contact_id', id).order('last_message_at', { ascending: false }).limit(1).maybeSingle()
+    .from('conversations').select('last_message_at').eq('contact_id', id).order('last_message_at', { ascending: false, nullsFirst: false }).limit(1).maybeSingle()
   const lastInteractionAt = mostRecentTimestamp([lastActivityRaw?.occurred_at, lastConversationRaw?.last_message_at])
   const { data: activityLog } = await supabase
     .from('activity_log').select('*').eq('record_id', id).order('created_at', { ascending: false })
