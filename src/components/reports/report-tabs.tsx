@@ -1,6 +1,6 @@
 'use client'
 
-import { useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams, useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
@@ -26,6 +26,7 @@ export function ReportTabs({
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const router = useRouter()
+  const [actionError, setActionError] = useState('')
   const [, startTransition] = useTransition()
   const query = searchParams.toString()
   const suffix = query ? `?${query}` : ''
@@ -39,46 +40,51 @@ export function ReportTabs({
 
   function handleToggleFavorite(href: string, isFavorite: boolean) {
     startTransition(async () => {
-      await toggleFavorite(organizationId, userId, 'report', href, !isFavorite)
+      const result = await toggleFavorite(organizationId, userId, 'report', href, !isFavorite)
+      if (!result.ok) { setActionError(result.message); return }
+      setActionError('')
       router.refresh()
     })
   }
 
   return (
-    <nav
-      aria-label="Relatórios"
-      className="flex gap-1 overflow-x-auto border-b border-gray-200"
-    >
-      {orderedTabs.map((tab) => {
-        const isActive = pathname === tab.href
-        const isFavorite = favoriteSet.has(tab.href)
-        return (
-          <div key={tab.href} className="flex shrink-0 items-center">
-            <Link
-              href={`${tab.href}${suffix}`}
-              aria-current={isActive ? 'page' : undefined}
-              data-active={isActive}
-              className={cn(
-                '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors',
-                isActive
-                  ? 'border-accent text-accent'
-                  : 'border-transparent text-gray-500 hover:text-gray-700',
-              )}
-            >
-              {tab.label}
-            </Link>
-            <button
-              type="button"
-              aria-label={isFavorite ? `Desfavoritar ${tab.label}` : `Favoritar ${tab.label}`}
-              aria-pressed={isFavorite}
-              onClick={() => handleToggleFavorite(tab.href, isFavorite)}
-              className={cn('px-1 text-sm', isFavorite ? 'text-accent' : 'text-gray-300 hover:text-gray-400')}
-            >
-              ★
-            </button>
-          </div>
-        )
-      })}
-    </nav>
+    <>
+      <nav
+        aria-label="Relatórios"
+        className="flex gap-1 overflow-x-auto border-b border-gray-200"
+      >
+        {orderedTabs.map((tab) => {
+          const isActive = pathname === tab.href
+          const isFavorite = favoriteSet.has(tab.href)
+          return (
+            <div key={tab.href} className="flex shrink-0 items-center">
+              <Link
+                href={`${tab.href}${suffix}`}
+                aria-current={isActive ? 'page' : undefined}
+                data-active={isActive}
+                className={cn(
+                  '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors',
+                  isActive
+                    ? 'border-accent text-accent'
+                    : 'border-transparent text-gray-500 hover:text-gray-700',
+                )}
+              >
+                {tab.label}
+              </Link>
+              <button
+                type="button"
+                aria-label={isFavorite ? `Desfavoritar ${tab.label}` : `Favoritar ${tab.label}`}
+                aria-pressed={isFavorite}
+                onClick={() => handleToggleFavorite(tab.href, isFavorite)}
+                className={cn('px-1 text-sm', isFavorite ? 'text-accent' : 'text-gray-300 hover:text-gray-400')}
+              >
+                ★
+              </button>
+            </div>
+          )
+        })}
+      </nav>
+      {actionError && <p className="text-xs text-danger-600">{actionError}</p>}
+    </>
   )
 }
