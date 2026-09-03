@@ -7,6 +7,7 @@ import {
   type PipelineOpenDealRow,
   type PipelineResult,
 } from '@/lib/reports/pipeline'
+import { fetchAllRows } from '@/server/reports/pagination'
 
 /**
  * Carga server-side do relatório de pipeline analytics (Fase 7 — Task 21 / §43).
@@ -85,19 +86,20 @@ export async function getPipelineReportWithClient(
     stageType: s.stage_type as 'open' | 'won' | 'lost',
   }))
 
-  // Negócios abertos ATUAIS do pipeline (snapshot — sem filtro de período).
-  let dealsQuery = supabase
-    .from('deals')
-    .select('id, value, stage_id, stage_entered_at, pipeline_stages!inner(stage_type)')
-    .eq('organization_id', organizationId)
-    .eq('pipeline_id', pipelineId)
-    .eq('pipeline_stages.stage_type', 'open')
-  if (filters.ownerIds) dealsQuery = dealsQuery.in('owner_id', filters.ownerIds)
+  // Negócios abertos ATUAIS do pipeline (snapshot — sem filtro de período, paginado).
+  const dealRows = await fetchAllRows(() => {
+    let query = supabase
+      .from('deals')
+      .select('id, value, stage_id, stage_entered_at, pipeline_stages!inner(stage_type)')
+      .eq('organization_id', organizationId)
+      .eq('pipeline_id', pipelineId)
+      .eq('pipeline_stages.stage_type', 'open')
+      .order('id', { ascending: true })
+    if (filters.ownerIds) query = query.in('owner_id', filters.ownerIds)
+    return query
+  })
 
-  const { data: dealRows, error: dealsError } = await dealsQuery
-  if (dealsError) throw dealsError
-
-  const openDeals: PipelineOpenDealRow[] = ((dealRows ?? []) as unknown as OpenDealJoinRow[]).map(
+  const openDeals: PipelineOpenDealRow[] = (dealRows as unknown as OpenDealJoinRow[]).map(
     (row) => ({
       id: row.id,
       value: row.value,
@@ -106,22 +108,24 @@ export async function getPipelineReportWithClient(
     }),
   )
 
-  // Intervalos FECHADOS de `deal_stage_history` (all-time — sem filtro de período).
-  let historyQuery = supabase
-    .from('deal_stage_history')
-    .select('stage_id, duration_seconds, deals!inner(pipeline_id, owner_id, organization_id)')
-    .eq('organization_id', organizationId)
-    .eq('deals.organization_id', organizationId)
-    .eq('deals.pipeline_id', pipelineId)
-    .not('left_at', 'is', null)
-  if (filters.ownerIds) historyQuery = historyQuery.in('deals.owner_id', filters.ownerIds)
+  // Intervalos FECHADOS de `deal_stage_history` (all-time — sem filtro de período, paginado).
+  const historyRows = await fetchAllRows(() => {
+    let query = supabase
+      .from('deal_stage_history')
+      .select('stage_id, duration_seconds, deals!inner(pipeline_id, owner_id, organization_id)')
+      .eq('organization_id', organizationId)
+      .eq('deals.organization_id', organizationId)
+      .eq('deals.pipeline_id', pipelineId)
+      .not('left_at', 'is', null)
+      .order('id', { ascending: true })
+    if (filters.ownerIds) query = query.in('deals.owner_id', filters.ownerIds)
+    return query
+  })
 
-  const { data: historyRows, error: historyError } = await historyQuery
-  if (historyError) throw historyError
-
-  const history: PipelineHistoryRow[] = ((historyRows ?? []) as unknown as HistoryJoinRow[]).map(
-    (row) => ({ stageId: row.stage_id, durationSeconds: row.duration_seconds }),
-  )
+  const history: PipelineHistoryRow[] = (historyRows as unknown as HistoryJoinRow[]).map((row) => ({
+    stageId: row.stage_id,
+    durationSeconds: row.duration_seconds,
+  }))
 
   return computePipeline({ stages, openDeals, history, now })
 }

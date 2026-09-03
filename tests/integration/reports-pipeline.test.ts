@@ -228,4 +228,86 @@ describe('getPipelineReportWithClient — snapshot por etapa + escopo por papel 
     expect(vendedor.stages[2].avgDaysInStage).toBe(4) // intervalos fechados de V-s2
     expect(vendedor.stages[0].avgDaysInStage).toBe(0) // G-move é do gestor, fora do escopo
   }, 60_000)
+
+  it('não trunca quando a etapa tem mais de 1000 negócios abertos nem mais de 1000 intervalos de histórico', async () => {
+    const suffix = Date.now()
+
+    const gestorEmail = `pipe-volume-gestor-${suffix}@teste.local`
+    const gestorUser = await createConfirmedUser(gestorEmail)
+    const gestorClient = await signIn(gestorEmail)
+    const org = await createOrganizationWithClient(gestorClient, 'Pipeline Volume Org')
+    await admin
+      .from('memberships')
+      .update({ role: 'gestor' })
+      .eq('organization_id', org.id)
+      .eq('user_id', gestorUser.id)
+
+    const { data: pipeline } = await gestorClient
+      .from('pipelines')
+      .insert({ organization_id: org.id, name: 'Pipe Volume' })
+      .select('id')
+      .single()
+    const { data: stage } = await gestorClient
+      .from('pipeline_stages')
+      .insert({ pipeline_id: pipeline!.id, name: 'Aberto', position: 0, stage_type: 'open' })
+      .select('id')
+      .single()
+    const { data: contact } = await gestorClient
+      .from('contacts')
+      .insert({ organization_id: org.id, name: 'Contato Volume' })
+      .select('id')
+      .single()
+
+    // 1100 negócios abertos na mesma etapa — passa de 1000 (o teto do PostgREST).
+    const dealRows = Array.from({ length: 1100 }, (_, i) => ({
+      organization_id: org.id,
+      pipeline_id: pipeline!.id,
+      stage_id: stage!.id,
+      title: `Deal ${i}`,
+      contact_id: contact!.id,
+      owner_id: gestorUser.id,
+      value: 10,
+    }))
+    for (let i = 0; i < dealRows.length; i += 500) {
+      const { error } = await admin.from('deals').insert(dealRows.slice(i, i + 500))
+      if (error) throw error
+    }
+
+    // 1100 intervalos fechados de histórico na mesma etapa, para o mesmo deal, com
+    // duração 0 (não afeta a média, só a contagem de linhas retornadas pela query).
+    const { data: anyDeal } = await admin
+      .from('deals')
+      .select('id')
+      .eq('organization_id', org.id)
+      .limit(1)
+      .single()
+    const historyRows = Array.from({ length: 1100 }, () => ({
+      organization_id: org.id,
+      deal_id: anyDeal!.id,
+      stage_id: stage!.id,
+      stage_type: 'open' as const,
+      entered_at: new Date(Date.now() - 86_400_000).toISOString(),
+      left_at: new Date().toISOString(),
+    }))
+    for (let i = 0; i < historyRows.length; i += 500) {
+      const { error } = await admin.from('deal_stage_history').insert(historyRows.slice(i, i + 500))
+      if (error) throw error
+    }
+
+    const filters = await resolveReportFilters(
+      gestorClient,
+      { pipeline: pipeline!.id },
+      { viewerId: gestorUser.id, role: 'gestor' },
+    )
+    const result = await getPipelineReportWithClient(gestorClient, filters, org.id)
+
+    // 1100 negócios reais + 1 negócio semeado antes deles (via mkDeal de outro it não
+    // roda aqui — esta org é isolada). dealCount tem que refletir os 1100 inseridos.
+    expect(result.stages[0].dealCount).toBe(1100)
+    // 1100 intervalos de histórico do PRÓPRIO teste + os que o trigger já criou ao
+    // inserir os 1100 deals (1 aberto cada, sem left_at, não entram no avg) — o avg
+    // conta só os fechados: os 1100 que este teste inseriu diretamente, todos com
+    // duração ~86400s = 1 dia.
+    expect(result.stages[0].avgDaysInStage).toBe(1)
+  }, 120_000)
 })
