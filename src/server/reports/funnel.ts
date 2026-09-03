@@ -28,12 +28,21 @@ import { fetchAllRows } from '@/server/reports/pagination'
  *
  * O filtro de etapas `lost` acontece AQUI: a Task 18 (`computeFunnel`) não
  * filtra por `stage_type` — recebe só as etapas que devem compor o funil.
+ *
+ * Dois filtros de `lost` distintos, propositais: `stages` usa o `stage_type`
+ * ATUAL de `pipeline_stages` (decide se a etapa aparece no funil hoje); a
+ * query de `deal_stage_history` usa `stage_type` CONGELADO na própria linha
+ * (decide se aquele evento passado deve contar) — consistente com
+ * `losses.ts`. Uma etapa reconfigurada de `lost` para `open` depois do fato
+ * não deve "resgatar" entradas antigas que, no momento em que aconteceram,
+ * eram de uma etapa perdida.
  */
 
 type HistoryJoinRow = {
   deal_id: string
   stage_id: string
   entered_at: string
+  stage_type: 'open' | 'won' | 'lost'
   deals: { pipeline_id: string; owner_id: string | null; organization_id: string } | null
 }
 
@@ -78,10 +87,13 @@ export async function getFunnelReportWithClient(
   const historyRows = await fetchAllRows(() => {
     let query = supabase
       .from('deal_stage_history')
-      .select('deal_id, stage_id, entered_at, deals!inner(pipeline_id, owner_id, organization_id)')
+      .select(
+        'deal_id, stage_id, entered_at, stage_type, deals!inner(pipeline_id, owner_id, organization_id)',
+      )
       .eq('organization_id', organizationId)
       .eq('deals.organization_id', organizationId)
       .eq('deals.pipeline_id', pipelineId)
+      .neq('stage_type', 'lost')
       .gte('entered_at', period.start.toISOString())
       .lte('entered_at', period.end.toISOString())
       .order('id', { ascending: true })

@@ -201,4 +201,101 @@ describe('getFunnelReportWithClient — contagem por etapa + escopo por papel + 
     expect(vendedorResult.steps.map((s) => s.count)).toEqual([3, 3, 2, 1, 1])
     expect(vendedorResult.steps[4].pctOfTop).toBe(33.3)
   }, 60_000)
+
+  it('ignora entrada em etapa registrada como "lost" no momento do evento, mesmo que a etapa hoje seja "open"', async () => {
+    const suffix = Date.now()
+    // Mesmo cuidado de skew do primeiro teste: o trigger grava entered_at com
+    // now() do Postgres (nuvem), minutos à frente do relógio local.
+    const now = new Date(Date.now() + 60 * 60 * 1000)
+
+    const gestorEmail = `funnel-snapshot-gestor-${suffix}@teste.local`
+    const gestorUser = await createConfirmedUser(gestorEmail)
+    const gestorClient = await signIn(gestorEmail)
+    const org = await createOrganizationWithClient(gestorClient, 'Funnel Snapshot Org')
+    await admin
+      .from('memberships')
+      .update({ role: 'gestor' })
+      .eq('organization_id', org.id)
+      .eq('user_id', gestorUser.id)
+
+    const { data: pipeline } = await gestorClient
+      .from('pipelines')
+      .insert({ organization_id: org.id, name: 'Pipe Snapshot' })
+      .select('id')
+      .single()
+    // Etapa HOJE é 'open' — mas o evento de histórico do deal2 (abaixo) simula um
+    // momento em que ela era 'lost' (reconfigurada depois pelo admin).
+    const { data: stage } = await gestorClient
+      .from('pipeline_stages')
+      .insert({ pipeline_id: pipeline!.id, name: 'Reconfigurada', position: 0, stage_type: 'open' })
+      .select('id')
+      .single()
+    // Etapa auxiliar só para hospedar o estágio ATUAL do deal2 sem que o trigger
+    // grave, para 'Reconfigurada', uma segunda linha de histórico com snapshot 'open'
+    // (o que mascararia o bug: `computeFunnel` deduplica por deal distinto por etapa,
+    // então um segundo evento do MESMO deal na mesma etapa nunca muda a contagem).
+    const { data: outraStage } = await gestorClient
+      .from('pipeline_stages')
+      .insert({ pipeline_id: pipeline!.id, name: 'Outra', position: 1, stage_type: 'open' })
+      .select('id')
+      .single()
+    const { data: contact } = await gestorClient
+      .from('contacts')
+      .insert({ organization_id: org.id, name: 'Contato Snapshot' })
+      .select('id')
+      .single()
+    // deal1: entra em 'Reconfigurada' de verdade agora — o trigger grava 1 linha de
+    // histórico com stage_type='open' (a config atual da etapa). É a única entrada
+    // que deve contar no funil.
+    const { error: deal1Error } = await gestorClient.from('deals').insert({
+      organization_id: org.id,
+      pipeline_id: pipeline!.id,
+      stage_id: stage!.id,
+      title: 'Deal Snapshot 1',
+      contact_id: contact!.id,
+      owner_id: gestorUser.id,
+      value: 100,
+    })
+    if (deal1Error) throw deal1Error
+    // deal2: hoje está em 'Outra' (o trigger grava a própria linha de histórico
+    // para 'Outra', irrelevante aqui). Simulamos separadamente, via admin, que ele
+    // passou por 'Reconfigurada' no passado, quando ela estava congelada como
+    // 'lost' — esse é o evento que o funil deve ignorar.
+    const { data: deal2 } = await gestorClient
+      .from('deals')
+      .insert({
+        organization_id: org.id,
+        pipeline_id: pipeline!.id,
+        stage_id: outraStage!.id,
+        title: 'Deal Snapshot 2',
+        contact_id: contact!.id,
+        owner_id: gestorUser.id,
+        value: 100,
+      })
+      .select('id')
+      .single()
+    const { error: histError } = await admin.from('deal_stage_history').insert({
+      organization_id: org.id,
+      deal_id: deal2!.id,
+      stage_id: stage!.id,
+      stage_type: 'lost',
+      entered_at: new Date(Date.now() - 3600_000).toISOString(),
+      left_at: new Date().toISOString(),
+    })
+    if (histError) throw histError
+
+    const filters = await resolveReportFilters(
+      gestorClient,
+      { pipeline: pipeline!.id },
+      { viewerId: gestorUser.id, role: 'gestor' },
+      now,
+    )
+    const result = await getFunnelReportWithClient(gestorClient, filters, org.id)
+
+    // A etapa aparece no funil (é 'open' hoje) com count 1 — só a entrada real do
+    // deal1 (snapshot 'open') conta; a entrada histórica do deal2 (snapshot 'lost')
+    // é ignorada, mesmo a etapa sendo 'open' hoje.
+    const step = result.steps.find((s) => s.label === 'Reconfigurada')!
+    expect(step.count).toBe(1)
+  }, 30_000)
 })
