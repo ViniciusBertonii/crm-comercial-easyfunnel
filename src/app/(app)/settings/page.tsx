@@ -62,6 +62,15 @@ export default async function SettingsPage() {
           </Link>
         </section>
       )}
+
+      {(membership?.role === 'admin' || membership?.role === 'gestor') && (
+        <section>
+          <h2 className="mb-3 text-sm font-semibold text-gray-700">Permissões</h2>
+          <Link href="/settings/permissions" className="text-sm text-accent hover:underline">
+            Configurar visibilidade de registros
+          </Link>
+        </section>
+      )}
     </div>
   )
 }
