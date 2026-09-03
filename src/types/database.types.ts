@@ -1009,6 +1009,48 @@ export type Database = {
           },
         ]
       }
+      favorites: {
+        Row: {
+          created_at: string
+          entity_id: string
+          entity_type: Database["public"]["Enums"]["favorite_entity_type"]
+          id: string
+          organization_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          entity_id: string
+          entity_type: Database["public"]["Enums"]["favorite_entity_type"]
+          id?: string
+          organization_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          entity_id?: string
+          entity_type?: Database["public"]["Enums"]["favorite_entity_type"]
+          id?: string
+          organization_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "favorites_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "favorites_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       goals: {
         Row: {
           created_at: string
@@ -2398,6 +2440,7 @@ export type Database = {
         | "phone"
         | "email"
         | "url"
+      favorite_entity_type: "report" | "pipeline"
       goal_metric:
         | "revenue_won"
         | "deals_won"
@@ -2629,6 +2672,7 @@ export const Constants = {
         "email",
         "url",
       ],
+      favorite_entity_type: ["report", "pipeline"],
       goal_metric: [
         "revenue_won",
         "deals_won",
