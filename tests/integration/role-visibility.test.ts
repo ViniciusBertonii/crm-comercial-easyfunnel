@@ -129,3 +129,54 @@ describe('record_visible_to_current_user — visibilidade de registros por escop
     expect(otherVisible).toEqual([])
   }, 25_000)
 })
+
+describe('record_visible_to_current_user — escopo team não vaza entre organizações', () => {
+  it('time compartilhado só na organização B não libera visibilidade na organização A', async () => {
+    const s = Date.now()
+
+    await createConfirmedUser(`cross-admin-a-${s}@teste.local`)
+    const adminAClient = await signIn(`cross-admin-a-${s}@teste.local`)
+    const orgA = await createOrganizationWithClient(adminAClient, 'Cross Org A')
+
+    await createConfirmedUser(`cross-admin-b-${s}@teste.local`)
+    const adminBClient = await signIn(`cross-admin-b-${s}@teste.local`)
+    const orgB = await createOrganizationWithClient(adminBClient, 'Cross Org B')
+
+    const userU = await createConfirmedUser(`cross-u-${s}@teste.local`)
+    const userX = await createConfirmedUser(`cross-x-${s}@teste.local`)
+    const clientU = await signIn(`cross-u-${s}@teste.local`)
+
+    // U e X são membros das duas organizações
+    await admin.from('memberships').insert([
+      { organization_id: orgA.id, user_id: userU.id, role: 'vendedor' },
+      { organization_id: orgA.id, user_id: userX.id, role: 'vendedor' },
+      { organization_id: orgB.id, user_id: userU.id, role: 'vendedor' },
+      { organization_id: orgB.id, user_id: userX.id, role: 'vendedor' },
+    ])
+
+    // scope='team' pro papel vendedor na org A — mas nenhum time é criado na org A
+    await adminAClient.from('role_visibility_settings').insert({ organization_id: orgA.id, role: 'vendedor', scope: 'team' })
+
+    // U e X só compartilham time na org B
+    const { data: teamB } = await adminBClient.from('teams').insert({ organization_id: orgB.id, name: 'Time B' }).select().single()
+    await adminBClient.from('team_members').insert([
+      { team_id: teamB!.id, user_id: userU.id },
+      { team_id: teamB!.id, user_id: userX.id },
+    ])
+
+    const { data: companyA } = await adminAClient.from('companies').insert({ organization_id: orgA.id, name: 'Acme A' }).select().single()
+    const { data: pipelineA } = await adminAClient.from('pipelines').insert({ organization_id: orgA.id, name: 'PA' }).select().single()
+    const { data: stageA } = await adminAClient
+      .from('pipeline_stages').insert({ pipeline_id: pipelineA!.id, name: 'Aberto', position: 1, stage_type: 'open' }).select().single()
+
+    const { data: dealX } = await admin
+      .from('deals')
+      .insert({ organization_id: orgA.id, pipeline_id: pipelineA!.id, stage_id: stageA!.id, company_id: companyA!.id, title: 'Deal X (org A)', owner_id: userX.id })
+      .select()
+      .single()
+
+    // U não deve ver o deal de X na org A: o time que compartilham pertence à org B, não à org A
+    const { data: uVisibleInOrgA } = await clientU.from('deals').select('id').eq('id', dealX!.id)
+    expect(uVisibleInOrgA).toEqual([])
+  }, 20_000)
+})
