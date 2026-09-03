@@ -17,6 +17,8 @@ import { createContact } from '@/server/contacts.actions'
 import { bulkUpdateOwner, bulkAddTag, bulkRemoveTag, bulkDelete } from '@/server/bulk-actions.actions'
 import { createSavedView } from '@/server/saved-views.actions'
 import { encodeFilterState, type FilterState } from '@/lib/filter-state'
+import { toCsv, downloadCsv } from '@/lib/csv'
+import { getLocalDateISO } from '@/lib/dates'
 import { BASE_COLUMNS, FILTERABLE_FIELDS } from './deals-fields'
 
 type Tag = { id: string; name: string; color: string }
@@ -142,6 +144,16 @@ export function DealsListClient({
     router.refresh()
   }
 
+  function handleExportCsv() {
+    const csv = toCsv(deals, [
+      { header: 'Título', value: (d) => d.title },
+      { header: 'Etapa', value: (d) => d.stage_name },
+      { header: 'Valor', value: (d) => d.value },
+      { header: 'Tags', value: (d) => d.tags.map((t) => t.name).join('; ') },
+    ])
+    downloadCsv(`negocios-${getLocalDateISO()}.csv`, csv)
+  }
+
   async function handleCreateTag(tagName: string) {
     const result = await createTag(organizationId, tagName)
     if (!result.ok) throw new Error(result.message)
@@ -217,6 +229,9 @@ export function DealsListClient({
           </button>
           <button type="button" onClick={handleSaveView} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
             Salvar view
+          </button>
+          <button type="button" onClick={handleExportCsv} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+            Exportar CSV
           </button>
           <button type="button" onClick={() => setDrawerOpen(true)} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
             Novo negócio
