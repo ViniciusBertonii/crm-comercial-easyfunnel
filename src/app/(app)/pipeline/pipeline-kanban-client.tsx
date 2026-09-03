@@ -1,16 +1,19 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useTransition } from 'react'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import { KanbanBoard, type KanbanStage, type KanbanDeal, type LossReason } from '@/components/kanban/kanban-board'
 import { moveDealToStage } from '@/server/deals.actions'
+import { toggleFavorite } from '@/server/favorites.actions'
 
 export function PipelineKanbanClient({
-  pipelines, selectedPipelineId, stages, deals, lossReasons,
+  organizationId, currentUserId, pipelines, selectedPipelineId, isFavoritePipeline, stages, deals, lossReasons,
 }: {
   organizationId: string
+  currentUserId: string
   pipelines: { id: string; name: string }[]
   selectedPipelineId: string | null
+  isFavoritePipeline: boolean
   stages: KanbanStage[]
   deals: KanbanDeal[]
   lossReasons: LossReason[]
@@ -19,11 +22,22 @@ export function PipelineKanbanClient({
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const [actionError, setActionError] = useState('')
+  const [, startTransition] = useTransition()
 
   function handleSelectPipeline(pipelineId: string) {
     const params = new URLSearchParams(searchParams.toString())
     params.set('pipeline', pipelineId)
     router.push(`${pathname}?${params.toString()}`)
+  }
+
+  function handleToggleFavorite() {
+    if (!selectedPipelineId) return
+    startTransition(async () => {
+      const result = await toggleFavorite(organizationId, currentUserId, 'pipeline', selectedPipelineId, !isFavoritePipeline)
+      if (!result.ok) { setActionError(result.message); return }
+      setActionError('')
+      router.refresh()
+    })
   }
 
   async function handleMoveDeal(dealId: string, stageId: string, lossReasonId?: string) {
@@ -41,14 +55,25 @@ export function PipelineKanbanClient({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold text-gray-900">Pipeline</h1>
-        <select
-          aria-label="Selecionar pipeline"
-          value={selectedPipelineId ?? ''}
-          onChange={(e) => handleSelectPipeline(e.target.value)}
-          className="rounded-md border border-gray-200 px-3 py-1.5 text-sm"
-        >
-          {pipelines.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Selecionar pipeline"
+            value={selectedPipelineId ?? ''}
+            onChange={(e) => handleSelectPipeline(e.target.value)}
+            className="rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+          >
+            {pipelines.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <button
+            type="button"
+            aria-label={isFavoritePipeline ? 'Remover como pipeline padrão' : 'Definir como pipeline padrão'}
+            aria-pressed={isFavoritePipeline}
+            onClick={handleToggleFavorite}
+            className={isFavoritePipeline ? 'text-accent' : 'text-gray-300 hover:text-gray-400'}
+          >
+            ★
+          </button>
+        </div>
       </div>
       {actionError && <p className="text-xs text-danger-600">{actionError}</p>}
       <KanbanBoard stages={stages} deals={deals} lossReasons={lossReasons} onMoveDeal={handleMoveDeal} />

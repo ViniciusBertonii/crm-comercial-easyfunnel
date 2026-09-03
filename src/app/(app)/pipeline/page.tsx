@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { listFavoriteEntityIdsWithClient } from '@/server/favorites'
 import { PipelineKanbanClient } from './pipeline-kanban-client'
 
 export default async function PipelinePage({
@@ -13,6 +14,8 @@ export default async function PipelinePage({
     .from('memberships').select('organization_id').eq('user_id', user!.id).order('created_at').limit(1).maybeSingle()
   const organizationId = membership!.organization_id
 
+  const favoritePipelineIds = await listFavoriteEntityIdsWithClient(supabase, organizationId, user!.id, 'pipeline')
+
   const { data: pipelines, error: pipelinesError } = await supabase
     .from('pipelines').select('id, name').eq('organization_id', organizationId).order('created_at')
   if (pipelinesError) throw pipelinesError
@@ -20,12 +23,16 @@ export default async function PipelinePage({
   if (!pipelines || pipelines.length === 0) {
     return (
       <PipelineKanbanClient
-        organizationId={organizationId} pipelines={[]} selectedPipelineId={null} stages={[]} deals={[]} lossReasons={[]}
+        organizationId={organizationId} currentUserId={user!.id} pipelines={[]} selectedPipelineId={null}
+        isFavoritePipeline={false} stages={[]} deals={[]} lossReasons={[]}
       />
     )
   }
 
-  const selectedPipelineId = pipelines.some((p) => p.id === params.pipeline) ? params.pipeline! : pipelines[0].id
+  const favoritePipelineId = favoritePipelineIds.find((id) => pipelines.some((p) => p.id === id)) ?? null
+  const selectedPipelineId = params.pipeline && pipelines.some((p) => p.id === params.pipeline)
+    ? params.pipeline!
+    : (favoritePipelineId ?? pipelines[0].id)
 
   const { data: stages, error: stagesError } = await supabase
     .from('pipeline_stages').select('*').eq('pipeline_id', selectedPipelineId).order('position')
@@ -58,8 +65,10 @@ export default async function PipelinePage({
   return (
     <PipelineKanbanClient
       organizationId={organizationId}
+      currentUserId={user!.id}
       pipelines={pipelines}
       selectedPipelineId={selectedPipelineId}
+      isFavoritePipeline={favoritePipelineId === selectedPipelineId}
       stages={stages ?? []}
       deals={deals}
       lossReasons={lossReasons ?? []}
