@@ -1,8 +1,13 @@
 export type CsvColumn<T> = { header: string; value: (row: T) => string | number | null }
 
+function sanitizeFormulaInjection(value: string): string {
+  return /^[=+\-@]/.test(value) ? `'${value}` : value
+}
+
 function escapeCsvField(value: string): string {
-  if (/[",\r\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`
-  return value
+  const safe = sanitizeFormulaInjection(value)
+  if (/[",\r\n]/.test(safe)) return `"${safe.replace(/"/g, '""')}"`
+  return safe
 }
 
 export function toCsv<T>(rows: T[], columns: CsvColumn<T>[]): string {

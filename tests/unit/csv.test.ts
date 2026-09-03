@@ -27,4 +27,24 @@ describe('toCsv', () => {
     )
     expect(csv).toBe('﻿Nome,Valor,Nota\r\n"Empresa, Filial (SP)",,"linha 1\nlinha ""2"""')
   })
+
+  it('prefixa aspa simples em campo que começa com =, +, - ou @, para não virar fórmula no Excel/Sheets', () => {
+    const csv = toCsv<Row>(
+      [{ name: '=cmd', value: 1, note: 'nota normal' }],
+      [
+        { header: 'Nome', value: (r) => r.name },
+        { header: 'Valor', value: (r) => r.value },
+        { header: 'Nota', value: (r) => r.note },
+      ],
+    )
+    expect(csv).toBe("﻿Nome,Valor,Nota\r\n'=cmd,1,nota normal")
+  })
+
+  it('não altera campo que começa com caractere normal', () => {
+    const csv = toCsv<Row>(
+      [{ name: 'Ana', value: 1, note: 'ok' }],
+      [{ header: 'Nome', value: (r) => r.name }],
+    )
+    expect(csv).toBe('﻿Nome\r\nAna')
+  })
 })
