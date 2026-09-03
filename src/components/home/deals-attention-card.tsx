@@ -6,6 +6,7 @@ import type { AttentionReason } from '@/lib/home'
 const REASON_LABELS: Record<AttentionReason, string> = {
   no_recent_activity: 'Sem atividade recente', stuck_in_stage: 'Parado na etapa',
   closing_soon: 'Perto do fechamento', overdue_task: 'Tarefa atrasada', high_value: 'Alto valor',
+  no_upcoming_task: 'Sem próxima atividade agendada',
 }
 
 function formatValue(value: number | null): string | null {

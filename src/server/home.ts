@@ -112,12 +112,16 @@ async function fetchDealsNeedingAttention(
   const overdueDealIds = new Set(
     (tasksRaw ?? []).filter((t) => t.deal_id && t.due_date && t.due_date < today).map((t) => t.deal_id as string)
   )
+  const upcomingDealIds = new Set(
+    (tasksRaw ?? []).filter((t) => t.deal_id && t.due_date && t.due_date >= today).map((t) => t.deal_id as string)
+  )
 
   const dealsForAttention = openDeals.map((d) => ({
     id: d.id, title: d.title, value: d.value, ownerId: d.owner_id,
     expectedCloseDate: d.expected_close_date, stageEnteredAt: d.stage_entered_at,
     latestActivityAt: latestActivityByDeal.get(d.id) ?? null,
     hasOverdueTask: overdueDealIds.has(d.id),
+    hasUpcomingTask: upcomingDealIds.has(d.id),
   }))
 
   return rankDealsNeedingAttention(dealsForAttention)

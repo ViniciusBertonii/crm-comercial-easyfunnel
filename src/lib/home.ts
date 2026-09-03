@@ -1,6 +1,6 @@
 import { getLocalDateISO, addLocalDays } from './dates'
 
-export type AttentionReason = 'no_recent_activity' | 'stuck_in_stage' | 'closing_soon' | 'overdue_task' | 'high_value'
+export type AttentionReason = 'no_recent_activity' | 'stuck_in_stage' | 'closing_soon' | 'overdue_task' | 'high_value' | 'no_upcoming_task'
 
 export type DealForAttention = {
   id: string
@@ -11,6 +11,7 @@ export type DealForAttention = {
   stageEnteredAt: string
   latestActivityAt: string | null
   hasOverdueTask: boolean
+  hasUpcomingTask: boolean
 }
 
 export type DealAttention = { deal: DealForAttention; reasons: AttentionReason[] }
@@ -33,6 +34,8 @@ function evaluateDealAttention(
   }
 
   if (deal.hasOverdueTask) reasons.push('overdue_task')
+
+  if (!deal.hasUpcomingTask) reasons.push('no_upcoming_task')
 
   if (avgOpenValue != null && deal.value != null && deal.value >= avgOpenValue * 1.5) {
     reasons.push('high_value')

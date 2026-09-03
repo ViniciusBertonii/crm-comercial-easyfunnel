@@ -14,7 +14,7 @@ function baseDeal(overrides: Partial<DealForAttention> = {}): DealForAttention {
   return {
     id: 'd1', title: 'Negócio', value: 1000, ownerId: 'u1',
     expectedCloseDate: null, stageEnteredAt: NOW.toISOString(), latestActivityAt: NOW.toISOString(),
-    hasOverdueTask: false, ...overrides,
+    hasOverdueTask: false, hasUpcomingTask: true, ...overrides,
   }
 }
 
@@ -53,6 +53,11 @@ describe('rankDealsNeedingAttention', () => {
   it('tarefa atrasada dispara a badge', () => {
     const result = rankDealsNeedingAttention([baseDeal({ hasOverdueTask: true })], NOW)
     expect(result[0].reasons).toContain('overdue_task')
+  })
+
+  it('sem tarefa futura agendada dispara a badge', () => {
+    const result = rankDealsNeedingAttention([baseDeal({ hasUpcomingTask: false })], NOW)
+    expect(result[0].reasons).toContain('no_upcoming_task')
   })
 
   it('alto valor (>= 1.5x a média) dispara a badge quando há pelo menos 3 negócios com valor', () => {
