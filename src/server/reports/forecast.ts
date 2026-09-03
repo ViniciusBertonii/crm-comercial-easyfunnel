@@ -31,7 +31,8 @@ import {
  * lados. `filters.period` NÃO se aplica aos abertos, só ao branch `won`.
  *
  * `ownerNames`: `memberships` join `profiles` da org → `Record<userId, full_name ?? email>`,
- * cobrindo TODOS os membros da org (para `byOwner` rotular qualquer dono). Donos
+ * restrito a `filters.ownerIds` quando presente (igual `sellers.ts`/`losses.ts`), senão
+ * cobre todos os membros da org (para `byOwner` rotular qualquer dono). Donos
  * fora do mapa (ex.: ex-membro) já têm fallback em `computeForecast`.
  */
 
@@ -78,14 +79,18 @@ function scopedDeals(
   return query
 }
 
-async function fetchOwnerNames(
+export async function fetchOwnerNames(
   supabase: SupabaseClient<Database>,
+  filters: ReportFilters,
   organizationId: string,
 ): Promise<Record<string, string>> {
-  const { data, error } = await supabase
+  let query = supabase
     .from('memberships')
     .select('user_id, profiles(full_name, email)')
     .eq('organization_id', organizationId)
+  if (filters.ownerIds) query = query.in('user_id', filters.ownerIds)
+
+  const { data, error } = await query
   if (error) throw error
 
   const names: Record<string, string> = {}
@@ -117,7 +122,7 @@ export async function getForecastReportWithClient(
         .lte('closed_at', period.end.toISOString())
         .order('id', { ascending: true }),
     ),
-    fetchOwnerNames(supabase, organizationId),
+    fetchOwnerNames(supabase, filters, organizationId),
   ])
 
   const byId = new Map<string, ForecastDealRow>()

@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import { createOrganizationWithClient } from '@/server/organizations'
 import { resolveReportFilters } from '@/server/reports/filters'
-import { getForecastReportWithClient } from '@/server/reports/forecast'
+import { getForecastReportWithClient, fetchOwnerNames } from '@/server/reports/forecast'
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -232,4 +232,43 @@ describe('getForecastReportWithClient — totais ponderados + escopo por papel +
     expect(vendedor.unprobabilized).toBe(1)
     expect(vendedor.byOwner.every((o) => o.ownerId === vendedorId)).toBe(true)
   }, 60_000)
+})
+
+describe('fetchOwnerNames (forecast) — restringe pelo filtro de dono quando presente', () => {
+  it('mapa completo sem filtro; só o dono filtrado quando ownerIds é não-nulo', async () => {
+    const suffix = Date.now()
+
+    const gestorEmail = `fc-owners-gestor-${suffix}@teste.local`
+    const gestorUser = await createConfirmedUser(gestorEmail)
+    const gestorClient = await signIn(gestorEmail)
+    const org = await createOrganizationWithClient(gestorClient, 'Forecast Owners Org')
+    await admin
+      .from('memberships')
+      .update({ role: 'gestor' })
+      .eq('organization_id', org.id)
+      .eq('user_id', gestorUser.id)
+    await admin.from('profiles').update({ full_name: 'Gestora FC' }).eq('id', gestorUser.id)
+
+    const { userId: vendedorId } = await addMember(
+      org.id,
+      `fc-owners-vendedor-${suffix}@teste.local`,
+      'vendedor',
+    )
+    await admin.from('profiles').update({ full_name: 'Vendedor FC' }).eq('id', vendedorId)
+
+    const baseFilters = await resolveReportFilters(
+      gestorClient,
+      {},
+      { viewerId: gestorUser.id, role: 'gestor' },
+    )
+
+    const allNames = await fetchOwnerNames(gestorClient, baseFilters, org.id)
+    expect(allNames[gestorUser.id]).toBe('Gestora FC')
+    expect(allNames[vendedorId]).toBe('Vendedor FC')
+
+    const restrictedFilters = { ...baseFilters, ownerIds: [vendedorId] }
+    const restrictedNames = await fetchOwnerNames(gestorClient, restrictedFilters, org.id)
+    expect(restrictedNames[vendedorId]).toBe('Vendedor FC')
+    expect(restrictedNames[gestorUser.id]).toBeUndefined()
+  }, 30_000)
 })
