@@ -51,7 +51,7 @@ const COLUMNS: Column[] = [
   { key: 'losses', label: 'Perdas', align: 'right', render: (r) => String(r.losses) },
   {
     key: 'goalPct',
-    label: '% da meta',
+    label: '% da meta atual',
     align: 'right',
     render: (r) => (r.goalPct === null ? '—' : `${decimalFormatter.format(r.goalPct)}%`),
   },
