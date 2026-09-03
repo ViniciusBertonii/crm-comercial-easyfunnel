@@ -1,8 +1,10 @@
 'use client'
 
+import { useTransition } from 'react'
 import Link from 'next/link'
-import { usePathname, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams, useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
+import { toggleFavorite } from '@/server/favorites.actions'
 
 const TABS = [
   { label: 'Dashboard', href: '/reports' },
@@ -14,34 +16,67 @@ const TABS = [
   { label: 'Perdas', href: '/reports/losses' },
 ] as const
 
-export function ReportTabs() {
+export function ReportTabs({
+  organizationId, userId, favoriteHrefs,
+}: {
+  organizationId: string
+  userId: string
+  favoriteHrefs: string[]
+}) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
+  const router = useRouter()
+  const [, startTransition] = useTransition()
   const query = searchParams.toString()
   const suffix = query ? `?${query}` : ''
+
+  const favoriteSet = new Set(favoriteHrefs)
+  const orderedTabs = [...TABS].sort((a, b) => {
+    const aFav = favoriteSet.has(a.href) ? 0 : 1
+    const bFav = favoriteSet.has(b.href) ? 0 : 1
+    return aFav - bFav
+  })
+
+  function handleToggleFavorite(href: string, isFavorite: boolean) {
+    startTransition(async () => {
+      await toggleFavorite(organizationId, userId, 'report', href, !isFavorite)
+      router.refresh()
+    })
+  }
 
   return (
     <nav
       aria-label="Relatórios"
       className="flex gap-1 overflow-x-auto border-b border-gray-200"
     >
-      {TABS.map((tab) => {
+      {orderedTabs.map((tab) => {
         const isActive = pathname === tab.href
+        const isFavorite = favoriteSet.has(tab.href)
         return (
-          <Link
-            key={tab.href}
-            href={`${tab.href}${suffix}`}
-            aria-current={isActive ? 'page' : undefined}
-            data-active={isActive}
-            className={cn(
-              '-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors',
-              isActive
-                ? 'border-accent text-accent'
-                : 'border-transparent text-gray-500 hover:text-gray-700',
-            )}
-          >
-            {tab.label}
-          </Link>
+          <div key={tab.href} className="flex shrink-0 items-center">
+            <Link
+              href={`${tab.href}${suffix}`}
+              aria-current={isActive ? 'page' : undefined}
+              data-active={isActive}
+              className={cn(
+                '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors',
+                isActive
+                  ? 'border-accent text-accent'
+                  : 'border-transparent text-gray-500 hover:text-gray-700',
+              )}
+            >
+              {tab.label}
+            </Link>
+            <button
+              type="button"
+              aria-label={isFavorite ? `Desfavoritar ${tab.label}` : `Favoritar ${tab.label}`}
+              aria-pressed={isFavorite}
+              onClick={() => handleToggleFavorite(tab.href, isFavorite)}
+              className={cn('px-1 text-sm', isFavorite ? 'text-accent' : 'text-gray-300 hover:text-gray-400')}
+            >
+              ★
+            </button>
+          </div>
         )
       })}
     </nav>

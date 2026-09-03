@@ -1,7 +1,8 @@
 import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { listTeamsWithClient } from '@/server/teams'
-import type { ReportRole } from '@/lib/reports/shared'
+import { resolveViewerMembership } from '@/server/reports/viewer'
+import { listFavoriteEntityIdsWithClient } from '@/server/favorites'
 import { isOrgWideReportRole } from '@/lib/reports/shared'
 import { ReportFilters } from '@/components/reports/report-filters'
 import { ReportTabs } from '@/components/reports/report-tabs'
@@ -14,16 +15,7 @@ export default async function ReportsLayout({ children }: { children: React.Reac
     data: { user },
   } = await supabase.auth.getUser()
 
-  const { data: membership } = await supabase
-    .from('memberships')
-    .select('organization_id, role')
-    .eq('user_id', user!.id)
-    .order('created_at')
-    .limit(1)
-    .maybeSingle()
-
-  const organizationId = membership!.organization_id
-  const role = membership!.role as ReportRole
+  const { organizationId, role } = await resolveViewerMembership(supabase, user!.id)
   const orgWide = isOrgWideReportRole(role)
 
   let sellers: Option[] = []
@@ -52,12 +44,14 @@ export default async function ReportsLayout({ children }: { children: React.Reac
     pipelines = (pipelineRows ?? []).map((p) => ({ id: p.id, name: p.name }))
   }
 
+  const favoriteReportHrefs = await listFavoriteEntityIdsWithClient(supabase, organizationId, user!.id, 'report')
+
   return (
     <div className="space-y-4">
       <h1 className="text-lg font-semibold text-gray-900">Relatórios</h1>
       <Suspense fallback={null}>
         <ReportFilters role={role} sellers={sellers} teams={teams} pipelines={pipelines} />
-        <ReportTabs />
+        <ReportTabs organizationId={organizationId} userId={user!.id} favoriteHrefs={favoriteReportHrefs} />
       </Suspense>
       <div>{children}</div>
     </div>
