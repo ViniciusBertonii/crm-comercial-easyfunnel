@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import type { ReportFilters } from '@/lib/reports/shared'
+import { fetchAllRows } from '@/server/reports/pagination'
 import {
   computeForecast,
   type ForecastDealRow,
@@ -103,22 +104,26 @@ export async function getForecastReportWithClient(
 ): Promise<ForecastResult> {
   const { period } = filters
 
-  const [openResult, wonResult, ownerNames] = await Promise.all([
-    scopedDeals(supabase, filters, organizationId).eq('pipeline_stages.stage_type', 'open'),
-    scopedDeals(supabase, filters, organizationId)
-      .eq('pipeline_stages.stage_type', 'won')
-      .gte('closed_at', period.start.toISOString())
-      .lte('closed_at', period.end.toISOString()),
+  const [openRows, wonRows, ownerNames] = await Promise.all([
+    fetchAllRows(() =>
+      scopedDeals(supabase, filters, organizationId)
+        .eq('pipeline_stages.stage_type', 'open')
+        .order('id', { ascending: true }),
+    ),
+    fetchAllRows(() =>
+      scopedDeals(supabase, filters, organizationId)
+        .eq('pipeline_stages.stage_type', 'won')
+        .gte('closed_at', period.start.toISOString())
+        .lte('closed_at', period.end.toISOString())
+        .order('id', { ascending: true }),
+    ),
     fetchOwnerNames(supabase, organizationId),
   ])
 
-  if (openResult.error) throw openResult.error
-  if (wonResult.error) throw wonResult.error
-
   const byId = new Map<string, ForecastDealRow>()
   for (const raw of [
-    ...((openResult.data ?? []) as unknown as DealJoinRow[]),
-    ...((wonResult.data ?? []) as unknown as DealJoinRow[]),
+    ...(openRows as unknown as DealJoinRow[]),
+    ...(wonRows as unknown as DealJoinRow[]),
   ]) {
     if (!byId.has(raw.id)) byId.set(raw.id, toDealRow(raw))
   }
