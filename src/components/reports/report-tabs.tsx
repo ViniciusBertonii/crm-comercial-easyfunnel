@@ -31,11 +31,12 @@ export function ReportTabs({
   const query = searchParams.toString()
   const suffix = query ? `?${query}` : ''
 
-  const favoriteSet = new Set(favoriteHrefs)
+  const favoriteIndex = new Map(favoriteHrefs.map((href, i) => [href, i]))
+  const favoriteSet = new Set(favoriteIndex.keys())
   const orderedTabs = [...TABS].sort((a, b) => {
-    const aFav = favoriteSet.has(a.href) ? 0 : 1
-    const bFav = favoriteSet.has(b.href) ? 0 : 1
-    return aFav - bFav
+    const aIdx = favoriteIndex.get(a.href) ?? Infinity
+    const bIdx = favoriteIndex.get(b.href) ?? Infinity
+    return aIdx - bIdx
   })
 
   function handleToggleFavorite(href: string, isFavorite: boolean) {

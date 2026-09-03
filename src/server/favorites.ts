@@ -15,6 +15,7 @@ export async function listFavoriteEntityIdsWithClient(
     .eq('organization_id', organizationId)
     .eq('user_id', userId)
     .eq('entity_type', entityType)
+    .order('created_at')
   if (error) throw new Error('Não foi possível carregar os favoritos.')
   return (data ?? []).map((r) => r.entity_id)
 }
