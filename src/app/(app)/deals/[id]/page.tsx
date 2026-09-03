@@ -59,6 +59,7 @@ export default async function DealDetailPage({ params }: { params: Promise<{ id:
       deal={{
         id: deal.id, title: deal.title, value: deal.value,
         stage_name: (deal.pipeline_stages as { name: string } | null)?.name ?? '',
+        stage_entered_at: deal.stage_entered_at,
         contact: deal.contacts as { id: string; name: string } | null,
         company: deal.companies as { id: string; name: string } | null,
         expected_close_date: deal.expected_close_date,

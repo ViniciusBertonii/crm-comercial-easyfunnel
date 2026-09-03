@@ -23,10 +23,11 @@ import { TaskFormDialog, type TaskFormValues, type TaskType } from '@/components
 import { TaskCompleteDialog } from '@/components/tasks/task-complete-dialog'
 import { createTask, updateTask, completeTask } from '@/server/tasks.actions'
 import { createActivity } from '@/server/activities.actions'
+import { daysInStageLabel } from '@/lib/deals'
 
 type Tag = { id: string; name: string; color: string }
 type Deal = {
-  id: string; title: string; value: number | null; stage_name: string
+  id: string; title: string; value: number | null; stage_name: string; stage_entered_at: string
   contact: { id: string; name: string } | null
   company: { id: string; name: string } | null
   expected_close_date: string | null
@@ -175,6 +176,7 @@ export function DealDetailClient({
                   {' · '}
                   <Link href="/pipeline" className="hover:underline">Ver no pipeline</Link>
                 </p>
+                <p className="text-xs text-gray-400">{daysInStageLabel(deal.stage_entered_at)}</p>
                 {deal.value !== null && <p className="text-sm text-gray-700">{deal.value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>}
                 {deal.company && <Link href={`/companies/${deal.company.id}`} className="text-sm text-gray-500 hover:underline">{deal.company.name}</Link>}
                 {deal.contact && <Link href={`/contacts/${deal.contact.id}`} className="block text-sm text-gray-500 hover:underline">{deal.contact.name}</Link>}
