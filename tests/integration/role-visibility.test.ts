@@ -180,3 +180,50 @@ describe('record_visible_to_current_user — escopo team não vaza entre organiz
     expect(uVisibleInOrgA).toEqual([])
   }, 20_000)
 })
+
+describe('deals_update_org — WITH CHECK não reusa mais o USING de visibilidade para escrita', () => {
+  it('vendedor com scope=own consegue reatribuir owner_id do próprio deal para um colega que continua visível (scope=team)', async () => {
+    const s = Date.now()
+    await createConfirmedUser(`chk-admin-${s}@teste.local`)
+    const adminClient = await signIn(`chk-admin-${s}@teste.local`)
+    const org = await createOrganizationWithClient(adminClient, 'Check Org')
+
+    const vendA = await createConfirmedUser(`chk-venda-${s}@teste.local`)
+    const vendB = await createConfirmedUser(`chk-vendb-${s}@teste.local`)
+    await admin.from('memberships').insert([
+      { organization_id: org.id, user_id: vendA.id, role: 'vendedor' },
+      { organization_id: org.id, user_id: vendB.id, role: 'vendedor' },
+    ])
+    const clientA = await signIn(`chk-venda-${s}@teste.local`)
+
+    // scope='team', com A e B na mesma equipe: a linha permanece visível para A depois da
+    // reatribuição, isolando o comportamento do WITH CHECK da checagem (separada, do PostgREST)
+    // de que a representação pós-UPDATE precisa passar pela policy de SELECT.
+    await adminClient.from('role_visibility_settings').insert({ organization_id: org.id, role: 'vendedor', scope: 'team' })
+    const { data: team } = await adminClient.from('teams').insert({ organization_id: org.id, name: 'Time 1' }).select().single()
+    await adminClient.from('team_members').insert([
+      { team_id: team!.id, user_id: vendA.id },
+      { team_id: team!.id, user_id: vendB.id },
+    ])
+
+    const { data: company } = await adminClient.from('companies').insert({ organization_id: org.id, name: 'Acme' }).select().single()
+    const { data: pipeline } = await adminClient.from('pipelines').insert({ organization_id: org.id, name: 'P' }).select().single()
+    const { data: stage } = await adminClient
+      .from('pipeline_stages').insert({ pipeline_id: pipeline!.id, name: 'Aberto', position: 1, stage_type: 'open' }).select().single()
+
+    const { data: dealA } = await admin
+      .from('deals')
+      .insert({ organization_id: org.id, pipeline_id: pipeline!.id, stage_id: stage!.id, company_id: company!.id, title: 'Deal A', owner_id: vendA.id })
+      .select()
+      .single()
+
+    const { error: reassignErr } = await clientA
+      .from('deals')
+      .update({ owner_id: vendB.id })
+      .eq('id', dealA!.id)
+    expect(reassignErr).toBeNull()
+
+    const { data: reassigned } = await adminClient.from('deals').select('owner_id').eq('id', dealA!.id).single()
+    expect(reassigned?.owner_id).toBe(vendB.id)
+  }, 15_000)
+})
