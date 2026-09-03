@@ -7,6 +7,7 @@ import {
   type DashboardDealRow,
   type DashboardResult,
 } from '@/lib/reports/dashboard'
+import { fetchAllRows } from '@/server/reports/pagination'
 
 /**
  * Carga server-side do relatório dashboard comercial (Fase 7 — Task 17).
@@ -87,21 +88,34 @@ async function fetchPeriodDeals(
   const startISO = period.start.toISOString()
   const endISO = period.end.toISOString()
 
-  const queries = [
-    scopedDeals(supabase, filters, organizationId).gte('created_at', startISO).lte('created_at', endISO),
-    scopedDeals(supabase, filters, organizationId).gte('closed_at', startISO).lte('closed_at', endISO),
+  const pages = [
+    fetchAllRows(() =>
+      scopedDeals(supabase, filters, organizationId)
+        .gte('created_at', startISO)
+        .lte('created_at', endISO)
+        .order('id', { ascending: true }),
+    ),
+    fetchAllRows(() =>
+      scopedDeals(supabase, filters, organizationId)
+        .gte('closed_at', startISO)
+        .lte('closed_at', endISO)
+        .order('id', { ascending: true }),
+    ),
   ]
   if (includeOpenSnapshot) {
-    queries.push(
-      scopedDeals(supabase, filters, organizationId).eq('pipeline_stages.stage_type', 'open'),
+    pages.push(
+      fetchAllRows(() =>
+        scopedDeals(supabase, filters, organizationId)
+          .eq('pipeline_stages.stage_type', 'open')
+          .order('id', { ascending: true }),
+      ),
     )
   }
 
-  const results = await Promise.all(queries)
+  const results = await Promise.all(pages)
   const rows: DashboardDealRow[] = []
-  for (const { data, error } of results) {
-    if (error) throw error
-    for (const row of (data ?? []) as unknown as DealJoinRow[]) rows.push(toDealRow(row))
+  for (const page of results) {
+    for (const row of page as unknown as DealJoinRow[]) rows.push(toDealRow(row))
   }
   return dedupeById(rows)
 }
@@ -112,17 +126,18 @@ async function fetchActivities(
   organizationId: string,
   period: ReportPeriod,
 ): Promise<DashboardActivityRow[]> {
-  let query = supabase
-    .from('activities')
-    .select('id, occurred_at')
-    .eq('organization_id', organizationId)
-    .gte('occurred_at', period.start.toISOString())
-    .lte('occurred_at', period.end.toISOString())
-  if (filters.ownerIds) query = query.in('owner_id', filters.ownerIds)
-
-  const { data, error } = await query
-  if (error) throw error
-  return (data ?? []).map((a) => ({ id: a.id, occurredAt: a.occurred_at }))
+  const rows = await fetchAllRows(() => {
+    let query = supabase
+      .from('activities')
+      .select('id, occurred_at')
+      .eq('organization_id', organizationId)
+      .gte('occurred_at', period.start.toISOString())
+      .lte('occurred_at', period.end.toISOString())
+      .order('id', { ascending: true })
+    if (filters.ownerIds) query = query.in('owner_id', filters.ownerIds)
+    return query
+  })
+  return rows.map((a) => ({ id: a.id, occurredAt: a.occurred_at }))
 }
 
 export async function getDashboardReportWithClient(
