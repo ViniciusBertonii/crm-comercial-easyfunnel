@@ -7,6 +7,7 @@ import {
   type SourcesDealRow,
   type SourcesResult,
 } from '@/lib/reports/sources'
+import { fetchAllRows } from '@/server/reports/pagination'
 
 /**
  * Carga server-side do relatório de origens (Fase 7 — Task 27 / §46).
@@ -82,17 +83,18 @@ async function fetchLeads(
   organizationId: string,
 ): Promise<SourcesLeadRow[]> {
   const { period } = filters
-  let query = supabase
-    .from('leads')
-    .select('source, campaign, created_at')
-    .eq('organization_id', organizationId)
-    .gte('created_at', period.start.toISOString())
-    .lte('created_at', period.end.toISOString())
-  if (filters.ownerIds) query = query.in('owner_id', filters.ownerIds)
-
-  const { data, error } = await query
-  if (error) throw error
-  return ((data ?? []) as LeadJoinRow[]).map((row) => ({
+  const rows = await fetchAllRows(() => {
+    let query = supabase
+      .from('leads')
+      .select('source, campaign, created_at')
+      .eq('organization_id', organizationId)
+      .gte('created_at', period.start.toISOString())
+      .lte('created_at', period.end.toISOString())
+      .order('id', { ascending: true })
+    if (filters.ownerIds) query = query.in('owner_id', filters.ownerIds)
+    return query
+  })
+  return (rows as LeadJoinRow[]).map((row) => ({
     source: row.source,
     campaign: row.campaign,
     createdAt: row.created_at,
@@ -106,24 +108,27 @@ export async function getSourcesReportWithClient(
 ): Promise<SourcesResult> {
   const { period } = filters
 
-  const [leads, createdResult, wonResult] = await Promise.all([
+  const [leads, createdRows, wonRows] = await Promise.all([
     fetchLeads(supabase, filters, organizationId),
-    scopedDeals(supabase, filters, organizationId)
-      .gte('created_at', period.start.toISOString())
-      .lte('created_at', period.end.toISOString()),
-    scopedDeals(supabase, filters, organizationId)
-      .eq('pipeline_stages.stage_type', 'won')
-      .gte('closed_at', period.start.toISOString())
-      .lte('closed_at', period.end.toISOString()),
+    fetchAllRows(() =>
+      scopedDeals(supabase, filters, organizationId)
+        .gte('created_at', period.start.toISOString())
+        .lte('created_at', period.end.toISOString())
+        .order('id', { ascending: true }),
+    ),
+    fetchAllRows(() =>
+      scopedDeals(supabase, filters, organizationId)
+        .eq('pipeline_stages.stage_type', 'won')
+        .gte('closed_at', period.start.toISOString())
+        .lte('closed_at', period.end.toISOString())
+        .order('id', { ascending: true }),
+    ),
   ])
-
-  if (createdResult.error) throw createdResult.error
-  if (wonResult.error) throw wonResult.error
 
   const byId = new Map<string, SourcesDealRow>()
   for (const raw of [
-    ...((createdResult.data ?? []) as unknown as DealJoinRow[]),
-    ...((wonResult.data ?? []) as unknown as DealJoinRow[]),
+    ...(createdRows as unknown as DealJoinRow[]),
+    ...(wonRows as unknown as DealJoinRow[]),
   ]) {
     if (!byId.has(raw.id)) byId.set(raw.id, toDealRow(raw))
   }
