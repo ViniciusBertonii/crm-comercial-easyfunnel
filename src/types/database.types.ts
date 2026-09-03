@@ -1608,6 +1608,32 @@ export type Database = {
         }
         Relationships: []
       }
+      role_visibility_settings: {
+        Row: {
+          organization_id: string
+          role: Database["public"]["Enums"]["membership_role"]
+          scope: Database["public"]["Enums"]["record_visibility_scope"]
+        }
+        Insert: {
+          organization_id: string
+          role: Database["public"]["Enums"]["membership_role"]
+          scope?: Database["public"]["Enums"]["record_visibility_scope"]
+        }
+        Update: {
+          organization_id?: string
+          role?: Database["public"]["Enums"]["membership_role"]
+          scope?: Database["public"]["Enums"]["record_visibility_scope"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "role_visibility_settings_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       saved_views: {
         Row: {
           columns: Json
@@ -2272,6 +2298,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      record_visible_to_current_user: {
+        Args: { p_organization_id: string; p_owner_id: string }
+        Returns: boolean
+      }
       reschedule_task: {
         Args: { p_due_date: string; p_due_time?: string; p_task_id: string }
         Returns: {
@@ -2389,6 +2419,7 @@ export type Database = {
         | "task_due"
         | "assigned_to_record"
       pipeline_stage_type: "open" | "won" | "lost"
+      record_visibility_scope: "all" | "team" | "own"
       task_priority: "low" | "medium" | "high"
       task_status: "pending" | "completed"
       task_type:
@@ -2414,12 +2445,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2443,11 +2474,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2468,11 +2499,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2493,11 +2524,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2510,11 +2541,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2622,6 +2653,7 @@ export const Constants = {
         "assigned_to_record",
       ],
       pipeline_stage_type: ["open", "won", "lost"],
+      record_visibility_scope: ["all", "team", "own"],
       task_priority: ["low", "medium", "high"],
       task_status: ["pending", "completed"],
       task_type: [
