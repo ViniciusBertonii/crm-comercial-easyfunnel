@@ -1,0 +1,32 @@
+export type CsvColumn<T> = { header: string; value: (row: T) => string | number | null }
+
+function escapeCsvField(value: string): string {
+  if (/[",\r\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`
+  return value
+}
+
+export function toCsv<T>(rows: T[], columns: CsvColumn<T>[]): string {
+  const header = columns.map((c) => escapeCsvField(c.header)).join(',')
+  const body = rows.map((row) =>
+    columns
+      .map((c) => {
+        const v = c.value(row)
+        return escapeCsvField(v === null || v === undefined ? '' : String(v))
+      })
+      .join(','),
+  )
+  return ['﻿' + header, ...body].join('\r\n')
+}
+
+/** Dispara o download de um CSV já gerado — não tem lógica própria pra testar, só glue de DOM. */
+export function downloadCsv(filename: string, csv: string): void {
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
