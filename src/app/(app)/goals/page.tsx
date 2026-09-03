@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import { listGoalsForViewerWithClient, computeGoalProgressWithClient } from '@/server/goals'
+import { listGoalsForViewerWithClient, computeGoalProgressWithClient, resolveTeamMemberIdsForGoals } from '@/server/goals'
 import { listTeamsWithClient } from '@/server/teams'
 import { getLocalDateISO } from '@/lib/dates'
 import { resolveViewerMembership } from '@/server/reports/viewer'
@@ -24,10 +24,11 @@ export default async function GoalsPage({
     role,
   })
 
+  const teamMemberIds = await resolveTeamMemberIdsForGoals(supabase, goalRows)
   const withProgress: GoalWithProgress[] = await Promise.all(
     goalRows.map(async (goal) => ({
       goal,
-      progress: await computeGoalProgressWithClient(supabase, goal),
+      progress: await computeGoalProgressWithClient(supabase, goal, undefined, teamMemberIds),
     })),
   )
 

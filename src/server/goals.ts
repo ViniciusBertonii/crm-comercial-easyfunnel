@@ -142,12 +142,47 @@ export async function listGoalsForViewerWithClient(
 async function resolveGoalOwnerIds(
   supabase: SupabaseClient<Database>,
   goal: GoalRow,
+  preloadedTeamMemberIds?: Map<string, string[]>,
 ): Promise<string[] | null> {
   if (goal.scopeType === 'user') return goal.userId ? [goal.userId] : []
   if (goal.scopeType === 'team') {
-    return goal.teamId ? resolveTeamMemberIdsWithClient(supabase, goal.teamId) : []
+    if (!goal.teamId) return []
+    if (preloadedTeamMemberIds) return preloadedTeamMemberIds.get(goal.teamId) ?? []
+    return resolveTeamMemberIdsWithClient(supabase, goal.teamId)
   }
   return null
+}
+
+/**
+ * Resolve os membros de TODOS os times distintos referenciados por metas de escopo
+ * `team` numa única query (Fase 8.2 — Item 3). Sem isto, `resolveGoalOwnerIds`
+ * chamaria `resolveTeamMemberIdsWithClient` uma vez por meta, repetindo a mesma
+ * consulta quando várias metas apontam para o mesmo time (ex.: mês/trimestre/ano).
+ */
+export async function resolveTeamMemberIdsForGoals(
+  supabase: SupabaseClient<Database>,
+  goals: GoalRow[],
+): Promise<Map<string, string[]>> {
+  const teamIds = [
+    ...new Set(goals.filter((g) => g.scopeType === 'team' && g.teamId).map((g) => g.teamId as string)),
+  ]
+  const map = new Map<string, string[]>()
+  if (teamIds.length === 0) return map
+
+  const { data, error } = await supabase
+    .from('team_members')
+    .select('team_id, user_id')
+    .in('team_id', teamIds)
+    .order('user_id')
+  if (error) throw new Error('Não foi possível carregar os membros das equipes.')
+
+  for (const row of data ?? []) {
+    const arr = map.get(row.team_id)
+    if (arr) arr.push(row.user_id)
+    else map.set(row.team_id, [row.user_id])
+  }
+  for (const teamId of teamIds) if (!map.has(teamId)) map.set(teamId, [])
+  return map
 }
 
 /** Um evento datado que conta para a métrica: `value` é a receita (revenue_won) ou 1. */
@@ -248,8 +283,9 @@ export async function computeGoalProgressWithClient(
   supabase: SupabaseClient<Database>,
   goal: GoalRow,
   now: Date = new Date(),
+  preloadedTeamMemberIds?: Map<string, string[]>,
 ): Promise<GoalProgress> {
-  const ownerIds = await resolveGoalOwnerIds(supabase, goal)
+  const ownerIds = await resolveGoalOwnerIds(supabase, goal, preloadedTeamMemberIds)
   const events = await aggregateMetricEvents(supabase, goal, ownerIds)
   const current = round2(events.reduce((sum, e) => sum + e.value, 0))
   const series = buildCumulativeSeries(events, goal.periodStart, goal.periodEnd)

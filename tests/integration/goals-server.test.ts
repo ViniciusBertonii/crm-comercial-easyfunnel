@@ -6,6 +6,7 @@ import { createOrganizationWithClient } from '@/server/organizations'
 import {
   listGoalsForViewerWithClient,
   computeGoalProgressWithClient,
+  resolveTeamMemberIdsForGoals,
   type GoalRow,
 } from '@/server/goals'
 
@@ -206,5 +207,67 @@ describe('src/server/goals — listagem por papel + progresso', () => {
     // sanidade de tipo
     const sample: GoalRow = orgGoal
     expect(sample.metric).toBe('revenue_won')
+  }, 30_000)
+
+  it('resolveTeamMemberIdsForGoals resolve membros de times distintos em uma única chamada, ignora metas de outro escopo', async () => {
+    const suffix = Date.now()
+
+    const gestorEmail = `goals-batch-gestor-${suffix}@teste.local`
+    const gestorUser = await createConfirmedUser(gestorEmail)
+    const gestorClient = await signIn(gestorEmail)
+    const org = await createOrganizationWithClient(gestorClient, 'Goals Batch Org')
+    await admin
+      .from('memberships')
+      .update({ role: 'gestor' })
+      .eq('organization_id', org.id)
+      .eq('user_id', gestorUser.id)
+
+    const { userId: memberA } = await addMember(org.id, `batch-a-${suffix}@teste.local`, 'vendedor')
+    const { userId: memberB } = await addMember(org.id, `batch-b-${suffix}@teste.local`, 'vendedor')
+
+    const { data: team, error: teamError } = await gestorClient
+      .from('teams')
+      .insert({ organization_id: org.id, name: 'Time Batch' })
+      .select('id')
+      .single()
+    if (teamError) throw teamError
+    const { error: tmError } = await gestorClient
+      .from('team_members')
+      .insert([
+        { team_id: team!.id, user_id: memberA },
+        { team_id: team!.id, user_id: memberB },
+      ])
+    if (tmError) throw tmError
+
+    const baseGoal = {
+      organization_id: org.id,
+      period_start: '2026-09-01',
+      period_end: '2026-09-30',
+      metric: 'deals_won' as const,
+      target_value: 5,
+    }
+    const { error: goalsError } = await gestorClient.from('goals').insert([
+      { ...baseGoal, scope_type: 'team', team_id: team!.id },
+      { ...baseGoal, scope_type: 'team', team_id: team!.id }, // 2ª meta, MESMO time
+      { ...baseGoal, scope_type: 'user', user_id: memberA }, // escopo diferente, deve ser ignorada
+    ])
+    if (goalsError) throw goalsError
+
+    const goals = await listGoalsForViewerWithClient(gestorClient, {
+      organizationId: org.id,
+      viewerId: gestorUser.id,
+      role: 'gestor',
+    })
+
+    const map = await resolveTeamMemberIdsForGoals(gestorClient, goals)
+    expect(map.size).toBe(1) // só 1 time distinto entre as metas de escopo 'team'
+    expect(map.get(team!.id)?.sort()).toEqual([memberA, memberB].sort())
+
+    // computeGoalProgressWithClient aceita o mapa pré-carregado e dá o mesmo resultado
+    // de antes (sem o mapa, resolvendo sob demanda).
+    const teamGoal = goals.find((g) => g.scopeType === 'team')!
+    const withMap = await computeGoalProgressWithClient(gestorClient, teamGoal, new Date(), map)
+    const withoutMap = await computeGoalProgressWithClient(gestorClient, teamGoal)
+    expect(withMap.current).toBe(withoutMap.current)
   }, 30_000)
 })
