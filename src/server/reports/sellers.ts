@@ -8,6 +8,8 @@ import {
   type SellersResult,
 } from '@/lib/reports/sellers'
 import { fetchAllRows } from '@/server/reports/pagination'
+import { getLocalDateISO } from '@/lib/dates'
+import { listActiveUserGoalsWithClient, computeGoalProgressWithClient, type GoalRow } from '@/server/goals'
 
 /**
  * Carga server-side do relatório de performance de vendedores (Fase 7 — Task 25 / §45).
@@ -32,6 +34,9 @@ import { fetchAllRows } from '@/server/reports/pagination'
  * própria linha e um filtro de equipe só as linhas da equipe. Se é `null`, cobre
  * todos os membros da org.
  */
+
+export type SellersRowWithGoal = SellersResult['rows'][number] & { goalPct: number | null }
+export type SellersResultWithGoals = { rows: SellersRowWithGoal[] }
 
 type DealJoinRow = {
   id: string
@@ -116,7 +121,7 @@ export async function getSellersReportWithClient(
   supabase: SupabaseClient<Database>,
   filters: ReportFilters,
   organizationId: string,
-): Promise<SellersResult> {
+): Promise<SellersResultWithGoals> {
   const { period } = filters
 
   const [openRows, closedRows, activities, ownerNames] = await Promise.all([
@@ -144,5 +149,23 @@ export async function getSellersReportWithClient(
     if (!byId.has(raw.id)) byId.set(raw.id, toDealRow(raw))
   }
 
-  return computeSellers({ deals: [...byId.values()], activities, ownerNames, filters })
+  const result = computeSellers({ deals: [...byId.values()], activities, ownerNames, filters })
+
+  const today = getLocalDateISO()
+  const activeGoals = await listActiveUserGoalsWithClient(supabase, organizationId, today)
+  const goalByOwnerId = new Map<string, GoalRow>()
+  for (const goal of activeGoals) {
+    if (goal.userId && !goalByOwnerId.has(goal.userId)) goalByOwnerId.set(goal.userId, goal)
+  }
+
+  const rows = await Promise.all(
+    result.rows.map(async (row) => {
+      const goal = row.ownerId ? goalByOwnerId.get(row.ownerId) : undefined
+      if (!goal) return { ...row, goalPct: null }
+      const progress = await computeGoalProgressWithClient(supabase, goal)
+      return { ...row, goalPct: progress.pct }
+    }),
+  )
+
+  return { rows }
 }

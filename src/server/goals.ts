@@ -139,6 +139,27 @@ export async function listGoalsForViewerWithClient(
   )
 }
 
+/**
+ * Metas de escopo `user` ativas numa data (usadas pro indicador "% da meta" no relatório de
+ * vendedores — Sub-fase 8.3, §87). "Ativa" = `period_start <= today <= period_end`.
+ */
+export async function listActiveUserGoalsWithClient(
+  supabase: SupabaseClient<Database>,
+  organizationId: string,
+  today: string,
+): Promise<GoalRow[]> {
+  const { data, error } = await supabase
+    .from('goals')
+    .select(GOAL_SELECT)
+    .eq('organization_id', organizationId)
+    .eq('scope_type', 'user')
+    .lte('period_start', today)
+    .gte('period_end', today)
+    .order('created_at')
+  if (error) throw new Error('Não foi possível carregar as metas ativas.')
+  return (data ?? []).map((row) => mapGoalRow(row as never))
+}
+
 async function resolveGoalOwnerIds(
   supabase: SupabaseClient<Database>,
   goal: GoalRow,

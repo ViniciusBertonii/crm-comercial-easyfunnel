@@ -1,13 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import type { SellersResult } from '@/lib/reports/sellers'
+import type { SellersResultWithGoals } from '@/server/reports/sellers'
 import { cn } from '@/lib/utils'
 
 // §45 "não criar apenas ranking": sem pódio, medalha ou selo de #1 — a tabela é
 // uma comparação plana e TODA coluna é ordenável de forma independente.
 
-type Row = SellersResult['rows'][number]
+type Row = SellersResultWithGoals['rows'][number]
 type SortKey = keyof Omit<Row, 'ownerId'>
 type SortDir = 'asc' | 'desc'
 
@@ -47,9 +47,15 @@ const COLUMNS: Column[] = [
     render: (r) => `${decimalFormatter.format(r.averageCycleDays)} dias`,
   },
   { key: 'losses', label: 'Perdas', align: 'right', render: (r) => String(r.losses) },
+  {
+    key: 'goalPct',
+    label: '% da meta',
+    align: 'right',
+    render: (r) => (r.goalPct === null ? '—' : `${decimalFormatter.format(r.goalPct)}%`),
+  },
 ]
 
-export function SellersView({ result }: { result: SellersResult }) {
+export function SellersView({ result }: { result: SellersResultWithGoals }) {
   // `null` = ordem do servidor (receita desc). Clicar num cabeçalho ordena por
   // aquela coluna; reclicar inverte a direção.
   const [sortKey, setSortKey] = useState<SortKey | null>(null)
@@ -69,7 +75,7 @@ export function SellersView({ result }: { result: SellersResult }) {
         const cmp =
           sortKey === 'ownerName'
             ? a.ownerName.localeCompare(b.ownerName, 'pt-BR')
-            : (a[sortKey] as number) - (b[sortKey] as number)
+            : ((a[sortKey] as number | null) ?? -Infinity) - ((b[sortKey] as number | null) ?? -Infinity)
         return sortDir === 'asc' ? cmp : -cmp
       })
     : result.rows
