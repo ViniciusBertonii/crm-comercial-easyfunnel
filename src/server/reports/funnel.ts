@@ -7,6 +7,7 @@ import {
   type FunnelResult,
   type FunnelStageRow,
 } from '@/lib/reports/funnel'
+import { fetchAllRows } from '@/server/reports/pagination'
 
 /**
  * Carga server-side do relatório de funil de conversão (Fase 7 — Task 19 / §42).
@@ -74,22 +75,25 @@ export async function getFunnelReportWithClient(
   if (stages.length === 0) return { steps: [] }
 
   const { period } = filters
-  let query = supabase
-    .from('deal_stage_history')
-    .select('deal_id, stage_id, entered_at, deals!inner(pipeline_id, owner_id, organization_id)')
-    .eq('organization_id', organizationId)
-    .eq('deals.organization_id', organizationId)
-    .eq('deals.pipeline_id', pipelineId)
-    .gte('entered_at', period.start.toISOString())
-    .lte('entered_at', period.end.toISOString())
-  if (filters.ownerIds) query = query.in('deals.owner_id', filters.ownerIds)
+  const historyRows = await fetchAllRows(() => {
+    let query = supabase
+      .from('deal_stage_history')
+      .select('deal_id, stage_id, entered_at, deals!inner(pipeline_id, owner_id, organization_id)')
+      .eq('organization_id', organizationId)
+      .eq('deals.organization_id', organizationId)
+      .eq('deals.pipeline_id', pipelineId)
+      .gte('entered_at', period.start.toISOString())
+      .lte('entered_at', period.end.toISOString())
+      .order('id', { ascending: true })
+    if (filters.ownerIds) query = query.in('deals.owner_id', filters.ownerIds)
+    return query
+  })
 
-  const { data: historyRows, error: historyError } = await query
-  if (historyError) throw historyError
-
-  const entries: FunnelEntryRow[] = ((historyRows ?? []) as unknown as HistoryJoinRow[]).map(
-    (row) => ({ dealId: row.deal_id, stageId: row.stage_id, enteredAt: row.entered_at }),
-  )
+  const entries: FunnelEntryRow[] = (historyRows as unknown as HistoryJoinRow[]).map((row) => ({
+    dealId: row.deal_id,
+    stageId: row.stage_id,
+    enteredAt: row.entered_at,
+  }))
 
   return computeFunnel({ stages, entries, filters })
 }
