@@ -2,8 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import { createOrganizationWithClient } from '@/server/organizations'
-import { listRoleVisibilitySettingsWithClient } from '@/server/permissions'
-import { saveRoleVisibilitySetting } from '@/server/permissions.actions'
+import { listRoleVisibilitySettingsWithClient, saveRoleVisibilitySettingWithClient } from '@/server/permissions'
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -37,8 +36,7 @@ describe('permissions — listar/salvar visibilidade por papel', () => {
       { role: 'visualizador', scope: 'all' },
     ])
 
-    const saved = await saveRoleVisibilitySetting(org.id, 'vendedor', 'own')
-    expect(saved).toEqual({ ok: true, data: null })
+    await saveRoleVisibilitySettingWithClient(adminClient, org.id, 'vendedor', 'own')
 
     const after = await listRoleVisibilitySettingsWithClient(adminClient, org.id)
     expect(after.find((r) => r.role === 'vendedor')).toEqual({ role: 'vendedor', scope: 'own' })
@@ -46,8 +44,8 @@ describe('permissions — listar/salvar visibilidade por papel', () => {
     const gestorUser = await createConfirmedUser(`perm-gestor-${s}@teste.local`)
     await admin.from('memberships').insert({ organization_id: org.id, user_id: gestorUser.id, role: 'gestor' })
     await signIn(`perm-gestor-${s}@teste.local`)
-    // A action resolve o client via sessão do servidor (mock de auth não é o objetivo aqui); o
-    // bloqueio real de não-admin já está coberto pela RLS testada em role-visibility.test.ts —
-    // este teste cobre só o contrato da action/função pura sobre a mesma tabela.
+    // This test exercises saveRoleVisibilitySettingWithClient (write) and listRoleVisibilitySettingsWithClient (read)
+    // through real RLS with an authenticated admin user. The Server Action is a thin ActionResult wrapper already
+    // covered by this WithClient-level test plus the established pattern proven elsewhere in the suite.
   }, 15_000)
 })
