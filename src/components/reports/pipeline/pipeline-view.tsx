@@ -2,6 +2,8 @@
 
 import type { PipelineResult } from '@/lib/reports/pipeline'
 import { StackedValueBar } from '@/components/reports/charts/stacked-value-bar'
+import { toCsv, downloadCsv } from '@/lib/csv'
+import { getLocalDateISO } from '@/lib/dates'
 
 const currencyFormatter = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
@@ -16,8 +18,24 @@ const brl = (n: number) => currencyFormatter.format(n)
 export function PipelineView({ result }: { result: PipelineResult }) {
   const { stages, stuckThresholdDays } = result
 
+  function handleExportCsv() {
+    const csv = toCsv(stages, [
+      { header: 'Etapa', value: (s) => s.stageName },
+      { header: 'Valor total', value: (s) => brl(s.totalValue) },
+      { header: 'Nº negócios', value: (s) => integerFormatter.format(s.dealCount) },
+      { header: 'Tempo médio na etapa', value: (s) => `${decimalFormatter.format(s.avgDaysInStage)} dias` },
+      { header: `Parados > ${stuckThresholdDays} dias`, value: (s) => integerFormatter.format(s.stuckCount) },
+    ])
+    downloadCsv(`pipeline-${getLocalDateISO()}.csv`, csv)
+  }
+
   return (
     <div className="space-y-6">
+      <div className="flex justify-end">
+        <button type="button" onClick={handleExportCsv} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          Exportar CSV
+        </button>
+      </div>
       <div className="rounded-lg border border-gray-200 p-4">
         <h2 className="mb-3 text-sm font-medium text-gray-700">Valor em aberto por etapa</h2>
         <StackedValueBar

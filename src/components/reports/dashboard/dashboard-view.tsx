@@ -4,6 +4,8 @@ import type { DashboardResult, DashboardKpis } from '@/lib/reports/dashboard'
 import type { ReportFilters } from '@/lib/reports/shared'
 import { KpiCard } from '@/components/reports/kpi-card'
 import { TimeSeries } from '@/components/reports/charts/time-series'
+import { toCsv, downloadCsv } from '@/lib/csv'
+import { getLocalDateISO } from '@/lib/dates'
 
 const currencyFormatter = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
@@ -46,8 +48,21 @@ export function DashboardView({
   result: DashboardResult
   filters: ReportFilters
 }) {
+  function handleExportCsv() {
+    const csv = toCsv(CARDS, [
+      { header: 'Indicador', value: (c) => c.title },
+      { header: 'Valor', value: (c) => c.format(result.kpis[c.key]) },
+    ])
+    downloadCsv(`dashboard-${getLocalDateISO()}.csv`, csv)
+  }
+
   return (
     <div className="space-y-6">
+      <div className="flex justify-end">
+        <button type="button" onClick={handleExportCsv} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          Exportar CSV
+        </button>
+      </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {CARDS.map((card) => (
           <KpiCard

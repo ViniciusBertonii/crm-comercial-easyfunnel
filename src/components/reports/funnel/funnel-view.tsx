@@ -2,6 +2,8 @@
 
 import type { FunnelResult } from '@/lib/reports/funnel'
 import { FunnelChart } from '@/components/reports/charts/funnel-chart'
+import { toCsv, downloadCsv } from '@/lib/csv'
+import { getLocalDateISO } from '@/lib/dates'
 
 const integerFormatter = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 })
 const percentFormatter = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
@@ -9,8 +11,23 @@ const percentFormatter = new Intl.NumberFormat('pt-BR', { maximumFractionDigits:
 const pct = (n: number) => `${percentFormatter.format(n)}%`
 
 export function FunnelView({ result }: { result: FunnelResult }) {
+  function handleExportCsv() {
+    const csv = toCsv(result.steps, [
+      { header: 'Etapa', value: (s) => s.label },
+      { header: 'Quantidade', value: (s) => integerFormatter.format(s.count) },
+      { header: '% do topo', value: (s) => pct(s.pctOfTop) },
+      { header: '% de perda', value: (s) => (s.dropoffPct === null ? '' : pct(s.dropoffPct)) },
+    ])
+    downloadCsv(`funil-${getLocalDateISO()}.csv`, csv)
+  }
+
   return (
     <div className="space-y-6">
+      <div className="flex justify-end">
+        <button type="button" onClick={handleExportCsv} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          Exportar CSV
+        </button>
+      </div>
       <div className="rounded-lg border border-gray-200 p-4">
         <h2 className="mb-3 text-sm font-medium text-gray-700">Funil de conversão</h2>
         <FunnelChart steps={result.steps} ariaLabel="Funil de conversão" />

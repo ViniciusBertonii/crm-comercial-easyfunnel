@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import type { SellersResultWithGoals } from '@/server/reports/sellers'
 import { cn } from '@/lib/utils'
+import { toCsv, downloadCsv } from '@/lib/csv'
+import { getLocalDateISO } from '@/lib/dates'
 
 // §45 "não criar apenas ranking": sem pódio, medalha ou selo de #1 — a tabela é
 // uma comparação plana e TODA coluna é ordenável de forma independente.
@@ -80,60 +82,72 @@ export function SellersView({ result }: { result: SellersResultWithGoals }) {
       })
     : result.rows
 
+  function handleExportCsv() {
+    const csv = toCsv(rows, COLUMNS.map((c) => ({ header: c.label, value: c.render })))
+    downloadCsv(`vendedores-${getLocalDateISO()}.csv`, csv)
+  }
+
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-gray-200 text-left text-gray-500">
-            {COLUMNS.map((col) => {
-              const isActive = sortKey === col.key
-              return (
-                <th
-                  key={col.key}
-                  aria-sort={isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
-                  className={cn('px-4 py-2 font-medium', col.align === 'right' && 'text-right')}
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleSort(col.key)}
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <button type="button" onClick={handleExportCsv} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          Exportar CSV
+        </button>
+      </div>
+      <div className="overflow-x-auto rounded-lg border border-gray-200">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-gray-200 text-left text-gray-500">
+              {COLUMNS.map((col) => {
+                const isActive = sortKey === col.key
+                return (
+                  <th
+                    key={col.key}
+                    aria-sort={isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className={cn('px-4 py-2 font-medium', col.align === 'right' && 'text-right')}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSort(col.key)}
+                      className={cn(
+                        'inline-flex items-center gap-1 hover:text-gray-700',
+                        col.align === 'right' && 'flex-row-reverse',
+                        isActive && 'text-gray-900',
+                      )}
+                    >
+                      {col.label}
+                      <span aria-hidden="true" className="text-xs">
+                        {isActive ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                      </span>
+                    </button>
+                  </th>
+                )
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr
+                key={row.ownerId ?? 'sem-responsavel'}
+                className="border-b border-gray-100 last:border-0"
+              >
+                {COLUMNS.map((col) => (
+                  <td
+                    key={col.key}
                     className={cn(
-                      'inline-flex items-center gap-1 hover:text-gray-700',
-                      col.align === 'right' && 'flex-row-reverse',
-                      isActive && 'text-gray-900',
+                      'px-4 py-2',
+                      col.key === 'ownerName' ? 'text-gray-900' : 'tabular-nums text-gray-600',
+                      col.align === 'right' && 'text-right',
                     )}
                   >
-                    {col.label}
-                    <span aria-hidden="true" className="text-xs">
-                      {isActive ? (sortDir === 'asc' ? '▲' : '▼') : ''}
-                    </span>
-                  </button>
-                </th>
-              )
-            })}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr
-              key={row.ownerId ?? 'sem-responsavel'}
-              className="border-b border-gray-100 last:border-0"
-            >
-              {COLUMNS.map((col) => (
-                <td
-                  key={col.key}
-                  className={cn(
-                    'px-4 py-2',
-                    col.key === 'ownerName' ? 'text-gray-900' : 'tabular-nums text-gray-600',
-                    col.align === 'right' && 'text-right',
-                  )}
-                >
-                  {col.render(row)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                    {col.render(row)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

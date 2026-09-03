@@ -4,6 +4,8 @@ import { useState } from 'react'
 import type { LossesResult } from '@/lib/reports/losses'
 import { TimeSeries } from '@/components/reports/charts/time-series'
 import { cn } from '@/lib/utils'
+import { toCsv, downloadCsv } from '@/lib/csv'
+import { getLocalDateISO } from '@/lib/dates'
 
 // §47: uma linha por motivo de perda (Motivo, Quantidade, Valor perdido). Cada
 // linha expande para duas mini-listas: "Por vendedor" e "Por etapa" de origem.
@@ -36,8 +38,22 @@ export function LossesView({ result }: { result: LossesResult }) {
     })
   }
 
+  function handleExportCsv() {
+    const csv = toCsv(result.rows, [
+      { header: 'Motivo', value: (r) => r.label },
+      { header: 'Quantidade', value: (r) => r.count },
+      { header: 'Valor perdido', value: (r) => brl(r.lostValue) },
+    ])
+    downloadCsv(`perdas-${getLocalDateISO()}.csv`, csv)
+  }
+
   return (
     <div className="space-y-4">
+      <div className="flex justify-end">
+        <button type="button" onClick={handleExportCsv} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          Exportar CSV
+        </button>
+      </div>
       <TimeSeries
         data={result.monthly.map((m) => ({ label: m.label, value: m.lostValue }))}
         valueFormat={brl}

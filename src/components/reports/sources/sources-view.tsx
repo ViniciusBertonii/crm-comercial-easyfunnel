@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import type { SourcesResult } from '@/lib/reports/sources'
 import { cn } from '@/lib/utils'
+import { toCsv, downloadCsv } from '@/lib/csv'
+import { getLocalDateISO } from '@/lib/dates'
 
 // §46: a tabela lista uma linha por origem; linhas com campanhas expandem para
 // uma sub-lista de {campanha, leads}. Sem ranking/pódio — comparação plana.
@@ -40,37 +42,57 @@ export function SourcesView({ result }: { result: SourcesResult }) {
     })
   }
 
+  function handleExportCsv() {
+    const csv = toCsv(result.rows, [
+      { header: 'Origem', value: (r) => r.source },
+      { header: 'Leads', value: (r) => r.leads },
+      { header: 'Oportunidades', value: (r) => r.opportunities },
+      { header: 'Ganhos', value: (r) => r.won },
+      { header: 'Receita', value: (r) => brl(r.revenue) },
+      { header: 'Conversão', value: (r) => pct(r.conversionRate) },
+      { header: 'Ticket médio', value: (r) => brl(r.averageTicket) },
+    ])
+    downloadCsv(`origens-${getLocalDateISO()}.csv`, csv)
+  }
+
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-gray-200 text-left text-gray-500">
-            {COLUMNS.map((col) => (
-              <th
-                key={col.label}
-                className={cn('px-4 py-2 font-medium', col.align === 'right' && 'text-right')}
-              >
-                {col.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {result.rows.map((row) => {
-            const isExpandable = row.campaigns.length > 0
-            const isOpen = expanded.has(row.source)
-            return (
-              <FragmentRow
-                key={row.source}
-                row={row}
-                isExpandable={isExpandable}
-                isOpen={isOpen}
-                onToggle={() => toggle(row.source)}
-              />
-            )
-          })}
-        </tbody>
-      </table>
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <button type="button" onClick={handleExportCsv} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          Exportar CSV
+        </button>
+      </div>
+      <div className="overflow-x-auto rounded-lg border border-gray-200">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-gray-200 text-left text-gray-500">
+              {COLUMNS.map((col) => (
+                <th
+                  key={col.label}
+                  className={cn('px-4 py-2 font-medium', col.align === 'right' && 'text-right')}
+                >
+                  {col.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {result.rows.map((row) => {
+              const isExpandable = row.campaigns.length > 0
+              const isOpen = expanded.has(row.source)
+              return (
+                <FragmentRow
+                  key={row.source}
+                  row={row}
+                  isExpandable={isExpandable}
+                  isOpen={isOpen}
+                  onToggle={() => toggle(row.source)}
+                />
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

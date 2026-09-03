@@ -3,6 +3,8 @@
 import type { ForecastResult } from '@/lib/reports/forecast'
 import { KpiCard } from '@/components/reports/kpi-card'
 import { GroupedBar } from '@/components/reports/charts/grouped-bar'
+import { toCsv, downloadCsv } from '@/lib/csv'
+import { getLocalDateISO } from '@/lib/dates'
 
 const currencyFormatter = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
@@ -16,8 +18,23 @@ const brl = (n: number) => currencyFormatter.format(n)
 export function ForecastView({ result }: { result: ForecastResult }) {
   const { totals, byOwner, byMonth, unprobabilized } = result
 
+  function handleExportCsv() {
+    const csv = toCsv(byOwner, [
+      { header: 'Vendedor', value: (o) => o.ownerName },
+      { header: 'Pipeline total', value: (o) => brl(o.pipelineTotal) },
+      { header: 'Ponderado', value: (o) => brl(o.weighted) },
+      { header: 'Fechado', value: (o) => brl(o.closed) },
+    ])
+    downloadCsv(`forecast-${getLocalDateISO()}.csv`, csv)
+  }
+
   return (
     <div className="space-y-6">
+      <div className="flex justify-end">
+        <button type="button" onClick={handleExportCsv} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          Exportar CSV
+        </button>
+      </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard title="Pipeline total" value={brl(totals.pipelineTotal)} />
         <KpiCard title="Pipeline ponderado" value={brl(totals.weighted)} />
