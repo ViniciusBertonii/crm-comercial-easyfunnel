@@ -7,6 +7,7 @@ import {
   type SellersDealRow,
   type SellersResult,
 } from '@/lib/reports/sellers'
+import { fetchAllRows } from '@/server/reports/pagination'
 
 /**
  * Carga server-side do relatório de performance de vendedores (Fase 7 — Task 25 / §45).
@@ -74,17 +75,18 @@ async function fetchActivities(
   filters: ReportFilters,
   organizationId: string,
 ): Promise<SellersActivityRow[]> {
-  let query = supabase
-    .from('activities')
-    .select('owner_id, occurred_at')
-    .eq('organization_id', organizationId)
-    .gte('occurred_at', filters.period.start.toISOString())
-    .lte('occurred_at', filters.period.end.toISOString())
-  if (filters.ownerIds) query = query.in('owner_id', filters.ownerIds)
-
-  const { data, error } = await query
-  if (error) throw error
-  return (data ?? []).map((row) => ({ ownerId: row.owner_id, occurredAt: row.occurred_at }))
+  const rows = await fetchAllRows(() => {
+    let query = supabase
+      .from('activities')
+      .select('owner_id, occurred_at')
+      .eq('organization_id', organizationId)
+      .gte('occurred_at', filters.period.start.toISOString())
+      .lte('occurred_at', filters.period.end.toISOString())
+      .order('id', { ascending: true })
+    if (filters.ownerIds) query = query.in('owner_id', filters.ownerIds)
+    return query
+  })
+  return rows.map((row) => ({ ownerId: row.owner_id, occurredAt: row.occurred_at }))
 }
 
 async function fetchOwnerNames(
@@ -117,23 +119,27 @@ export async function getSellersReportWithClient(
 ): Promise<SellersResult> {
   const { period } = filters
 
-  const [openResult, closedResult, activities, ownerNames] = await Promise.all([
-    scopedDeals(supabase, filters, organizationId).eq('pipeline_stages.stage_type', 'open'),
-    scopedDeals(supabase, filters, organizationId)
-      .in('pipeline_stages.stage_type', ['won', 'lost'])
-      .gte('closed_at', period.start.toISOString())
-      .lte('closed_at', period.end.toISOString()),
+  const [openRows, closedRows, activities, ownerNames] = await Promise.all([
+    fetchAllRows(() =>
+      scopedDeals(supabase, filters, organizationId)
+        .eq('pipeline_stages.stage_type', 'open')
+        .order('id', { ascending: true }),
+    ),
+    fetchAllRows(() =>
+      scopedDeals(supabase, filters, organizationId)
+        .in('pipeline_stages.stage_type', ['won', 'lost'])
+        .gte('closed_at', period.start.toISOString())
+        .lte('closed_at', period.end.toISOString())
+        .order('id', { ascending: true }),
+    ),
     fetchActivities(supabase, filters, organizationId),
     fetchOwnerNames(supabase, filters, organizationId),
   ])
 
-  if (openResult.error) throw openResult.error
-  if (closedResult.error) throw closedResult.error
-
   const byId = new Map<string, SellersDealRow>()
   for (const raw of [
-    ...((openResult.data ?? []) as unknown as DealJoinRow[]),
-    ...((closedResult.data ?? []) as unknown as DealJoinRow[]),
+    ...(openRows as unknown as DealJoinRow[]),
+    ...(closedRows as unknown as DealJoinRow[]),
   ]) {
     if (!byId.has(raw.id)) byId.set(raw.id, toDealRow(raw))
   }
