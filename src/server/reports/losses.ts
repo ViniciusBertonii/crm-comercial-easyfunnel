@@ -6,6 +6,7 @@ import {
   type LossesDealRow,
   type LossesResult,
 } from '@/lib/reports/losses'
+import { fetchAllRows } from '@/server/reports/pagination'
 
 /**
  * Carga server-side do relatório de motivos de perda (Fase 7 — Task 29 / §47).
@@ -59,19 +60,20 @@ async function fetchLostDeals(
   organizationId: string,
 ): Promise<LostDealJoinRow[]> {
   const { period } = filters
-  let query = supabase
-    .from('deals')
-    .select(DEAL_SELECT)
-    .eq('organization_id', organizationId)
-    .eq('pipeline_stages.stage_type', 'lost')
-    .gte('closed_at', period.start.toISOString())
-    .lte('closed_at', period.end.toISOString())
-  if (filters.pipelineId) query = query.eq('pipeline_id', filters.pipelineId)
-  if (filters.ownerIds) query = query.in('owner_id', filters.ownerIds)
-
-  const { data, error } = await query
-  if (error) throw error
-  return (data ?? []) as unknown as LostDealJoinRow[]
+  const rows = await fetchAllRows(() => {
+    let query = supabase
+      .from('deals')
+      .select(DEAL_SELECT)
+      .eq('organization_id', organizationId)
+      .eq('pipeline_stages.stage_type', 'lost')
+      .gte('closed_at', period.start.toISOString())
+      .lte('closed_at', period.end.toISOString())
+      .order('id', { ascending: true })
+    if (filters.pipelineId) query = query.eq('pipeline_id', filters.pipelineId)
+    if (filters.ownerIds) query = query.in('owner_id', filters.ownerIds)
+    return query
+  })
+  return rows as unknown as LostDealJoinRow[]
 }
 
 async function fetchReasonLabels(
@@ -120,13 +122,15 @@ async function fetchStageHistory(
   const rows: HistoryRow[] = []
   for (let i = 0; i < dealIds.length; i += IN_CHUNK) {
     const chunk = dealIds.slice(i, i + IN_CHUNK)
-    const { data, error } = await supabase
-      .from('deal_stage_history')
-      .select('deal_id, stage_id, entered_at, stage_type')
-      .eq('organization_id', organizationId)
-      .in('deal_id', chunk)
-    if (error) throw error
-    rows.push(...((data ?? []) as HistoryRow[]))
+    const chunkRows = await fetchAllRows(() =>
+      supabase
+        .from('deal_stage_history')
+        .select('deal_id, stage_id, entered_at, stage_type')
+        .eq('organization_id', organizationId)
+        .in('deal_id', chunk)
+        .order('id', { ascending: true }),
+    )
+    rows.push(...(chunkRows as HistoryRow[]))
   }
   return rows
 }
