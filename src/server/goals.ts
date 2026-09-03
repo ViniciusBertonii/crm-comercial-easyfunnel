@@ -10,6 +10,7 @@ import {
   isOrgWideReportRole,
 } from '@/lib/reports/shared'
 import { resolveTeamMemberIdsWithClient } from '@/server/teams'
+import { fetchAllRows } from '@/server/reports/pagination'
 
 /**
  * Camada de servidor de metas (Fase 7). Funções puras `*WithClient` — sem
@@ -161,16 +162,18 @@ async function aggregateMetricEvents(
   const endTs = new Date(localDayMs(goal.periodEnd, 1) - 1).toISOString()
 
   if (goal.metric === 'revenue_won' || goal.metric === 'deals_won') {
-    let query = supabase
-      .from('deals')
-      .select('value, closed_at, pipeline_stages(stage_type)')
-      .eq('organization_id', goal.organizationId)
-      .gte('closed_at', startTs)
-      .lte('closed_at', endTs)
-    if (ownerIds !== null) query = query.in('owner_id', ownerIds)
-    const { data, error } = await query
-    if (error) throw new Error('Não foi possível calcular o progresso da meta.')
-    return (data ?? [])
+    const rows = await fetchAllRows(() => {
+      let query = supabase
+        .from('deals')
+        .select('value, closed_at, pipeline_stages(stage_type)')
+        .eq('organization_id', goal.organizationId)
+        .gte('closed_at', startTs)
+        .lte('closed_at', endTs)
+        .order('id', { ascending: true })
+      if (ownerIds !== null) query = query.in('owner_id', ownerIds)
+      return query
+    })
+    return rows
       .filter((d) => (d.pipeline_stages as { stage_type: string } | null)?.stage_type === 'won')
       .map((d) => ({
         at: String(d.closed_at),
@@ -179,30 +182,34 @@ async function aggregateMetricEvents(
   }
 
   if (goal.metric === 'deals_created') {
-    let query = supabase
-      .from('deals')
-      .select('created_at')
-      .eq('organization_id', goal.organizationId)
-      .gte('created_at', startTs)
-      .lte('created_at', endTs)
-    if (ownerIds !== null) query = query.in('owner_id', ownerIds)
-    const { data, error } = await query
-    if (error) throw new Error('Não foi possível calcular o progresso da meta.')
-    return (data ?? []).map((d) => ({ at: String(d.created_at), value: 1 }))
+    const rows = await fetchAllRows(() => {
+      let query = supabase
+        .from('deals')
+        .select('created_at')
+        .eq('organization_id', goal.organizationId)
+        .gte('created_at', startTs)
+        .lte('created_at', endTs)
+        .order('id', { ascending: true })
+      if (ownerIds !== null) query = query.in('owner_id', ownerIds)
+      return query
+    })
+    return rows.map((d) => ({ at: String(d.created_at), value: 1 }))
   }
 
   // meetings_held / activities_logged
-  let query = supabase
-    .from('activities')
-    .select('occurred_at')
-    .eq('organization_id', goal.organizationId)
-    .gte('occurred_at', startTs)
-    .lte('occurred_at', endTs)
-  if (goal.metric === 'meetings_held') query = query.eq('type', 'meeting')
-  if (ownerIds !== null) query = query.in('owner_id', ownerIds)
-  const { data, error } = await query
-  if (error) throw new Error('Não foi possível calcular o progresso da meta.')
-  return (data ?? []).map((a) => ({ at: String(a.occurred_at), value: 1 }))
+  const rows = await fetchAllRows(() => {
+    let query = supabase
+      .from('activities')
+      .select('occurred_at')
+      .eq('organization_id', goal.organizationId)
+      .gte('occurred_at', startTs)
+      .lte('occurred_at', endTs)
+      .order('id', { ascending: true })
+    if (goal.metric === 'meetings_held') query = query.eq('type', 'meeting')
+    if (ownerIds !== null) query = query.in('owner_id', ownerIds)
+    return query
+  })
+  return rows.map((a) => ({ at: String(a.occurred_at), value: 1 }))
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
