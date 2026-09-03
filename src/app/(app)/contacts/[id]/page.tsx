@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { listTimelineMessagesWithClient } from '@/server/conversation-timeline'
+import { mostRecentTimestamp } from '@/lib/contacts'
 import { ContactDetailClient } from './contact-detail-client'
 
 export default async function ContactDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -34,6 +35,11 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   const deals = (dealsRaw ?? []).map((deal) => ({
     id: deal.id, title: deal.title, stage_name: (deal.pipeline_stages as { name: string } | null)?.name ?? '',
   }))
+  const { data: lastActivityRaw } = await supabase
+    .from('activities').select('occurred_at').eq('contact_id', id).order('occurred_at', { ascending: false }).limit(1).maybeSingle()
+  const { data: lastConversationRaw } = await supabase
+    .from('conversations').select('last_message_at').eq('contact_id', id).order('last_message_at', { ascending: false }).limit(1).maybeSingle()
+  const lastInteractionAt = mostRecentTimestamp([lastActivityRaw?.occurred_at, lastConversationRaw?.last_message_at])
   const { data: activityLog } = await supabase
     .from('activity_log').select('*').eq('record_id', id).order('created_at', { ascending: false })
   const { data: notesRaw } = await supabase
@@ -77,6 +83,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
       openTasks={openTasksRaw ?? []}
       owners={owners}
       timelineMessages={timelineMessages}
+      lastInteractionAt={lastInteractionAt}
     />
   )
 }

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { formatRelativeTime } from '@/lib/dates'
 import { Timeline, type TimelineMessageItem } from '@/components/timeline/timeline'
 import { CustomFieldsPanel } from '@/components/custom-fields/custom-fields-panel'
 import { TagPicker } from '@/components/tags/tag-picker'
@@ -34,7 +35,7 @@ type ContactOpenTask = EntityOpenTask & { priority: 'low' | 'medium' | 'high'; o
 export function ContactDetailClient({
   organizationId, contact, availableTags, availableCompanies, deals,
   activityLog, notes, customFieldDefinitions, customFieldValues,
-  openTasks, owners, timelineMessages,
+  openTasks, owners, timelineMessages, lastInteractionAt,
 }: {
   organizationId: string
   contact: Contact
@@ -48,6 +49,7 @@ export function ContactDetailClient({
   openTasks: ContactOpenTask[]
   owners: { id: string; name: string }[]
   timelineMessages: TimelineMessageItem[]
+  lastInteractionAt: string | null
 }) {
   const router = useRouter()
   const [isEditing, setIsEditing] = useState(false)
@@ -157,6 +159,9 @@ export function ContactDetailClient({
                   <Link href={`/companies/${contact.company.id}`} className="text-sm text-gray-500 hover:underline">{contact.company.name}</Link>
                 )}
                 <p className="text-sm text-gray-500">{contact.email} · {contact.phone}</p>
+                {lastInteractionAt && (
+                  <p className="text-xs text-gray-400">Última interação {formatRelativeTime(lastInteractionAt)}</p>
+                )}
                 {contact.converted_from_lead_id && (
                   <Link href={`/leads/${contact.converted_from_lead_id}`} className="text-xs text-accent hover:underline">
                     Ver lead de origem
