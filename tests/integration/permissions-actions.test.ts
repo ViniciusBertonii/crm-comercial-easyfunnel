@@ -43,9 +43,10 @@ describe('permissions — listar/salvar visibilidade por papel', () => {
 
     const gestorUser = await createConfirmedUser(`perm-gestor-${s}@teste.local`)
     await admin.from('memberships').insert({ organization_id: org.id, user_id: gestorUser.id, role: 'gestor' })
-    await signIn(`perm-gestor-${s}@teste.local`)
-    // This test exercises saveRoleVisibilitySettingWithClient (write) and listRoleVisibilitySettingsWithClient (read)
-    // through real RLS with an authenticated admin user. The Server Action is a thin ActionResult wrapper already
-    // covered by this WithClient-level test plus the established pattern proven elsewhere in the suite.
+    const gestorClient = await signIn(`perm-gestor-${s}@teste.local`)
+
+    await expect(
+      saveRoleVisibilitySettingWithClient(gestorClient, org.id, 'vendedor', 'own'),
+    ).rejects.toThrow()
   }, 15_000)
 })
