@@ -20,4 +20,8 @@ describe('throwUpdateError', () => {
     expect(REASSIGN_OUT_OF_SCOPE_MESSAGE).toMatch(/transferir/i)
     expect(REASSIGN_OUT_OF_SCOPE_MESSAGE).not.toMatch(/row-level|policy|42501/i)
   })
+
+  it('não menciona "equipe" — enganoso para escopo own, onde não há equipe alguma', () => {
+    expect(REASSIGN_OUT_OF_SCOPE_MESSAGE).not.toMatch(/equipe/i)
+  })
 })

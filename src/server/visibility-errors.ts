@@ -4,7 +4,7 @@ import type { PostgrestError } from '@supabase/supabase-js'
 const RLS_VIOLATION = '42501'
 
 export const REASSIGN_OUT_OF_SCOPE_MESSAGE =
-  'Você não pode transferir este registro para alguém fora da sua equipe.'
+  'Você não pode transferir este registro para um responsável fora da sua área de visibilidade.'
 
 /**
  * Traduz o erro de um update para português. A violação de WITH CHECK só acontece quando o
