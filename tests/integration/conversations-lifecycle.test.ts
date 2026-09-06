@@ -117,4 +117,51 @@ describe('conversas — ciclo de vida', () => {
       subjectType: 'contact', subjectId: contactB!.id, channel: 'whatsapp',
     })).rejects.toThrow()
   })
+
+  it('assignConversation não aceita responsável de outra organização', async () => {
+    const suffix = Date.now()
+    // Duas identidades DISTINTAS do pool — mesmo padrão de tests/integration/rls-isolation.test.ts.
+    // Usar o mesmo usuário nos dois lados não provaria isolamento nenhum (erro já cometido na
+    // Fase 5 deste projeto).
+    const ownerA = await takeIdentity()
+    const ownerB = await takeIdentity()
+    expect(ownerA.id).not.toBe(ownerB.id)
+
+    const { data: orgA } = await ownerA.client.rpc('create_organization', { org_name: `ConvA ${suffix}`, org_slug: `conva-${suffix}` })
+    const orgAId = (orgA as { id: string }).id
+    await ownerB.client.rpc('create_organization', { org_name: `ConvB ${suffix}`, org_slug: `convb-${suffix}` })
+
+    const { data: contact } = await admin.from('contacts')
+      .insert({ organization_id: orgAId, name: 'C', owner_id: ownerA.id }).select().single()
+    const { data: conv } = await admin.from('conversations')
+      .insert({ organization_id: orgAId, contact_id: contact!.id, channel: 'whatsapp' }).select().single()
+
+    // ownerB é membro só da orgB — atribuir a ele uma conversa da orgA deve falhar.
+    await expect(
+      assignConversationWithClient(ownerA.client as never, conv!.id, ownerB.id),
+    ).rejects.toThrow()
+  }, 30_000)
+
+  it('dedup de (lead, canal) devolve a conversa existente em vez de duplicar', async () => {
+    const suffix = Date.now()
+    const owner = await takeIdentity()
+    const { data: org } = await owner.client.rpc('create_organization', { org_name: `ConvDedup ${suffix}`, org_slug: `convdedup-${suffix}` })
+    const orgId = (org as { id: string }).id
+
+    const { data: lead } = await admin.from('leads')
+      .insert({ organization_id: orgId, name: 'L', owner_id: owner.id }).select().single()
+
+    const first = await createConversationWithClient(owner.client as never, orgId, {
+      subjectType: 'lead', subjectId: lead!.id, channel: 'whatsapp',
+    })
+    const second = await createConversationWithClient(owner.client as never, orgId, {
+      subjectType: 'lead', subjectId: lead!.id, channel: 'whatsapp',
+    })
+
+    expect(second.id).toBe(first.id)
+
+    const { data: all } = await admin.from('conversations')
+      .select('id').eq('organization_id', orgId).eq('lead_id', lead!.id)
+    expect(all!.length).toBe(1)
+  }, 30_000)
 })
