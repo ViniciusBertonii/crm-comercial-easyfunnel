@@ -1,14 +1,13 @@
 import { describe, it, expect } from 'vitest'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('automation_create_deal', () => {
   it('cria o negócio vinculado ao contato do lead convertido', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-cd-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-cd-a-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'CD A', org_slug: `cd-a-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `CD A ${suffix}`, org_slug: `cd-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: contact } = await client.from('contacts').insert({ organization_id: orgId, name: 'C' }).select().single()
     const { data: lead } = await client.from('leads').insert({
@@ -29,9 +28,8 @@ describe('automation_create_deal', () => {
 
   it('rejeita quando o lead ainda não foi convertido', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-cd-b-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-cd-b-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'CD B', org_slug: `cd-b-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `CD B ${suffix}`, org_slug: `cd-b-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const { data: pipeline } = await client.from('pipelines').insert({ organization_id: orgId, name: 'P' }).select().single()
@@ -48,12 +46,10 @@ describe('automation_create_deal', () => {
 
   it('rejeita quando o lead não pertence à organização informada', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-cd-x1-${suffix}@teste.local`, 'senha-teste-123')
-    const client1 = await signIn(`rpc-cd-x1-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`rpc-cd-x2-${suffix}@teste.local`, 'senha-teste-123')
-    const client2 = await signIn(`rpc-cd-x2-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org1 } = await client1.rpc('create_organization', { org_name: 'CD X1', org_slug: `cd-x1-${suffix}` })
-    const { data: org2 } = await client2.rpc('create_organization', { org_name: 'CD X2', org_slug: `cd-x2-${suffix}` })
+    const client1 = (await takeIdentity()).client
+    const client2 = (await takeIdentity()).client
+    const { data: org1 } = await client1.rpc('create_organization', { org_name: `CD X1 ${suffix}`, org_slug: `cd-x1-${suffix}` })
+    const { data: org2 } = await client2.rpc('create_organization', { org_name: `CD X2 ${suffix}`, org_slug: `cd-x2-${suffix}` })
     const org1Id = (org1 as { id: string }).id
     const org2Id = (org2 as { id: string }).id
     const { data: contact2 } = await client2.from('contacts').insert({ organization_id: org2Id, name: 'C2' }).select().single()
@@ -73,9 +69,8 @@ describe('automation_create_deal', () => {
 
   it('rejeita quando um usuário autenticado (não service_role) tenta chamar automation_create_deal diretamente', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-cd-c-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-cd-c-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'CD C', org_slug: `cd-c-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `CD C ${suffix}`, org_slug: `cd-c-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: contact } = await client.from('contacts').insert({ organization_id: orgId, name: 'C' }).select().single()
     const { data: lead } = await client.from('leads').insert({

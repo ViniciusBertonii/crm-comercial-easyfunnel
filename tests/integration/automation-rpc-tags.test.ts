@@ -1,14 +1,13 @@
 import { describe, it, expect } from 'vitest'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('automation_add_tag / automation_remove_tag', () => {
   it('adiciona e depois remove a tag de um lead', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-tag-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-tag-a-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Tag A', org_slug: `tag-a-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Tag A ${suffix}`, org_slug: `tag-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const { data: tag } = await client.from('tags').insert({ organization_id: orgId, name: 'Quente' }).select().single()
@@ -32,9 +31,8 @@ describe('automation_add_tag / automation_remove_tag', () => {
 
   it('adicionar a mesma tag duas vezes não duplica nem falha (on conflict do nothing)', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-tag-b-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-tag-b-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Tag B', org_slug: `tag-b-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Tag B ${suffix}`, org_slug: `tag-b-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: contact } = await client.from('contacts').insert({ organization_id: orgId, name: 'C' }).select().single()
     const { data: tag } = await client.from('tags').insert({ organization_id: orgId, name: 'VIP' }).select().single()
@@ -52,12 +50,10 @@ describe('automation_add_tag / automation_remove_tag', () => {
 
   it('rejeita quando a tag não pertence à organização informada', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-tag-c1-${suffix}@teste.local`, 'senha-teste-123')
-    const client1 = await signIn(`rpc-tag-c1-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`rpc-tag-c2-${suffix}@teste.local`, 'senha-teste-123')
-    const client2 = await signIn(`rpc-tag-c2-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org1 } = await client1.rpc('create_organization', { org_name: 'Tag C1', org_slug: `tag-c1-${suffix}` })
-    const { data: org2 } = await client2.rpc('create_organization', { org_name: 'Tag C2', org_slug: `tag-c2-${suffix}` })
+    const client1 = (await takeIdentity()).client
+    const client2 = (await takeIdentity()).client
+    const { data: org1 } = await client1.rpc('create_organization', { org_name: `Tag C1 ${suffix}`, org_slug: `tag-c1-${suffix}` })
+    const { data: org2 } = await client2.rpc('create_organization', { org_name: `Tag C2 ${suffix}`, org_slug: `tag-c2-${suffix}` })
     const { data: lead1 } = await client1.from('leads').insert({ organization_id: (org1 as { id: string }).id, name: 'L1' }).select().single()
     const { data: tag2 } = await client2.from('tags').insert({ organization_id: (org2 as { id: string }).id, name: 'T2' }).select().single()
 
@@ -70,9 +66,8 @@ describe('automation_add_tag / automation_remove_tag', () => {
 
   it('rejeita quando um usuário autenticado (não service_role) tenta chamar automation_add_tag diretamente', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-tag-d-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-tag-d-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Tag D', org_slug: `tag-d-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Tag D ${suffix}`, org_slug: `tag-d-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const { data: tag } = await client.from('tags').insert({ organization_id: orgId, name: 'X' }).select().single()
@@ -86,12 +81,10 @@ describe('automation_add_tag / automation_remove_tag', () => {
 
   it('rejeita remoção quando a tag não pertence à organização informada', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-tag-e1-${suffix}@teste.local`, 'senha-teste-123')
-    const client1 = await signIn(`rpc-tag-e1-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`rpc-tag-e2-${suffix}@teste.local`, 'senha-teste-123')
-    const client2 = await signIn(`rpc-tag-e2-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org1 } = await client1.rpc('create_organization', { org_name: 'Tag E1', org_slug: `tag-e1-${suffix}` })
-    const { data: org2 } = await client2.rpc('create_organization', { org_name: 'Tag E2', org_slug: `tag-e2-${suffix}` })
+    const client1 = (await takeIdentity()).client
+    const client2 = (await takeIdentity()).client
+    const { data: org1 } = await client1.rpc('create_organization', { org_name: `Tag E1 ${suffix}`, org_slug: `tag-e1-${suffix}` })
+    const { data: org2 } = await client2.rpc('create_organization', { org_name: `Tag E2 ${suffix}`, org_slug: `tag-e2-${suffix}` })
     const org1Id = (org1 as { id: string }).id
     const org2Id = (org2 as { id: string }).id
     const { data: lead1 } = await client1.from('leads').insert({ organization_id: org1Id, name: 'L1' }).select().single()

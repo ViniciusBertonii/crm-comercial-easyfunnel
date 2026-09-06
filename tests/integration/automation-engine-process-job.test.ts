@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { processAutomationJob } from '@/server/automation-engine'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 async function insertJob(orgId: string, automationId: string, recordId: string, overrides: Record<string, unknown> = {}) {
@@ -15,9 +15,8 @@ async function insertJob(orgId: string, automationId: string, recordId: string, 
 describe('processAutomationJob', () => {
   it('percorre o grafo e executa a ação, gravando automation_runs e o contador da automação', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`pj-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`pj-a-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'PJ A', org_slug: `pj-a-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `PJ A ${suffix}`, org_slug: `pj-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const graph = {
@@ -50,9 +49,8 @@ describe('processAutomationJob', () => {
 
   it('job com depth acima do limite não executa e é marcado blocked_depth', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`pj-b-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`pj-b-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'PJ B', org_slug: `pj-b-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `PJ B ${suffix}`, org_slug: `pj-b-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const graph = {
@@ -75,9 +73,8 @@ describe('processAutomationJob', () => {
 
   it('segunda execução do mesmo (automation_id, record_id, root_event_id) é skipped_duplicate', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`pj-c-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`pj-c-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'PJ C', org_slug: `pj-c-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `PJ C ${suffix}`, org_slug: `pj-c-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const graph = {
@@ -104,9 +101,8 @@ describe('processAutomationJob', () => {
 
   it('ação que falha registra status error no path e na automação, sem lançar', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`pj-d-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`pj-d-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'PJ D', org_slug: `pj-d-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `PJ D ${suffix}`, org_slug: `pj-d-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const graph = {
@@ -129,9 +125,8 @@ describe('processAutomationJob', () => {
 
   it('ação que falha pula os nós que dependem dela, mas não ramos irmãos independentes do gatilho', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`pj-e-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`pj-e-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'PJ E', org_slug: `pj-e-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `PJ E ${suffix}`, org_slug: `pj-e-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     // a1 falha (tag inexistente na org) -> a2 (filho de a1) deve ser pulado. a3 (ramo
@@ -169,9 +164,8 @@ describe('processAutomationJob', () => {
 
   it('condição com record.tags "contains" segue o ramo certo conforme as tags do registro', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`pj-f-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`pj-f-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'PJ F', org_slug: `pj-f-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `PJ F ${suffix}`, org_slug: `pj-f-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const { data: tag } = await client.from('tags').insert({ organization_id: orgId, name: 'vip' }).select().single()

@@ -4,36 +4,35 @@ import type { Database } from '@/types/database.types'
 import { createOrganizationWithClient } from '@/server/organizations'
 import { getHomeDataWithClient } from '@/server/home'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 // Adiciona um segundo membro à mesma organização inserindo a membership diretamente via
 // service role (bypassa RLS de propósito) — evita depender do fluxo de convite por e-mail, que
 // hoje falha para o domínio @teste.local (achado conhecido e aceito da Fase 3, fora de escopo
-// desta fase; ver tests/integration/invitations.test.ts).
-async function addMember(orgId: string, email: string, role: Database['public']['Enums']['membership_role']) {
-  const user = await createConfirmedUser(email)
-  const { error } = await admin.from('memberships').insert({ organization_id: orgId, user_id: user.id, role })
+// desta fase; ver tests/integration/invitations.test.ts). Usa uma identidade do pool.
+async function addMember(orgId: string, role: Database['public']['Enums']['membership_role']) {
+  const identity = await takeIdentity()
+  const { error } = await admin.from('memberships').insert({ organization_id: orgId, user_id: identity.id, role })
   if (error) throw error
-  return signIn(email)
+  return identity.client
 }
 
 describe('getHomeDataWithClient — escopo por papel', () => {
-  // Timeout maior que o padrão (5000ms): este teste cria 2 usuários reais, 1 organização, adiciona
-  // uma segunda membership, faz 2 logins e ~8 inserts antes de chamar getHomeDataWithClient 2x —
+  // Timeout maior que o padrão (5000ms): este teste usa 2 identidades reais, 1 organização, adiciona
+  // uma segunda membership e faz ~8 inserts antes de chamar getHomeDataWithClient 2x —
   // significativamente mais round-trips de rede reais do que a maioria dos testes de integração
   // do projeto, e por isso o primeiro a esbarrar no timeout padrão sob latência real do Supabase.
   it('vendedor só vê seus próprios negócios/leads/atividades; admin vê os de todo mundo', async () => {
     const suffix = Date.now()
-    const adminEmail = `home-admin-${suffix}@teste.local`
-    await createConfirmedUser(adminEmail)
-    const ownerClient = await signIn(adminEmail)
-    const org = await createOrganizationWithClient(ownerClient, 'Home Org')
+    const owner = await takeIdentity()
+    const ownerClient = owner.client
+    const org = await createOrganizationWithClient(ownerClient, `Home Org ${suffix}`)
 
     const { data: adminMembership } = await ownerClient.from('memberships').select('user_id').eq('organization_id', org.id).single()
     const adminId = adminMembership!.user_id
 
-    const vendedorClient = await addMember(org.id, `home-vendedor-${suffix}@teste.local`, 'vendedor')
+    const vendedorClient = await addMember(org.id, 'vendedor')
     const { data: vendedorMembership } = await vendedorClient.from('memberships').select('user_id').eq('organization_id', org.id).eq('role', 'vendedor').single()
     const vendedorId = vendedorMembership!.user_id
 
@@ -84,12 +83,10 @@ describe('getHomeDataWithClient — widgets sempre pessoais', () => {
   // chamada a getHomeDataWithClient.
   it('tarefa de hoje aparece em tasksToday e agenda; deal ganho e tarefa concluída aparecem em personalStats', async () => {
     const suffix = Date.now()
-    const email = `home-personal-${suffix}@teste.local`
-    await createConfirmedUser(email)
+    const client = (await takeIdentity()).client
     // 'vendedor' de propósito: esses 3 widgets são sempre pessoais, então o papel não deveria
     // importar — se o papel importasse aqui, seria um bug.
-    const client = await signIn(email)
-    const org = await createOrganizationWithClient(client, 'Home Personal Org')
+    const org = await createOrganizationWithClient(client, `Home Personal Org ${suffix}`)
     const { data: membership } = await client.from('memberships').select('user_id').eq('organization_id', org.id).single()
     const userId = membership!.user_id
     await admin.from('memberships').update({ role: 'vendedor' }).eq('organization_id', org.id).eq('user_id', userId)
@@ -137,16 +134,12 @@ describe('getHomeDataWithClient — widgets sempre pessoais', () => {
 describe('getHomeDataWithClient — isolamento cross-org', () => {
   it('dados da organização B nunca aparecem em getHomeDataWithClient da organização A', async () => {
     const suffix = Date.now()
-    const emailA = `home-cross-a-${suffix}@teste.local`
-    await createConfirmedUser(emailA)
-    const clientA = await signIn(emailA)
-    const orgA = await createOrganizationWithClient(clientA, 'Home Org A')
+    const clientA = (await takeIdentity()).client
+    const orgA = await createOrganizationWithClient(clientA, `Home Org A ${suffix}`)
     const { data: membershipA } = await clientA.from('memberships').select('user_id').eq('organization_id', orgA.id).single()
 
-    const emailB = `home-cross-b-${suffix}@teste.local`
-    await createConfirmedUser(emailB)
-    const clientB = await signIn(emailB)
-    const orgB = await createOrganizationWithClient(clientB, 'Home Org B')
+    const clientB = (await takeIdentity()).client
+    const orgB = await createOrganizationWithClient(clientB, `Home Org B ${suffix}`)
     const { data: membershipB } = await clientB.from('memberships').select('user_id').eq('organization_id', orgB.id).single()
 
     await clientB.from('leads').insert({ organization_id: orgB.id, name: 'Lead da organização B' })

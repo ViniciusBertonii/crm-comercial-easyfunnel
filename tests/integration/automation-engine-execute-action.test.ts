@@ -1,15 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { loadAutomationRecord, executeAction } from '@/server/automation-engine'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('loadAutomationRecord', () => {
   it('mescla colunas do lead com valores de campo personalizado', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`load-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`load-a-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Load A', org_slug: `load-a-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Load A ${suffix}`, org_slug: `load-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L', source: 'site' }).select().single()
     const { data: def } = await client.from('custom_field_definitions').insert({
@@ -30,9 +29,8 @@ describe('loadAutomationRecord', () => {
 
   it('inclui as tags do registro em record.tags', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`load-b-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`load-b-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Load B', org_slug: `load-b-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Load B ${suffix}`, org_slug: `load-b-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const { data: tagVip } = await client.from('tags').insert({ organization_id: orgId, name: 'VIP' }).select().single()
@@ -46,9 +44,8 @@ describe('loadAutomationRecord', () => {
 
   it('record.tags vem vazio quando o registro não tem tags', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`load-c-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`load-c-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Load C', org_slug: `load-c-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Load C ${suffix}`, org_slug: `load-c-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'Sem tag' }).select().single()
 
@@ -60,9 +57,8 @@ describe('loadAutomationRecord', () => {
 describe('executeAction', () => {
   it('create_task chama a RPC e devolve success', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`exec-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`exec-a-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Exec A', org_slug: `exec-a-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Exec A ${suffix}`, org_slug: `exec-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
 
@@ -85,9 +81,8 @@ describe('executeAction', () => {
 
   it('falha da RPC (ex.: tag inexistente) devolve status error com a mensagem, sem lançar', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`exec-b-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`exec-b-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Exec B', org_slug: `exec-b-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Exec B ${suffix}`, org_slug: `exec-b-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
 

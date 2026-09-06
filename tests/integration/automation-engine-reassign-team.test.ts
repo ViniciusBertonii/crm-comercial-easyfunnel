@@ -1,20 +1,20 @@
 import { describe, it, expect } from 'vitest'
 import { executeAction } from '@/server/automation-engine'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('executeAction — reassign com equipe (round-robin expandindo teamId)', () => {
   it('expande os membros da equipe e distribui em rodízio; ao repetir volta ao primeiro', async () => {
     const suffix = Date.now()
-    const owner = await createConfirmedUser(`reassign-team-owner-${suffix}@teste.local`)
-    const client = await signIn(`reassign-team-owner-${suffix}@teste.local`)
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Reassign Team', org_slug: `reassign-team-${suffix}` })
+    const owner = await takeIdentity()
+    const client = owner.client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Reassign Team ${suffix}`, org_slug: `reassign-team-${suffix}` })
     const orgId = (org as { id: string }).id
     const ownerId = owner.id
 
-    const u2 = await createConfirmedUser(`reassign-team-2-${suffix}@teste.local`)
-    const u3 = await createConfirmedUser(`reassign-team-3-${suffix}@teste.local`)
+    const u2 = await takeIdentity()
+    const u3 = await takeIdentity()
     await admin.from('memberships').insert([
       { organization_id: orgId, user_id: u2.id, role: 'vendedor' },
       { organization_id: orgId, user_id: u3.id, role: 'vendedor' },
@@ -55,9 +55,8 @@ describe('executeAction — reassign com equipe (round-robin expandindo teamId)'
 
   it('equipe sem membros: o nó erra com mensagem clara e não atribui ninguém', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`reassign-team-empty-${suffix}@teste.local`)
-    const client = await signIn(`reassign-team-empty-${suffix}@teste.local`)
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Reassign Empty', org_slug: `reassign-empty-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Reassign Empty ${suffix}`, org_slug: `reassign-empty-${suffix}` })
     const orgId = (org as { id: string }).id
 
     const { data: team } = await client.from('teams').insert({ organization_id: orgId, name: 'Sem gente' }).select().single()

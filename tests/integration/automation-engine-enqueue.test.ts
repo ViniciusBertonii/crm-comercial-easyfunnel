@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { enqueueDealIdleJobs, enqueueTaskDueNotifications } from '@/server/automation-engine'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 const MINIMAL_GRAPH = { nodes: [{ id: 't1', type: 'trigger', position: { x: 0, y: 0 }, data: {} }], edges: [] }
@@ -9,9 +9,8 @@ const MINIMAL_GRAPH = { nodes: [{ id: 't1', type: 'trigger', position: { x: 0, y
 describe('enqueueDealIdleJobs', () => {
   it('enfileira 1 job para negócio parado há mais que o limite, e não duplica numa segunda chamada', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`idle-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`idle-a-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Idle A', org_slug: `idle-a-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Idle A ${suffix}`, org_slug: `idle-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: automation } = await client.from('automations').insert({
       organization_id: orgId, name: 'Parado', trigger_type: 'deal_idle', trigger_config: { idle_days: 7 }, graph: MINIMAL_GRAPH,
@@ -37,9 +36,8 @@ describe('enqueueDealIdleJobs', () => {
 
   it('não enfileira para negócio dentro do limite nem para automação inativa', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`idle-b-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`idle-b-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Idle B', org_slug: `idle-b-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Idle B ${suffix}`, org_slug: `idle-b-${suffix}` })
     const orgId = (org as { id: string }).id
     await client.from('automations').insert({
       organization_id: orgId, name: 'Inativa', trigger_type: 'deal_idle', trigger_config: { idle_days: 1 }, graph: MINIMAL_GRAPH, is_active: false,
@@ -59,9 +57,8 @@ describe('enqueueDealIdleJobs', () => {
 
   it('respeita o limite de lote por execução, processando o restante na chamada seguinte', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`idle-c-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`idle-c-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Idle C', org_slug: `idle-c-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Idle C ${suffix}`, org_slug: `idle-c-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: automation } = await client.from('automations').insert({
       organization_id: orgId, name: 'Parado C', trigger_type: 'deal_idle', trigger_config: { idle_days: 7 }, graph: MINIMAL_GRAPH,
@@ -93,9 +90,8 @@ describe('enqueueDealIdleJobs', () => {
 
   it('cursor avança entre chamadas mesmo quando a primeira página vem inteiramente já enfileirada, alcançando o negócio no fim da ordenação por id', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`idle-e-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`idle-e-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Idle E', org_slug: `idle-e-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Idle E ${suffix}`, org_slug: `idle-e-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: automation } = await client.from('automations').insert({
       organization_id: orgId, name: 'Parado E', trigger_type: 'deal_idle', trigger_config: { idle_days: 7 }, graph: MINIMAL_GRAPH,
@@ -152,9 +148,9 @@ describe('enqueueDealIdleJobs', () => {
 describe('enqueueTaskDueNotifications', () => {
   it('cria notificação para tarefa pendente vencendo hoje com responsável, sem duplicar numa segunda chamada', async () => {
     const suffix = Date.now()
-    const owner = await createConfirmedUser(`due-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`due-a-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Due A', org_slug: `due-a-${suffix}` })
+    const owner = await takeIdentity()
+    const client = owner.client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Due A ${suffix}`, org_slug: `due-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const today = new Date().toISOString().slice(0, 10)
@@ -174,10 +170,9 @@ describe('enqueueTaskDueNotifications', () => {
 
   it('não notifica tarefa concluída nem tarefa sem responsável', async () => {
     const suffix = Date.now()
-    const owner = await createConfirmedUser(`due-b-owner-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`due-b-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`due-b-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Due B', org_slug: `due-b-${suffix}` })
+    const owner = await takeIdentity()
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Due B ${suffix}`, org_slug: `due-b-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const today = new Date().toISOString().slice(0, 10)
@@ -193,9 +188,9 @@ describe('enqueueTaskDueNotifications', () => {
 
   it('gera nova notificação depois que a tarefa é reagendada (mesmo task_id)', async () => {
     const suffix = Date.now()
-    const owner = await createConfirmedUser(`due-c-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`due-c-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Due C', org_slug: `due-c-${suffix}` })
+    const owner = await takeIdentity()
+    const client = owner.client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Due C ${suffix}`, org_slug: `due-c-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const today = new Date().toISOString().slice(0, 10)

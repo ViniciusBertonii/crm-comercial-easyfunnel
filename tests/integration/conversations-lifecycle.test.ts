@@ -3,15 +3,15 @@ import {
   createConversationWithClient, assignConversationWithClient, setConversationStatusWithClient,
 } from '@/server/conversations'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('conversas — ciclo de vida', () => {
   it('cria herdando o responsável do contato e deduplica por (contato, canal)', async () => {
     const suffix = Date.now()
-    const user = await createConfirmedUser(`life-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`life-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Life', org_slug: `life-${suffix}` })
+    const user = await takeIdentity()
+    const client = user.client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Life ${suffix}`, org_slug: `life-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: contact } = await client.from('contacts')
       .insert({ organization_id: orgId, name: 'Contato', owner_id: user.id }).select().single()
@@ -33,9 +33,9 @@ describe('conversas — ciclo de vida', () => {
 
   it('assign e status alteram a conversa', async () => {
     const suffix = Date.now()
-    const user = await createConfirmedUser(`life2-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`life2-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Life2', org_slug: `life2-${suffix}` })
+    const user = await takeIdentity()
+    const client = user.client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Life2 ${suffix}`, org_slug: `life2-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'Lead' }).select().single()
 
@@ -55,10 +55,12 @@ describe('conversas — ciclo de vida', () => {
 
   it('achado 5: numa corrida real (linha some no pré-check mas existe na hora do insert), devolve a existente em vez de erro', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`life4-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`life4-${suffix}@teste.local`, 'senha-teste-123')
-    const other = await signIn(`life4-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Life4', org_slug: `life4-${suffix}` })
+    const client = (await takeIdentity()).client
+    // Mesma identidade/membership: `other` só precisa emitir uma requisição concorrente
+    // (insert) dentro da mesma organização — usar o mesmo client ainda é um round-trip HTTP
+    // separado, que é tudo que a simulação da corrida exige.
+    const other = client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Life4 ${suffix}`, org_slug: `life4-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: contact } = await client.from('contacts')
       .insert({ organization_id: orgId, name: 'Contato' }).select().single()
@@ -105,10 +107,9 @@ describe('conversas — ciclo de vida', () => {
 
   it('não cria conversa com sujeito de outra organização', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`life3-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`life3-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: orgA } = await client.rpc('create_organization', { org_name: 'L3A', org_slug: `l3a-${suffix}` })
-    const { data: orgB } = await client.rpc('create_organization', { org_name: 'L3B', org_slug: `l3b-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: orgA } = await client.rpc('create_organization', { org_name: `L3A ${suffix}`, org_slug: `l3a-${suffix}` })
+    const { data: orgB } = await client.rpc('create_organization', { org_name: `L3B ${suffix}`, org_slug: `l3b-${suffix}` })
     const { data: contactB } = await client.from('contacts')
       .insert({ organization_id: (orgB as { id: string }).id, name: 'CB' }).select().single()
 

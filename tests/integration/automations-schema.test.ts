@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 const MINIMAL_GRAPH = {
@@ -11,14 +11,12 @@ const MINIMAL_GRAPH = {
 describe('automations — schema e RLS', () => {
   it('organização A não vê nem edita automação da organização B', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`auto-a-${suffix}@teste.local`, 'senha-teste-123')
-    const clientA = await signIn(`auto-a-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`auto-b-${suffix}@teste.local`, 'senha-teste-123')
-    const clientB = await signIn(`auto-b-${suffix}@teste.local`, 'senha-teste-123')
+    const clientA = (await takeIdentity()).client
+    const clientB = (await takeIdentity()).client
 
-    const { data: orgA } = await clientA.rpc('create_organization', { org_name: 'Auto A', org_slug: `auto-a-${suffix}` })
+    const { data: orgA } = await clientA.rpc('create_organization', { org_name: `Auto A ${suffix}`, org_slug: `auto-a-${suffix}` })
     const orgAId = (orgA as { id: string }).id
-    await clientB.rpc('create_organization', { org_name: 'Auto B', org_slug: `auto-b-${suffix}` })
+    await clientB.rpc('create_organization', { org_name: `Auto B ${suffix}`, org_slug: `auto-b-${suffix}` })
 
     const { data: automation, error: insertError } = await clientA
       .from('automations')
@@ -43,12 +41,10 @@ describe('automations — schema e RLS', () => {
 
   it('insert direto com organization_id de outra org falha na RLS', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`auto-c-${suffix}@teste.local`, 'senha-teste-123')
-    const clientC = await signIn(`auto-c-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`auto-d-${suffix}@teste.local`, 'senha-teste-123')
-    const clientD = await signIn(`auto-d-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: orgC } = await clientC.rpc('create_organization', { org_name: 'Auto C', org_slug: `auto-c-${suffix}` })
-    await clientD.rpc('create_organization', { org_name: 'Auto D', org_slug: `auto-d-${suffix}` })
+    const clientC = (await takeIdentity()).client
+    const clientD = (await takeIdentity()).client
+    const { data: orgC } = await clientC.rpc('create_organization', { org_name: `Auto C ${suffix}`, org_slug: `auto-c-${suffix}` })
+    await clientD.rpc('create_organization', { org_name: `Auto D ${suffix}`, org_slug: `auto-d-${suffix}` })
     const orgCId = (orgC as { id: string }).id
 
     const { error } = await clientD
@@ -61,9 +57,8 @@ describe('automations — schema e RLS', () => {
 describe('automation_jobs / automation_runs / automation_round_robin_state — RLS', () => {
   it('automation_jobs e automation_round_robin_state são totalmente invisíveis para um usuário autenticado', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`ajr-a-${suffix}@teste.local`, 'senha-teste-123')
-    const clientA = await signIn(`ajr-a-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: orgA } = await clientA.rpc('create_organization', { org_name: 'AJR A', org_slug: `ajr-a-${suffix}` })
+    const clientA = (await takeIdentity()).client
+    const { data: orgA } = await clientA.rpc('create_organization', { org_name: `AJR A ${suffix}`, org_slug: `ajr-a-${suffix}` })
     const orgAId = (orgA as { id: string }).id
     const { data: automation } = await clientA
       .from('automations')
@@ -77,6 +72,9 @@ describe('automation_jobs / automation_runs / automation_round_robin_state — R
 
     await admin.from('automation_round_robin_state').insert({ automation_id: automation!.id, node_id: 'n1' })
 
+    // automation_jobs / automation_round_robin_state são invisíveis para QUALQUER usuário
+    // autenticado (tabelas service-role-only), então o select sem escopo devolve [] mesmo
+    // com uma identidade do pool que acumulou memberships de várias orgs.
     const { data: seenJobs } = await clientA.from('automation_jobs').select('*')
     expect(seenJobs).toEqual([])
 
@@ -86,14 +84,11 @@ describe('automation_jobs / automation_runs / automation_round_robin_state — R
 
   it('automation_runs: organização A lê as próprias execuções, não as da B', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`ajr-b1-${suffix}@teste.local`, 'senha-teste-123')
-    const clientB1 = await signIn(`ajr-b1-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`ajr-b2-${suffix}@teste.local`, 'senha-teste-123')
-    const clientB2 = await signIn(`ajr-b2-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: orgB1 } = await clientB1.rpc('create_organization', { org_name: 'AJR B1', org_slug: `ajr-b1-${suffix}` })
+    const clientB1 = (await takeIdentity()).client
+    const clientB2 = (await takeIdentity()).client
+    const { data: orgB1 } = await clientB1.rpc('create_organization', { org_name: `AJR B1 ${suffix}`, org_slug: `ajr-b1-${suffix}` })
     const orgB1Id = (orgB1 as { id: string }).id
-    const { data: orgB2 } = await clientB2.rpc('create_organization', { org_name: 'AJR B2', org_slug: `ajr-b2-${suffix}` })
-    const orgB2Id = (orgB2 as { id: string }).id
+    await clientB2.rpc('create_organization', { org_name: `AJR B2 ${suffix}`, org_slug: `ajr-b2-${suffix}` })
 
     const { data: automation } = await clientB1
       .from('automations')

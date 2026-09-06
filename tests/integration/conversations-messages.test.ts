@@ -4,15 +4,15 @@ import {
   markConversationReadWithClient,
 } from '@/server/conversations'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('conversas — mensagens', () => {
   it('sendMessage grava outbound e devolve a mensagem criada', async () => {
     const suffix = Date.now()
-    const user = await createConfirmedUser(`m1-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`m1-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'M1', org_slug: `m1-${suffix}` })
+    const user = await takeIdentity()
+    const client = user.client
+    const { data: org } = await client.rpc('create_organization', { org_name: `M1 ${suffix}`, org_slug: `m1-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: contact } = await client.from('contacts').insert({ organization_id: orgId, name: 'C' }).select().single()
     const conv = await createConversationWithClient(client as never, orgId, {
@@ -28,9 +28,8 @@ describe('conversas — mensagens', () => {
 
   it('logInboundMessage aceita data no passado e markConversationRead zera o contador', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`m2-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`m2-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'M2', org_slug: `m2-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `M2 ${suffix}`, org_slug: `m2-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: contact } = await client.from('contacts').insert({ organization_id: orgId, name: 'C' }).select().single()
     const conv = await createConversationWithClient(client as never, orgId, {
@@ -52,17 +51,16 @@ describe('conversas — mensagens', () => {
 
   it('um cliente da org B não consegue mandar mensagem numa conversa da org A', async () => {
     const suffix = Date.now()
-    const userA = await createConfirmedUser(`m3a-${suffix}@teste.local`, 'senha-teste-123')
-    const clientA = await signIn(`m3a-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`m3b-${suffix}@teste.local`, 'senha-teste-123')
-    const clientB = await signIn(`m3b-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: orgA } = await clientA.rpc('create_organization', { org_name: 'M3A', org_slug: `m3a-${suffix}` })
+    const userA = await takeIdentity()
+    const clientA = userA.client
+    const clientB = (await takeIdentity()).client
+    const { data: orgA } = await clientA.rpc('create_organization', { org_name: `M3A ${suffix}`, org_slug: `m3a-${suffix}` })
     const orgAId = (orgA as { id: string }).id
     const { data: contactA } = await clientA.from('contacts').insert({ organization_id: orgAId, name: 'CA' }).select().single()
     const conv = await createConversationWithClient(clientA as never, orgAId, {
       subjectType: 'contact', subjectId: contactA!.id, channel: 'whatsapp',
     })
-    await clientB.rpc('create_organization', { org_name: 'M3B', org_slug: `m3b-${suffix}` })
+    await clientB.rpc('create_organization', { org_name: `M3B ${suffix}`, org_slug: `m3b-${suffix}` })
 
     // B nem enxerga a conversa
     const { data: seen } = await clientB.from('conversations').select('*').eq('id', conv.id)
@@ -75,17 +73,15 @@ describe('conversas — mensagens', () => {
 
   it('trigger de posse de messages bloqueia insert direto com conversation_id de outra organização', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`m4a-${suffix}@teste.local`, 'senha-teste-123')
-    const clientA = await signIn(`m4a-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`m4b-${suffix}@teste.local`, 'senha-teste-123')
-    const clientB = await signIn(`m4b-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: orgA } = await clientA.rpc('create_organization', { org_name: 'M4A', org_slug: `m4a-${suffix}` })
+    const clientA = (await takeIdentity()).client
+    const clientB = (await takeIdentity()).client
+    const { data: orgA } = await clientA.rpc('create_organization', { org_name: `M4A ${suffix}`, org_slug: `m4a-${suffix}` })
     const orgAId = (orgA as { id: string }).id
     const { data: contactA } = await clientA.from('contacts').insert({ organization_id: orgAId, name: 'CA' }).select().single()
     const conv = await createConversationWithClient(clientA as never, orgAId, {
       subjectType: 'contact', subjectId: contactA!.id, channel: 'whatsapp',
     })
-    const { data: orgB } = await clientB.rpc('create_organization', { org_name: 'M4B', org_slug: `m4b-${suffix}` })
+    const { data: orgB } = await clientB.rpc('create_organization', { org_name: `M4B ${suffix}`, org_slug: `m4b-${suffix}` })
     const orgBId = (orgB as { id: string }).id
 
     // organization_id = orgBId (a própria org do client B, então a RLS de insert de messages por

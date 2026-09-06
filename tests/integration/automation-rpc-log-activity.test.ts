@@ -1,14 +1,13 @@
 import { describe, it, expect } from 'vitest'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('automation_log_activity', () => {
   it('cria a atividade vinculada ao negócio com resultado e observações', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-log-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-log-a-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'LOG A', org_slug: `log-a-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `LOG A ${suffix}`, org_slug: `log-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: pipeline } = await client.from('pipelines').insert({ organization_id: orgId, name: 'P' }).select().single()
     const { data: stage } = await client.from('pipeline_stages').insert({ pipeline_id: pipeline!.id, name: 'Aberto', position: 0 }).select().single()
@@ -28,12 +27,10 @@ describe('automation_log_activity', () => {
 
   it('rejeita quando o negócio não pertence à organização informada', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-log-b1-${suffix}@teste.local`, 'senha-teste-123')
-    const client1 = await signIn(`rpc-log-b1-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`rpc-log-b2-${suffix}@teste.local`, 'senha-teste-123')
-    const client2 = await signIn(`rpc-log-b2-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org1 } = await client1.rpc('create_organization', { org_name: 'LOG B1', org_slug: `log-b1-${suffix}` })
-    const { data: org2 } = await client2.rpc('create_organization', { org_name: 'LOG B2', org_slug: `log-b2-${suffix}` })
+    const client1 = (await takeIdentity()).client
+    const client2 = (await takeIdentity()).client
+    const { data: org1 } = await client1.rpc('create_organization', { org_name: `LOG B1 ${suffix}`, org_slug: `log-b1-${suffix}` })
+    const { data: org2 } = await client2.rpc('create_organization', { org_name: `LOG B2 ${suffix}`, org_slug: `log-b2-${suffix}` })
     const { data: pipeline } = await client1.from('pipelines').insert({ organization_id: (org1 as { id: string }).id, name: 'P' }).select().single()
     const { data: stage } = await client1.from('pipeline_stages').insert({ pipeline_id: pipeline!.id, name: 'Aberto', position: 0 }).select().single()
     const { data: contact } = await client1.from('contacts').insert({ organization_id: (org1 as { id: string }).id, name: 'C' }).select().single()
@@ -50,9 +47,8 @@ describe('automation_log_activity', () => {
 
   it('rejeita quando um usuário autenticado (não service_role) tenta chamar automation_log_activity diretamente', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-log-c-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-log-c-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'LOG C', org_slug: `log-c-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `LOG C ${suffix}`, org_slug: `log-c-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: pipeline } = await client.from('pipelines').insert({ organization_id: orgId, name: 'P' }).select().single()
     const { data: stage } = await client.from('pipeline_stages').insert({ pipeline_id: pipeline!.id, name: 'Aberto', position: 0 }).select().single()

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { processAutomationTickWithClient } from '@/server/automation-engine'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('processAutomationTickWithClient', () => {
@@ -9,9 +9,9 @@ describe('processAutomationTickWithClient', () => {
   // o timeout padrão de 5s do Vitest é curto demais para essa latência de rede.
   it('processa um job pendente de ponta a ponta e marca done', async () => {
     const suffix = Date.now()
-    const user = await createConfirmedUser(`tick-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`tick-a-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Tick A', org_slug: `tick-a-${suffix}` })
+    const user = await takeIdentity()
+    const client = user.client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Tick A ${suffix}`, org_slug: `tick-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const graph = {
@@ -44,9 +44,9 @@ describe('processAutomationTickWithClient', () => {
 
   it('erro não tratado (grafo malformado) faz backoff 2x e falha na 3ª tentativa, alertando quem criou', async () => {
     const suffix = Date.now()
-    const creator = await createConfirmedUser(`tick-b-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`tick-b-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Tick B', org_slug: `tick-b-${suffix}` })
+    const creator = await takeIdentity()
+    const client = creator.client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Tick B ${suffix}`, org_slug: `tick-b-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     // grafo sem "edges" — walkGraph lança TypeError ao tentar `.filter` em undefined, simulando um
@@ -88,9 +88,9 @@ describe('processAutomationTickWithClient', () => {
 
   it('duas chamadas concorrentes ao tick não processam o mesmo job duas vezes', async () => {
     const suffix = Date.now()
-    const user = await createConfirmedUser(`tick-race-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`tick-race-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Tick Race', org_slug: `tick-race-${suffix}` })
+    const user = await takeIdentity()
+    const client = user.client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Tick Race ${suffix}`, org_slug: `tick-race-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const graph = {
@@ -120,9 +120,9 @@ describe('processAutomationTickWithClient', () => {
 
   it('erro ao enfileirar negócios parados não impede o processamento de jobs pendentes no mesmo tick', async () => {
     const suffix = Date.now()
-    const user = await createConfirmedUser(`tick-c-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`tick-c-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Tick C', org_slug: `tick-c-${suffix}` })
+    const user = await takeIdentity()
+    const client = user.client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Tick C ${suffix}`, org_slug: `tick-c-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const graph = {

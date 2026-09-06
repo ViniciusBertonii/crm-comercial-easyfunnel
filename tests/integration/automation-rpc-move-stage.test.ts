@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createClient } from '@supabase/supabase-js'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 const MINIMAL_GRAPH = { nodes: [{ id: 't1', type: 'trigger', position: { x: 0, y: 0 }, data: {} }], edges: [] }
@@ -24,9 +24,8 @@ async function setupPipelineAndDeal(client: ReturnType<typeof createClient>, org
 describe('automation_move_stage', () => {
   it('move para etapa aberta sem exigir motivo de perda', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-mv-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-mv-a-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'MV A', org_slug: `mv-a-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `MV A ${suffix}`, org_slug: `mv-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { deal, stages } = await setupPipelineAndDeal(client, orgId)
     const wonStage = stages.find((s) => s.stage_type === 'won')!
@@ -42,9 +41,8 @@ describe('automation_move_stage', () => {
 
   it('rejeita mover para etapa de perda sem motivo', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-mv-b-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-mv-b-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'MV B', org_slug: `mv-b-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `MV B ${suffix}`, org_slug: `mv-b-${suffix}` })
     const orgId = (org as { id: string }).id
     const { deal, stages } = await setupPipelineAndDeal(client, orgId)
     const lostStage = stages.find((s) => s.stage_type === 'lost')!
@@ -58,9 +56,8 @@ describe('automation_move_stage', () => {
 
   it('propaga root_event_id e incrementa depth na cascata via automation.context', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-mv-c-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-mv-c-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'MV C', org_slug: `mv-c-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `MV C ${suffix}`, org_slug: `mv-c-${suffix}` })
     const orgId = (org as { id: string }).id
     const { deal, stages } = await setupPipelineAndDeal(client, orgId)
     const wonStage = stages.find((s) => s.stage_type === 'won')!
@@ -87,12 +84,10 @@ describe('automation_move_stage', () => {
 
   it('rejeita quando o negócio não pertence à organização informada', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-mv-d1-${suffix}@teste.local`, 'senha-teste-123')
-    const client1 = await signIn(`rpc-mv-d1-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`rpc-mv-d2-${suffix}@teste.local`, 'senha-teste-123')
-    const client2 = await signIn(`rpc-mv-d2-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org1 } = await client1.rpc('create_organization', { org_name: 'MV D1', org_slug: `mv-d1-${suffix}` })
-    const { data: org2 } = await client2.rpc('create_organization', { org_name: 'MV D2', org_slug: `mv-d2-${suffix}` })
+    const client1 = (await takeIdentity()).client
+    const client2 = (await takeIdentity()).client
+    const { data: org1 } = await client1.rpc('create_organization', { org_name: `MV D1 ${suffix}`, org_slug: `mv-d1-${suffix}` })
+    const { data: org2 } = await client2.rpc('create_organization', { org_name: `MV D2 ${suffix}`, org_slug: `mv-d2-${suffix}` })
     const { deal, stages } = await setupPipelineAndDeal(client1, (org1 as { id: string }).id)
     const wonStage = stages.find((s) => s.stage_type === 'won')!
 
@@ -105,9 +100,8 @@ describe('automation_move_stage', () => {
 
   it('rejeita cliente autenticado comum chamando automation_move_stage diretamente', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-mv-e-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-mv-e-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'MV E', org_slug: `mv-e-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `MV E ${suffix}`, org_slug: `mv-e-${suffix}` })
     const orgId = (org as { id: string }).id
     const { deal, stages } = await setupPipelineAndDeal(client, orgId)
     const wonStage = stages.find((s) => s.stage_type === 'won')!

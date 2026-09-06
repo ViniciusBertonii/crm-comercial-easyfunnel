@@ -1,14 +1,13 @@
 import { describe, it, expect } from 'vitest'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('automation_update_field + log_custom_field_value_activity', () => {
   it('grava o valor e gera field_changed em activity_log', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-fld-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-fld-a-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'FLD A', org_slug: `fld-a-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `FLD A ${suffix}`, org_slug: `fld-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const { data: def } = await client.from('custom_field_definitions').insert({
@@ -31,9 +30,8 @@ describe('automation_update_field + log_custom_field_value_activity', () => {
 
   it('atualização manual (fora de automação) também gera field_changed', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-fld-b-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-fld-b-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'FLD B', org_slug: `fld-b-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `FLD B ${suffix}`, org_slug: `fld-b-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: contact } = await client.from('contacts').insert({ organization_id: orgId, name: 'C' }).select().single()
     const { data: def } = await client.from('custom_field_definitions').insert({
@@ -50,9 +48,8 @@ describe('automation_update_field + log_custom_field_value_activity', () => {
 
   it('rejeita chave que não começa com "custom:"', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-fld-c-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-fld-c-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'FLD C', org_slug: `fld-c-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `FLD C ${suffix}`, org_slug: `fld-c-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
 
@@ -65,9 +62,8 @@ describe('automation_update_field + log_custom_field_value_activity', () => {
 
   it('rejeita quando um usuário autenticado (não service_role) tenta chamar automation_update_field diretamente', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-fld-d-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-fld-d-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'FLD D', org_slug: `fld-d-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `FLD D ${suffix}`, org_slug: `fld-d-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
     const { data: def } = await client.from('custom_field_definitions').insert({

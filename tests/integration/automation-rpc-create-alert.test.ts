@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('automation_create_alert', () => {
   it('cria a notificação para um membro da organização', async () => {
     const suffix = Date.now()
-    const user = await createConfirmedUser(`rpc-alert-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-alert-a-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Alert A', org_slug: `alert-a-${suffix}` })
+    const user = await takeIdentity()
+    const client = user.client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Alert A ${suffix}`, org_slug: `alert-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
 
@@ -24,9 +24,9 @@ describe('automation_create_alert', () => {
 
   it('aceita type = automation_failed para o alerta de job esgotado (Task 21)', async () => {
     const suffix = Date.now()
-    const user = await createConfirmedUser(`rpc-alert-b-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-alert-b-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Alert B', org_slug: `alert-b-${suffix}` })
+    const user = await takeIdentity()
+    const client = user.client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Alert B ${suffix}`, org_slug: `alert-b-${suffix}` })
     const orgId = (org as { id: string }).id
 
     const { data: notification, error } = await admin.rpc('automation_create_alert', {
@@ -39,10 +39,9 @@ describe('automation_create_alert', () => {
 
   it('rejeita destinatário que não é membro da organização', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-alert-c1-${suffix}@teste.local`, 'senha-teste-123')
-    const client1 = await signIn(`rpc-alert-c1-${suffix}@teste.local`, 'senha-teste-123')
-    const outsider = await createConfirmedUser(`rpc-alert-c2-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org1 } = await client1.rpc('create_organization', { org_name: 'Alert C1', org_slug: `alert-c1-${suffix}` })
+    const client1 = (await takeIdentity()).client
+    const outsider = await takeIdentity()
+    const { data: org1 } = await client1.rpc('create_organization', { org_name: `Alert C1 ${suffix}`, org_slug: `alert-c1-${suffix}` })
 
     const { error } = await admin.rpc('automation_create_alert', {
       p_organization_id: (org1 as { id: string }).id, p_automation_id: crypto.randomUUID(), p_recipient_id: outsider.id,
@@ -53,9 +52,9 @@ describe('automation_create_alert', () => {
 
   it('rejeita quando um usuário autenticado (não service_role) tenta chamar automation_create_alert diretamente', async () => {
     const suffix = Date.now()
-    const user = await createConfirmedUser(`rpc-alert-d-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-alert-d-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'Alert D', org_slug: `alert-d-${suffix}` })
+    const user = await takeIdentity()
+    const client = user.client
+    const { data: org } = await client.rpc('create_organization', { org_name: `Alert D ${suffix}`, org_slug: `alert-d-${suffix}` })
     const orgId = (org as { id: string }).id
 
     const { error } = await client.rpc('automation_create_alert', {

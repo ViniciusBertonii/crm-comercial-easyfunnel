@@ -1,14 +1,13 @@
 import { describe, it, expect } from 'vitest'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('automation_create_task', () => {
   it('cria a tarefa vinculada ao lead com o prazo relativo calculado', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-task-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-task-a-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'RPC Task A', org_slug: `rpc-task-a-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `RPC Task A ${suffix}`, org_slug: `rpc-task-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
 
@@ -29,12 +28,10 @@ describe('automation_create_task', () => {
 
   it('rejeita quando o lead não pertence à organização informada', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-task-b1-${suffix}@teste.local`, 'senha-teste-123')
-    const client1 = await signIn(`rpc-task-b1-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`rpc-task-b2-${suffix}@teste.local`, 'senha-teste-123')
-    const client2 = await signIn(`rpc-task-b2-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org1 } = await client1.rpc('create_organization', { org_name: 'RPC Task B1', org_slug: `rpc-task-b1-${suffix}` })
-    const { data: org2 } = await client2.rpc('create_organization', { org_name: 'RPC Task B2', org_slug: `rpc-task-b2-${suffix}` })
+    const client1 = (await takeIdentity()).client
+    const client2 = (await takeIdentity()).client
+    const { data: org1 } = await client1.rpc('create_organization', { org_name: `RPC Task B1 ${suffix}`, org_slug: `rpc-task-b1-${suffix}` })
+    const { data: org2 } = await client2.rpc('create_organization', { org_name: `RPC Task B2 ${suffix}`, org_slug: `rpc-task-b2-${suffix}` })
     const org2Id = (org2 as { id: string }).id
     const { data: leadOrg1 } = await client1.from('leads').insert({ organization_id: (org1 as { id: string }).id, name: 'L1' }).select().single()
 
@@ -47,9 +44,8 @@ describe('automation_create_task', () => {
 
   it('rejeita quando um usuário autenticado (não service_role) tenta chamar a RPC diretamente', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`rpc-task-c-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`rpc-task-c-${suffix}@teste.local`, 'senha-teste-123')
-    const { data: org } = await client.rpc('create_organization', { org_name: 'RPC Task C', org_slug: `rpc-task-c-${suffix}` })
+    const client = (await takeIdentity()).client
+    const { data: org } = await client.rpc('create_organization', { org_name: `RPC Task C ${suffix}`, org_slug: `rpc-task-c-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
 
