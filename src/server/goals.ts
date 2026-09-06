@@ -386,6 +386,26 @@ export async function updateGoalWithClient(
 ): Promise<{ id: string }> {
   validateGoalShape(input)
 
+  const hasPeriodStart = input.periodStart !== undefined
+  const hasPeriodEnd = input.periodEnd !== undefined
+  if (hasPeriodStart !== hasPeriodEnd) {
+    // O patch traz só um lado do período — `validateGoalShape` não compara nesse caso (não tem
+    // o outro lado pra comparar). Sem isto, um update parcial pode deixar `period_end <
+    // period_start` no banco, batendo no CHECK do Postgres e vazando o erro dele em vez de uma
+    // mensagem em português (débito da Task 12 da Fase 7).
+    const { data: currentGoal, error: currentGoalError } = await supabase
+      .from('goals')
+      .select('period_start, period_end')
+      .eq('id', goalId)
+      .single()
+    if (currentGoalError) throw new Error('Não foi possível carregar a meta atual.')
+    const effectivePeriodStart = hasPeriodStart ? input.periodStart! : currentGoal.period_start
+    const effectivePeriodEnd = hasPeriodEnd ? input.periodEnd! : currentGoal.period_end
+    if (effectivePeriodEnd < effectivePeriodStart) {
+      throw new Error('A data final do período não pode ser anterior à data inicial.')
+    }
+  }
+
   const patch: Database['public']['Tables']['goals']['Update'] = {
     updated_at: new Date().toISOString(),
   }
