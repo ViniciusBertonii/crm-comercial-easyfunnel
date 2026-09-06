@@ -20,6 +20,7 @@ export default async function ReportsPage({
   const filters = await resolveReportFilters(supabase, await searchParams, {
     viewerId: user!.id,
     role,
+    organizationId,
   })
 
   const result = await getDashboardReportWithClient(supabase, filters, organizationId)

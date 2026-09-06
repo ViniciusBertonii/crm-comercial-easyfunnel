@@ -20,6 +20,7 @@ export default async function LossesReportPage({
   const filters = await resolveReportFilters(supabase, await searchParams, {
     viewerId: user!.id,
     role,
+    organizationId,
   })
 
   const result = await getLossesReportWithClient(supabase, filters, organizationId)

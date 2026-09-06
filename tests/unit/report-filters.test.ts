@@ -15,18 +15,43 @@ const DAY = 86_400_000
  * (foi exatamente esse desalinhamento que causou a Sub-fase 8.4 / Task 15 — Fix round 1: o mock
  * antigo não tinha `.range()`, então qualquer chamada real quebrava e o teste "passava" só porque
  * testava uma interface que o código não usa mais).
+ *
+ * `resolvePipelineId` (Task 20) encadeia
+ * `.from('pipelines').select('id').eq('id', ...).eq('organization_id', ...).maybeSingle()`.
+ * O mock precisa refletir os dois caminhos (`teams` e `pipelines`) porque
+ * `resolveReportFilters` fala com as duas tabelas dependendo dos params.
  */
-function makeSupabase(rows: { team_id: string; user_id: string }[]): SupabaseClient<Database> {
-  const chain = {
-    order: () => chain,
+function makeSupabase(
+  rows: { team_id: string; user_id: string }[],
+  validPipelineIds: string[] = ['p1', 'p2'],
+): SupabaseClient<Database> {
+  const teamChain = {
+    order: () => teamChain,
     range: (from: number, to: number) => Promise.resolve({ data: rows.slice(from, to + 1), error: null }),
   }
   return {
-    from: () => ({
-      select: () => ({
-        in: () => chain,
-      }),
-    }),
+    from: (table: string) => {
+      if (table === 'pipelines') {
+        return {
+          select: () => ({
+            eq: (_col: string, id: string) => ({
+              eq: () => ({
+                maybeSingle: () =>
+                  Promise.resolve({
+                    data: validPipelineIds.includes(id) ? { id } : null,
+                    error: null,
+                  }),
+              }),
+            }),
+          }),
+        }
+      }
+      return {
+        select: () => ({
+          in: () => teamChain,
+        }),
+      }
+    },
   } as unknown as SupabaseClient<Database>
 }
 
@@ -42,7 +67,7 @@ function spanDays(start: Date, end: Date): number {
 
 describe('resolveReportFilters — presets de período', () => {
   it('default é 30 dias e orgWide para gestor', async () => {
-    const f = await resolveReportFilters(fakeSupabase, {}, { viewerId: 'g1', role: 'gestor' }, NOW)
+    const f = await resolveReportFilters(fakeSupabase, {}, { viewerId: 'g1', role: 'gestor', organizationId: 'org1' }, NOW)
     expect(f.orgWide).toBe(true)
     expect(f.ownerIds).toBeNull()
     expect(f.pipelineId).toBeNull()
@@ -51,24 +76,24 @@ describe('resolveReportFilters — presets de período', () => {
   })
 
   it('period=7d', async () => {
-    const f = await resolveReportFilters(fakeSupabase, { period: '7d' }, { viewerId: 'g1', role: 'gestor' }, NOW)
+    const f = await resolveReportFilters(fakeSupabase, { period: '7d' }, { viewerId: 'g1', role: 'gestor', organizationId: 'org1' }, NOW)
     expect(spanDays(f.period.start, f.period.end)).toBe(7)
   })
 
   it('period=90d', async () => {
-    const f = await resolveReportFilters(fakeSupabase, { period: '90d' }, { viewerId: 'g1', role: 'gestor' }, NOW)
+    const f = await resolveReportFilters(fakeSupabase, { period: '90d' }, { viewerId: 'g1', role: 'gestor', organizationId: 'org1' }, NOW)
     expect(spanDays(f.period.start, f.period.end)).toBe(90)
   })
 
   it('period=month usa o mês corrente', async () => {
-    const f = await resolveReportFilters(fakeSupabase, { period: 'month' }, { viewerId: 'g1', role: 'gestor' }, NOW)
+    const f = await resolveReportFilters(fakeSupabase, { period: 'month' }, { viewerId: 'g1', role: 'gestor', organizationId: 'org1' }, NOW)
     expect(f.period.start.getDate()).toBe(1)
     expect(f.period.start.getMonth()).toBe(8) // setembro
     expect(f.period.end.getTime()).toBe(NOW.getTime())
   })
 
   it('period=quarter usa o trimestre corrente (jul-set → começa em julho)', async () => {
-    const f = await resolveReportFilters(fakeSupabase, { period: 'quarter' }, { viewerId: 'g1', role: 'gestor' }, NOW)
+    const f = await resolveReportFilters(fakeSupabase, { period: 'quarter' }, { viewerId: 'g1', role: 'gestor', organizationId: 'org1' }, NOW)
     expect(f.period.start.getDate()).toBe(1)
     expect(f.period.start.getMonth()).toBe(6) // julho
     expect(f.period.end.getTime()).toBe(NOW.getTime())
@@ -78,7 +103,7 @@ describe('resolveReportFilters — presets de período', () => {
     const f = await resolveReportFilters(
       fakeSupabase,
       { period: 'custom', from: '2026-08-01', to: '2026-08-31' },
-      { viewerId: 'g1', role: 'gestor' },
+      { viewerId: 'g1', role: 'gestor', organizationId: 'org1' },
       NOW,
     )
     expect(f.period.start.getFullYear()).toBe(2026)
@@ -93,7 +118,7 @@ describe('resolveReportFilters — presets de período', () => {
     const f = await resolveReportFilters(
       fakeSupabase,
       { period: 'custom', from: 'xx' },
-      { viewerId: 'g1', role: 'gestor' },
+      { viewerId: 'g1', role: 'gestor', organizationId: 'org1' },
       NOW,
     )
     expect(spanDays(f.period.start, f.period.end)).toBe(30)
@@ -103,14 +128,14 @@ describe('resolveReportFilters — presets de período', () => {
     const f = await resolveReportFilters(
       fakeSupabase,
       { period: 'custom', from: '2026-09-10', to: '2026-09-01' },
-      { viewerId: 'g1', role: 'gestor' },
+      { viewerId: 'g1', role: 'gestor', organizationId: 'org1' },
       NOW,
     )
     expect(spanDays(f.period.start, f.period.end)).toBe(30)
   })
 
   it('previousPeriod tem o mesmo tamanho e termina 1ms antes do período', async () => {
-    const f = await resolveReportFilters(fakeSupabase, { period: '30d' }, { viewerId: 'g1', role: 'gestor' }, NOW)
+    const f = await resolveReportFilters(fakeSupabase, { period: '30d' }, { viewerId: 'g1', role: 'gestor', organizationId: 'org1' }, NOW)
     expect(f.previousPeriod.end.getTime()).toBe(f.period.start.getTime() - 1)
     const cur = f.period.end.getTime() - f.period.start.getTime()
     const prev = f.previousPeriod.end.getTime() - f.previousPeriod.start.getTime()
@@ -123,7 +148,7 @@ describe('resolveReportFilters — trava por papel', () => {
     const f = await resolveReportFilters(
       fakeSupabaseWithTeam,
       { owner: 'outro', team: 't1' },
-      { viewerId: 'v1', role: 'vendedor' },
+      { viewerId: 'v1', role: 'vendedor', organizationId: 'org1' },
       NOW,
     )
     expect(f.orgWide).toBe(false)
@@ -131,24 +156,24 @@ describe('resolveReportFilters — trava por papel', () => {
   })
 
   it('sdr também é travado nos próprios dados', async () => {
-    const f = await resolveReportFilters(fakeSupabase, { owner: 'outro' }, { viewerId: 's1', role: 'sdr' }, NOW)
+    const f = await resolveReportFilters(fakeSupabase, { owner: 'outro' }, { viewerId: 's1', role: 'sdr', organizationId: 'org1' }, NOW)
     expect(f.orgWide).toBe(false)
     expect(f.ownerIds).toEqual(['s1'])
   })
 
   it('gestor com owner=<id> filtra por aquele dono', async () => {
-    const f = await resolveReportFilters(fakeSupabase, { owner: 'o9' }, { viewerId: 'g1', role: 'gestor' }, NOW)
+    const f = await resolveReportFilters(fakeSupabase, { owner: 'o9' }, { viewerId: 'g1', role: 'gestor', organizationId: 'org1' }, NOW)
     expect(f.orgWide).toBe(true)
     expect(f.ownerIds).toEqual(['o9'])
   })
 
   it('filtro de equipe expande para os memberIds', async () => {
-    const f = await resolveReportFilters(fakeSupabaseWithTeam, { team: 't1' }, { viewerId: 'g1', role: 'gestor' }, NOW)
+    const f = await resolveReportFilters(fakeSupabaseWithTeam, { team: 't1' }, { viewerId: 'g1', role: 'gestor', organizationId: 'org1' }, NOW)
     expect(f.ownerIds).toEqual(['u1', 'u2'])
   })
 
   it('equipe vazia vira sentinela nil-uuid (nunca abre o filtro)', async () => {
-    const f = await resolveReportFilters(fakeSupabase, { team: 't1' }, { viewerId: 'g1', role: 'gestor' }, NOW)
+    const f = await resolveReportFilters(fakeSupabase, { team: 't1' }, { viewerId: 'g1', role: 'gestor', organizationId: 'org1' }, NOW)
     expect(f.ownerIds).toEqual(['00000000-0000-0000-0000-000000000000'])
   })
 
@@ -156,7 +181,7 @@ describe('resolveReportFilters — trava por papel', () => {
     const f = await resolveReportFilters(
       fakeSupabaseWithTeam,
       { owner: 'o9', team: 't1' },
-      { viewerId: 'g1', role: 'gestor' },
+      { viewerId: 'g1', role: 'gestor', organizationId: 'org1' },
       NOW,
     )
     expect(f.ownerIds).toEqual(['o9'])
@@ -165,7 +190,7 @@ describe('resolveReportFilters — trava por papel', () => {
 
 describe('resolveReportFilters — params diversos', () => {
   it('pipeline=<id> vira pipelineId', async () => {
-    const f = await resolveReportFilters(fakeSupabase, { pipeline: 'p1' }, { viewerId: 'g1', role: 'gestor' }, NOW)
+    const f = await resolveReportFilters(fakeSupabase, { pipeline: 'p1' }, { viewerId: 'g1', role: 'gestor', organizationId: 'org1' }, NOW)
     expect(f.pipelineId).toBe('p1')
   })
 
@@ -173,7 +198,7 @@ describe('resolveReportFilters — params diversos', () => {
     const f = await resolveReportFilters(
       fakeSupabase,
       { period: ['7d', '90d'], pipeline: ['p1', 'p2'] },
-      { viewerId: 'g1', role: 'gestor' },
+      { viewerId: 'g1', role: 'gestor', organizationId: 'org1' },
       NOW,
     )
     expect(spanDays(f.period.start, f.period.end)).toBe(7)
@@ -181,7 +206,7 @@ describe('resolveReportFilters — params diversos', () => {
   })
 
   it('period desconhecido cai para 30d', async () => {
-    const f = await resolveReportFilters(fakeSupabase, { period: 'lolwut' }, { viewerId: 'g1', role: 'gestor' }, NOW)
+    const f = await resolveReportFilters(fakeSupabase, { period: 'lolwut' }, { viewerId: 'g1', role: 'gestor', organizationId: 'org1' }, NOW)
     expect(spanDays(f.period.start, f.period.end)).toBe(30)
   })
 })

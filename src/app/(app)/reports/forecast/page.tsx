@@ -20,6 +20,7 @@ export default async function ForecastReportPage({
   const filters = await resolveReportFilters(supabase, await searchParams, {
     viewerId: user!.id,
     role,
+    organizationId,
   })
 
   const result = await getForecastReportWithClient(supabase, filters, organizationId)

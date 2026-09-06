@@ -20,6 +20,7 @@ export default async function FunnelReportPage({
   const filters = await resolveReportFilters(supabase, await searchParams, {
     viewerId: user!.id,
     role,
+    organizationId,
   })
 
   const result = await getFunnelReportWithClient(supabase, filters, organizationId)

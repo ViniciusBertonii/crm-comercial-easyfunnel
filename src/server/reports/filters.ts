@@ -95,6 +95,29 @@ function resolvePeriod(params: RawReportSearchParams, now: Date): ReportPeriod {
   }
 }
 
+/**
+ * Defesa em profundidade — não substitui RLS. A `pipeline_id` na querystring pode ser
+ * de qualquer organização; `.eq('organization_id')` já impediria o RLS de expor dados
+ * de outra org (o relatório simplesmente voltaria vazio), mas validar aqui explicita a
+ * suposição e evita que um relatório futuro herde um `pipelineId` de outra org sem notar.
+ */
+async function resolvePipelineId(
+  supabase: SupabaseClient<Database>,
+  rawPipelineId: string | null,
+  organizationId: string,
+): Promise<string | null> {
+  if (!rawPipelineId) return null
+
+  const { data } = await supabase
+    .from('pipelines')
+    .select('id')
+    .eq('id', rawPipelineId)
+    .eq('organization_id', organizationId)
+    .maybeSingle()
+
+  return data?.id ?? null
+}
+
 function previousOf(period: ReportPeriod): ReportPeriod {
   const durationMs = period.end.getTime() - period.start.getTime()
   const end = new Date(period.start.getTime() - 1)
@@ -104,12 +127,13 @@ function previousOf(period: ReportPeriod): ReportPeriod {
 export async function resolveReportFilters(
   supabase: SupabaseClient<Database>,
   searchParams: RawReportSearchParams,
-  ctx: { viewerId: string; role: ReportRole },
+  ctx: { viewerId: string; role: ReportRole; organizationId: string },
   now: Date = new Date(),
 ): Promise<ReportFilters> {
   const period = resolvePeriod(searchParams, now)
   const previousPeriod = previousOf(period)
-  const pipelineId = first(searchParams.pipeline) ?? null
+  const rawPipelineId = first(searchParams.pipeline) ?? null
+  const pipelineId = await resolvePipelineId(supabase, rawPipelineId, ctx.organizationId)
 
   // Allow-list (não deny-list): qualquer papel que não seja explicitamente org-wide fica
   // travado nos próprios dados. Papel novo/desconhecido falha fechado.
