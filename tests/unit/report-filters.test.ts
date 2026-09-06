@@ -7,22 +7,34 @@ import { resolveReportFilters } from '@/server/reports/filters'
 const NOW = new Date('2026-09-15T12:00:00')
 const DAY = 86_400_000
 
-function makeSupabase(rows: { user_id: string }[]): SupabaseClient<Database> {
+/**
+ * `resolveTeamMemberIdsWithClient` encadeia `.in('team_id', ...).order('team_id').order('user_id')`
+ * e pagina com `fetchAllRows` (Task 14), que chama `.range(from, to)` repetidamente até uma página
+ * vazia. O mock precisa refletir essa cadeia inteira — inclusive `.range()` — e não só o formato
+ * de query de antes da Task 14, senão passa a mentir sobre a interface real do código de produção
+ * (foi exatamente esse desalinhamento que causou a Sub-fase 8.4 / Task 15 — Fix round 1: o mock
+ * antigo não tinha `.range()`, então qualquer chamada real quebrava e o teste "passava" só porque
+ * testava uma interface que o código não usa mais).
+ */
+function makeSupabase(rows: { team_id: string; user_id: string }[]): SupabaseClient<Database> {
+  const chain = {
+    order: () => chain,
+    range: (from: number, to: number) => Promise.resolve({ data: rows.slice(from, to + 1), error: null }),
+  }
   return {
     from: () => ({
       select: () => ({
-        // `resolveTeamMemberIdsWithClient` encadeia `.eq(...).order('user_id')` — a ordem
-        // é load-bearing para o round-robin da automação, então o mock precisa dela.
-        eq: () => ({
-          order: () => Promise.resolve({ data: rows, error: null }),
-        }),
+        in: () => chain,
       }),
     }),
   } as unknown as SupabaseClient<Database>
 }
 
 const fakeSupabase = makeSupabase([])
-const fakeSupabaseWithTeam = makeSupabase([{ user_id: 'u1' }, { user_id: 'u2' }])
+const fakeSupabaseWithTeam = makeSupabase([
+  { team_id: 't1', user_id: 'u1' },
+  { team_id: 't1', user_id: 'u2' },
+])
 
 function spanDays(start: Date, end: Date): number {
   return Math.round((end.getTime() - start.getTime()) / DAY)

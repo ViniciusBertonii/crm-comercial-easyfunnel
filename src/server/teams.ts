@@ -68,10 +68,12 @@ export async function removeTeamMemberWithClient(supabase: SupabaseClient<Databa
  * o `ownerIds` do filtro de equipe nos relatórios e o escopo das metas de equipe.
  *
  * Aceita um `teamId` único (retorna `string[]`) OU uma lista de `teamIds` (retorna
- * `Map<teamId, string[]>`) — a forma em lote existe para resolver os membros de TODOS os
- * times distintos referenciados por um conjunto de metas numa única query, em vez de uma
- * consulta por meta quando várias apontam pro mesmo time (Fase 8.2 — Item 3 / Fase 8.4 —
- * Task 15, unificado a partir de `resolveTeamMemberIdsForGoals`).
+ * `Map<teamId, string[]>`) — UMA implementação só, sempre pela query em lote
+ * (`.in('team_id', teamIds)`); o caso de um único id apenas embrulha/desembrulha o `Map`.
+ * A forma em lote existe para resolver os membros de TODOS os times distintos referenciados
+ * por um conjunto de metas numa única query, em vez de uma consulta por meta quando várias
+ * apontam pro mesmo time (Fase 8.2 — Item 3, absorvido de `resolveTeamMemberIdsForGoals` na
+ * Fase 8.4 — Task 15).
  */
 export async function resolveTeamMemberIdsWithClient(
   supabase: SupabaseClient<Database>,
@@ -85,22 +87,11 @@ export async function resolveTeamMemberIdsWithClient(
   supabase: SupabaseClient<Database>,
   teamIdOrIds: string | string[],
 ): Promise<string[] | Map<string, string[]>> {
-  if (!Array.isArray(teamIdOrIds)) {
-    const teamId = teamIdOrIds
-    let data: { user_id: string }[]
-    try {
-      data = await fetchAllRows(() =>
-        supabase.from('team_members').select('user_id').eq('team_id', teamId).order('user_id', { ascending: true }),
-      )
-    } catch {
-      throw new Error('Não foi possível carregar os membros da equipe.')
-    }
-    return data.map((r) => r.user_id)
-  }
+  const batch = Array.isArray(teamIdOrIds)
+  const teamIds = batch ? teamIdOrIds : [teamIdOrIds]
 
-  const teamIds = teamIdOrIds
   const map = new Map<string, string[]>()
-  if (teamIds.length === 0) return map
+  if (teamIds.length === 0) return batch ? map : []
 
   let rows: { team_id: string; user_id: string }[]
   try {
@@ -122,5 +113,6 @@ export async function resolveTeamMemberIdsWithClient(
     else map.set(row.team_id, [row.user_id])
   }
   for (const id of teamIds) if (!map.has(id)) map.set(id, [])
-  return map
+
+  return batch ? map : (map.get(teamIds[0]) ?? [])
 }
