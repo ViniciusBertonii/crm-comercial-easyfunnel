@@ -159,35 +159,48 @@ export type InboxPage = {
   nextCursor: string | null
 }
 
-// Cursor composto (last_message_at, created_at) em vez de só last_message_at.
+// Cursor composto (last_message_at, created_at, id) em vez de só last_message_at.
 //
-// Por quê: last_message_at é nulo em conversa sem mensagem. Em Postgres `NULL < valor`
+// Por quê (nulo): last_message_at é nulo em conversa sem mensagem. Em Postgres `NULL < valor`
 // avalia para NULL (falso) — então um `.lt('last_message_at', cursor)` simples excluiria
 // PERMANENTEMENTE toda linha com last_message_at nulo assim que a paginação passasse da
 // primeira página cheia, mesmo com `nullsFirst: false` corrigindo só a ordenação (achado
 // Critical da revisão da Task 12 — a 8ª recorrência da classe de bug de nulo neste projeto,
 // e a primeira que é de filtro de cursor, não de ordenação).
 //
-// A correção ideal é uma coluna gerada `sort_key = coalesce(last_message_at, created_at)`
-// no banco (nunca nula, já que created_at é not null) — precedente:
-// deal_stage_history.duration_seconds. Essa migration ficou bloqueada nesta sessão (o
-// classifier de auto-permissão nega tanto `apply_migration` via MCP quanto qualquer
-// invocação do CLI `supabase` em Bash — não há prompt interativo para aprovar). Até alguém
-// rodar essa migration com acesso interativo, o cursor composto abaixo resolve os mesmos
-// três problemas por reprodução da mesma lógica de ordenação em duas etapas de filtro:
+// Por quê (empate): `created_at` sozinho como desempate ainda não é único — rajada de
+// webhook, importação em lote e timestamps com precisão de segundo produzem empates com
+// facilidade tanto em `last_message_at` quanto em `created_at`. Um cursor de 2 níveis com
+// comparação estrita (`<`) descarta silenciosamente qualquer linha empatada com o cursor que
+// não tenha sido a primeira do grupo a sair (achado Critical da 2ª rodada de revisão — o
+// Critical original não foi eliminado, só estreitado). `id` é a única coluna com garantia de
+// unicidade, então entra como 3º nível de desempate, tanto na ordenação quanto no filtro.
 //
-// Ordenação real: (last_message_at IS NULL) asc, last_message_at desc, created_at desc —
-// ou seja, não-nulos primeiro (do mais recente ao mais antigo), nulos por último
-// (do criado mais recente ao mais antigo). Comparando um cursor `c` nessa ordem tupla:
-//   - se c.lastMessageAt não é nulo: as linhas "depois" de c são as não-nulas com
-//     last_message_at < c.lastMessageAt, MAIS todas as nulas (nulas vêm sempre depois de
-//     qualquer não-nula nesta ordem).
-//   - se c.lastMessageAt é nulo (o cursor já está na zona de nulos): as linhas "depois" de
-//     c são só as nulas com created_at < c.createdAt (não-nulas já foram todas devolvidas).
-type InboxCursor = { lastMessageAt: string | null; createdAt: string }
+// A correção ideal seria mover essa mesma lógica para o banco via coluna gerada
+// `sort_key = coalesce(last_message_at, created_at)` (precedente:
+// deal_stage_history.duration_seconds) — mas ela SOZINHA não bastaria: ainda precisaria do
+// mesmo desempate por `id`, porque `sort_key` herda o mesmo problema de empate de
+// `last_message_at`/`created_at`. Essa migration segue bloqueada nesta sessão (o classifier
+// de auto-permissão nega tanto `apply_migration` via MCP quanto qualquer invocação do CLI
+// `supabase` em Bash — não há prompt interativo para aprovar).
+//
+// Ordenação real: (last_message_at IS NULL) asc, last_message_at desc, created_at desc,
+// id desc — não-nulos primeiro (do mais recente ao mais antigo, desempatando por
+// created_at e depois por id), nulos por último (do criado mais recente ao mais antigo,
+// desempatando por id). Comparando um cursor `c` nessa ordem tupla:
+//   - se c.lastMessageAt não é nulo: as linhas "depois" de c são
+//     (a) todas as nulas (vêm sempre depois de qualquer não-nula), OU
+//     (b) não-nulas com last_message_at < c.lastMessageAt, OU
+//     (c) not-nulas com last_message_at = c.lastMessageAt E created_at < c.createdAt, OU
+//     (d) não-nulas com last_message_at = c.lastMessageAt E created_at = c.createdAt
+//         E id < c.id.
+//   - se c.lastMessageAt é nulo (o cursor já está na zona de nulos): as linhas "depois" de c
+//     são só as nulas com created_at < c.createdAt OU (created_at = c.createdAt E id < c.id)
+//     (não-nulas já foram todas devolvidas antes de entrar na zona de nulos).
+type InboxCursor = { lastMessageAt: string | null; createdAt: string; id: string }
 
-function encodeInboxCursor(row: { last_message_at: string | null; created_at: string }): string {
-  return JSON.stringify({ lastMessageAt: row.last_message_at, createdAt: row.created_at })
+function encodeInboxCursor(row: { last_message_at: string | null; created_at: string; id: string }): string {
+  return JSON.stringify({ lastMessageAt: row.last_message_at, createdAt: row.created_at, id: row.id })
 }
 
 function decodeInboxCursor(cursor: string): InboxCursor {
@@ -212,16 +225,32 @@ export async function listConversationsForInboxWithClient(
     .eq('organization_id', organizationId)
     // nullsFirst: false — conversa sem mensagem tem last_message_at nulo e iria para o topo.
     // Mesma classe de bug já corrigida 7x neste projeto. created_at desc é o desempate
-    // estável dentro do grupo de nulos (ver cursor composto acima).
+    // dentro de um grupo de last_message_at (ou dentro do grupo de nulos); id desc é o
+    // desempate final, único, para quando até created_at empata (ver cursor composto acima).
     .order('last_message_at', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .limit(limit)
 
   if (options.before) {
     const cursor = decodeInboxCursor(options.before)
     query = cursor.lastMessageAt !== null
-      ? query.or(`last_message_at.lt.${cursor.lastMessageAt},last_message_at.is.null`)
-      : query.is('last_message_at', null).lt('created_at', cursor.createdAt)
+      ? query.or(
+          [
+            'last_message_at.is.null',
+            `last_message_at.lt.${cursor.lastMessageAt}`,
+            `and(last_message_at.eq.${cursor.lastMessageAt},created_at.lt.${cursor.createdAt})`,
+            `and(last_message_at.eq.${cursor.lastMessageAt},created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
+          ].join(','),
+        )
+      : query
+          .is('last_message_at', null)
+          .or(
+            [
+              `created_at.lt.${cursor.createdAt}`,
+              `and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
+            ].join(','),
+          )
   }
 
   const { data, error } = await query

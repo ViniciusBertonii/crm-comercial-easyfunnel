@@ -92,4 +92,92 @@ describe('paginação do inbox', () => {
     expect(allIds.length).toEqual(5) // nenhuma perdida
     expect(new Set(allIds).size).toEqual(5) // nenhuma duplicata
   }, 30_000)
+
+  it('não perde nem duplica conversas com o mesmo last_message_at (empate)', async () => {
+    // Achado Critical da 2ª rodada de revisão: o cursor de 2 níveis (last_message_at,
+    // created_at) usava `<` estrito — qualquer linha empatada com o cursor era descartada
+    // silenciosamente, a menos que por acaso saísse na mesma página que o cursor. 3 conversas
+    // com o MESMO last_message_at, paginando de 1 em 1 (limit menor que o grupo empatado):
+    // as 3 precisam aparecer, em alguma página, sem duplicata.
+    const admin = adminClient()
+    const owner = await takeIdentity()
+    const org = await createOrganizationWithClient(owner.client, `InboxTieLM ${Date.now()}`)
+
+    const { data: contact } = await admin
+      .from('contacts')
+      .insert({ organization_id: org.id, name: 'C', owner_id: owner.id })
+      .select()
+      .single()
+
+    const sameLastMessageAt = new Date(Date.parse('2026-09-01T12:00:00Z')).toISOString()
+    const channels = ['whatsapp', 'email', 'instagram_dm'] as const
+    for (let i = 0; i < 3; i++) {
+      await admin.from('conversations').insert({
+        organization_id: org.id,
+        contact_id: contact!.id,
+        channel: channels[i],
+        last_message_at: sameLastMessageAt,
+      })
+    }
+
+    const allIds: string[] = []
+    let cursor: string | null = null
+    let pages = 0
+    do {
+      const page = await listConversationsForInboxWithClient(owner.client, org.id, {
+        limit: 1,
+        ...(cursor ? { before: cursor } : {}),
+      })
+      allIds.push(...page.entries.map((e) => e.id))
+      cursor = page.nextCursor
+      pages++
+    } while (cursor !== null && pages < 10)
+
+    expect(pages).toBeLessThan(10)
+    expect(allIds.length).toEqual(3) // nenhuma perdida
+    expect(new Set(allIds).size).toEqual(3) // nenhuma duplicata
+  }, 30_000)
+
+  it('não perde nem duplica conversas sem mensagem com o mesmo created_at (empate)', async () => {
+    // Mesmo achado, ramo nulo: 3 conversas sem mensagem com o MESMO created_at, paginando de
+    // 1 em 1. Sem o desempate por id, o cursor de 2 níveis (null, created_at) descartaria as
+    // linhas empatadas com o cursor.
+    const admin = adminClient()
+    const owner = await takeIdentity()
+    const org = await createOrganizationWithClient(owner.client, `InboxTieCA ${Date.now()}`)
+
+    const { data: contact } = await admin
+      .from('contacts')
+      .insert({ organization_id: org.id, name: 'C', owner_id: owner.id })
+      .select()
+      .single()
+
+    const sameCreatedAt = new Date(Date.parse('2026-09-01T09:00:00Z')).toISOString()
+    const channels = ['sms', 'phone', 'whatsapp'] as const
+    for (let i = 0; i < 3; i++) {
+      await admin.from('conversations').insert({
+        organization_id: org.id,
+        contact_id: contact!.id,
+        channel: channels[i],
+        created_at: sameCreatedAt,
+      })
+    }
+
+    const allIds: string[] = []
+    let cursor: string | null = null
+    let pages = 0
+    do {
+      const page = await listConversationsForInboxWithClient(owner.client, org.id, {
+        limit: 1,
+        ...(cursor ? { before: cursor } : {}),
+      })
+      allIds.push(...page.entries.map((e) => e.id))
+      cursor = page.nextCursor
+      pages++
+    } while (cursor !== null && pages < 10)
+
+    expect(pages).toBeLessThan(10)
+    expect(allIds.length).toEqual(3) // nenhuma perdida
+    expect(new Set(allIds).size).toEqual(3) // nenhuma duplicata
+  }, 30_000)
 })
