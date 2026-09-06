@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
+import { throwUpdateError } from './visibility-errors'
 
 export type CompanyInput = {
   name: string
@@ -42,7 +43,7 @@ export async function updateCompanyWithClient(
     .select()
     .single()
 
-  if (error) throw new Error('Não foi possível atualizar a empresa.')
+  if (error) throwUpdateError(error, 'Não foi possível atualizar a empresa.')
   return data
 }
 

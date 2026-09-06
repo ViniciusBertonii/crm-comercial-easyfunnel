@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import { tableForEntity, tagJunctionForEntity, tagColumnForEntity, type EntityType } from './entity-tables'
+import { throwUpdateError } from './visibility-errors'
 
 export async function bulkUpdateOwnerWithClient(
   supabase: SupabaseClient<Database>,
@@ -10,7 +11,7 @@ export async function bulkUpdateOwnerWithClient(
 ) {
   const table = tableForEntity(entityType)
   const { error } = await supabase.from(table).update({ owner_id: ownerId } as never).in('id', ids)
-  if (error) throw new Error('Não foi possível atualizar o responsável em massa.')
+  if (error) throwUpdateError(error, 'Não foi possível atualizar o responsável em massa.')
 }
 
 export async function bulkAddTagWithClient(

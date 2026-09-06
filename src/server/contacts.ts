@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
+import { throwUpdateError } from './visibility-errors'
 
 export type ContactInput = {
   name: string
@@ -45,7 +46,7 @@ export async function updateContactWithClient(
     .select()
     .single()
 
-  if (error) throw new Error('Não foi possível atualizar o contato.')
+  if (error) throwUpdateError(error, 'Não foi possível atualizar o contato.')
   return data
 }
 

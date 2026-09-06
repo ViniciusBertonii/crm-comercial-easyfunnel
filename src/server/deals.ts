@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
+import { throwUpdateError } from './visibility-errors'
 
 export type DealInput = {
   title: string
@@ -56,7 +57,7 @@ export async function updateDealWithClient(
     .select()
     .single()
 
-  if (error) throw new Error('Não foi possível atualizar o negócio.')
+  if (error) throwUpdateError(error, 'Não foi possível atualizar o negócio.')
   return data
 }
 

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
+import { throwUpdateError } from './visibility-errors'
 
 export type TaskInput = {
   title: string
@@ -51,7 +52,7 @@ export async function updateTaskWithClient(
     .select()
     .single()
 
-  if (error) throw new Error('Não foi possível atualizar a tarefa.')
+  if (error) throwUpdateError(error, 'Não foi possível atualizar a tarefa.')
   return data
 }
 
