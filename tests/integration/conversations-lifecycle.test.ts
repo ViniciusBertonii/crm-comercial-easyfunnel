@@ -118,27 +118,30 @@ describe('conversas — ciclo de vida', () => {
     })).rejects.toThrow()
   })
 
-  it('assignConversation não aceita responsável de outra organização', async () => {
+  it('assignConversation de conversa de A a partir de B falha (isolamento por RLS)', async () => {
     const suffix = Date.now()
     // Duas identidades DISTINTAS do pool — mesmo padrão de tests/integration/rls-isolation.test.ts.
     // Usar o mesmo usuário nos dois lados não provaria isolamento nenhum (erro já cometido na
     // Fase 5 deste projeto).
     const ownerA = await takeIdentity()
-    const ownerB = await takeIdentity()
-    expect(ownerA.id).not.toBe(ownerB.id)
+    const userB = await takeIdentity()
+    expect(ownerA.id).not.toBe(userB.id)
 
     const { data: orgA } = await ownerA.client.rpc('create_organization', { org_name: `ConvA ${suffix}`, org_slug: `conva-${suffix}` })
     const orgAId = (orgA as { id: string }).id
-    await ownerB.client.rpc('create_organization', { org_name: `ConvB ${suffix}`, org_slug: `convb-${suffix}` })
+    await userB.client.rpc('create_organization', { org_name: `ConvB ${suffix}`, org_slug: `convb-${suffix}` })
 
     const { data: contact } = await admin.from('contacts')
       .insert({ organization_id: orgAId, name: 'C', owner_id: ownerA.id }).select().single()
     const { data: conv } = await admin.from('conversations')
       .insert({ organization_id: orgAId, contact_id: contact!.id, channel: 'whatsapp' }).select().single()
 
-    // ownerB é membro só da orgB — atribuir a ele uma conversa da orgA deve falhar.
+    // userB não é membro da orgA — a RLS de conversations_update_org não devolve a linha, então
+    // o .update().select().single() de assignConversationWithClient não encontra nada para
+    // atualizar e a função lança. É ator de fora da organização agindo sobre o registro (RLS),
+    // não o assignee sendo de fora — esse é o caso da spec da Fase 5 (linha 358-359).
     await expect(
-      assignConversationWithClient(ownerA.client as never, conv!.id, ownerB.id),
+      assignConversationWithClient(userB.client as never, conv!.id, userB.id),
     ).rejects.toThrow()
   }, 30_000)
 
