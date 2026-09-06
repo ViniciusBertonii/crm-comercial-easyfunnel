@@ -297,11 +297,16 @@ export async function listInboxSubjectsWithClient(
   // os contatos e leads da organização a cada navegação em /conversations/*.
   if (term === '') return []
 
-  // `%` e `_` são curingas de LIKE e `,` quebra a sintaxe de filtro do PostgREST. Este projeto já
-  // tem tests/integration/filter-or-escaping.test.ts cobrindo essa classe de bug.
+  // `%` e `_` são curingas de LIKE e `,` quebra a sintaxe de filtro do PostgREST — escape
+  // verificado empiricamente contra o ILIKE do PostgREST (não é o mesmo caminho que
+  // tests/integration/filter-or-escaping.test.ts cobre: aquele exercita o combinador `.or()`,
+  // este usa `.ilike()` direto).
   const escaped = term.replace(/[%_,]/g, (c) => `\\${c}`)
   const pattern = `%${escaped}%`
 
+  // Cada consulta já busca `limit` linhas (não `limit` por fonte dividido de antemão) para que,
+  // depois da distribuição abaixo, sobre material suficiente de qualquer uma das duas fontes
+  // para preencher vagas ociosas da outra.
   const [contacts, leads] = await Promise.all([
     supabase
       .from('contacts')
@@ -321,10 +326,23 @@ export async function listInboxSubjectsWithClient(
 
   if (contacts.error || leads.error) throw new Error('Não foi possível buscar contatos e leads.')
 
-  return [
-    ...(contacts.data ?? []).map((c) => ({ id: c.id, name: c.name, kind: 'contact' as const })),
-    ...(leads.data ?? []).map((l) => ({ id: l.id, name: l.name, kind: 'lead' as const })),
-  ].slice(0, limit)
+  const contactRows = (contacts.data ?? []).map((c) => ({ id: c.id, name: c.name, kind: 'contact' as const }))
+  const leadRows = (leads.data ?? []).map((l) => ({ id: l.id, name: l.name, kind: 'lead' as const }))
+
+  // Distribui as vagas entre as duas fontes em vez de simplesmente concatenar e cortar: um
+  // `.slice(0, limit)` ingênuo sobre `[...contactRows, ...leadRows]` deixa leads permanentemente
+  // invisíveis sempre que os contatos já preenchem `limit` posições sozinhos (achado Critical da
+  // revisão). Reserva metade das vagas para cada fonte e, se uma delas não usa tudo o que
+  // reservou, repassa o excedente para a outra.
+  const half = Math.ceil(limit / 2)
+  const pickedContacts = contactRows.slice(0, half)
+  const pickedLeads = leadRows.slice(0, limit - pickedContacts.length)
+  const remaining = limit - pickedContacts.length - pickedLeads.length
+  const extra = remaining > 0
+    ? [...contactRows.slice(pickedContacts.length), ...leadRows.slice(pickedLeads.length)].slice(0, remaining)
+    : []
+
+  return [...pickedContacts, ...pickedLeads, ...extra]
 }
 
 export async function getConversationThreadWithClient(

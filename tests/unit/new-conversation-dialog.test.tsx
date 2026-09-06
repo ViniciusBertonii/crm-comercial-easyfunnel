@@ -44,6 +44,18 @@ describe('NewConversationDialog', () => {
     expect(await screen.findByText('Falhou aqui')).toBeInTheDocument()
   }, 10_000)
 
+  it('mostra a mensagem de erro quando a busca falha, em vez de parecer "nada encontrado"', async () => {
+    const user = userEvent.setup()
+    const onSearch = vi.fn().mockResolvedValue({ ok: false, message: 'Não foi possível buscar contatos e leads.' })
+    const onCreate = vi.fn()
+    render(<NewConversationDialog open onOpenChange={vi.fn()} onSearch={onSearch} onCreate={onCreate} />)
+
+    await user.type(screen.getByLabelText('Contato ou lead'), 'jo')
+
+    expect(await screen.findByText('Não foi possível buscar contatos e leads.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /João Silva/ })).not.toBeInTheDocument()
+  }, 10_000)
+
   it('exige um sujeito escolhido antes de enviar', async () => {
     const user = userEvent.setup()
     const onSearch = vi.fn().mockResolvedValue({ ok: true, data: [] })

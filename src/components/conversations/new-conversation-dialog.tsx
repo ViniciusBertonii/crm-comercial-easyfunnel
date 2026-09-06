@@ -27,6 +27,7 @@ export function NewConversationDialog({
   const [selected, setSelected] = useState<NewConversationSubject | null>(null)
   const [channel, setChannel] = useState<ConversationChannel>('whatsapp')
   const [error, setError] = useState('')
+  const [searchError, setSearchError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   // Busca sob demanda conforme o usuário digita, com debounce — não busca de novo depois que já
@@ -34,10 +35,13 @@ export function NewConversationDialog({
   useEffect(() => {
     if (selected) return
     const trimmed = term.trim()
-    if (trimmed === '') { setResults([]); return }
+    if (trimmed === '') { setResults([]); setSearchError(''); return }
     const timer = setTimeout(() => {
       onSearch(trimmed).then((result) => {
-        if (result.ok) setResults(result.data)
+        // `{ ok: false }` não pode ser engolido em silêncio — mesma classe de bug já corrigida
+        // na fix wave da Fase 5 (handleToggleFavorite) e na Task 12 da Sub-fase 8.3.
+        if (result.ok) { setResults(result.data); setSearchError('') }
+        else { setResults([]); setSearchError(result.message) }
       })
     }, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
@@ -49,6 +53,7 @@ export function NewConversationDialog({
       setResults([])
       setSelected(null)
       setError('')
+      setSearchError('')
     }
   }, [open])
 
@@ -60,6 +65,7 @@ export function NewConversationDialog({
 
   function handleTermChange(value: string) {
     setTerm(value)
+    setSearchError('')
     if (selected) setSelected(null)
   }
 
@@ -102,6 +108,7 @@ export function NewConversationDialog({
                 ))}
               </ul>
             )}
+            {searchError && <p className="mt-1 text-xs text-danger-600">{searchError}</p>}
           </div>
           <div>
             <label htmlFor="nc-channel" className="block text-xs text-gray-500">Canal</label>
