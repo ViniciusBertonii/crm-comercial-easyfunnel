@@ -110,8 +110,24 @@ function ActionParamsFields({
                   className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
                 >
                   <option value="">(nenhuma)</option>
+                  {/* Se o teamId salvo não corresponde a nenhuma equipe atual (equipe excluída
+                      depois de configurada), preserva a opção órfã em vez de deixar o <select>
+                      cair silenciosamente na primeira equipe da lista ao renderizar. */}
+                  {Boolean(params.teamId) && !teams.some((t) => t.id === params.teamId) && (
+                    <option value={String(params.teamId)}>Equipe não encontrada (ID: {String(params.teamId)})</option>
+                  )}
                   {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
+                {Boolean(params.teamId) && !teams.some((t) => t.id === params.teamId) && (
+                  <p className="mt-1 text-xs text-danger-600">
+                    A equipe salva neste nó não existe mais (foi excluída). Escolha outra ou salve para manter o ID atual.
+                  </p>
+                )}
+                {teams.length === 0 && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Nenhuma equipe cadastrada nesta organização. Crie uma em /settings/teams para usar round-robin por equipe.
+                  </p>
+                )}
               </div>
             </>
           ) : (

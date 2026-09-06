@@ -88,6 +88,33 @@ describe('<NodeConfigDialog>', () => {
     expect(optionLabels).toEqual(['(nenhuma)', 'SDR', 'Closers'])
   })
 
+  it('avisa quando a organização não tem equipes cadastradas', () => {
+    const node: AutomationNode = { id: 'a1', type: 'action', position: { x: 0, y: 0 }, data: { actionType: 'reassign', params: { mode: 'round_robin' } } }
+    render(<NodeConfigDialog node={node} onClose={vi.fn()} onSave={vi.fn()} teams={[]} />)
+
+    expect(screen.getByText(/nenhuma equipe cadastrada/i)).toBeInTheDocument()
+    expect(screen.getByText(/settings\/teams/i)).toBeInTheDocument()
+  })
+
+  it('preserva um teamId órfão (equipe excluída) em vez de trocar silenciosamente pela primeira da lista', () => {
+    const node: AutomationNode = {
+      id: 'a1', type: 'action', position: { x: 0, y: 0 },
+      data: { actionType: 'reassign', params: { mode: 'round_robin', teamId: 'deleted-team' } },
+    }
+    const onSave = vi.fn()
+    const teams = [{ id: 't1', name: 'Closers' }, { id: 't2', name: 'SDR' }]
+    render(<NodeConfigDialog node={node} onClose={vi.fn()} onSave={onSave} teams={teams} />)
+
+    const select = screen.getByLabelText(/equipe/i) as HTMLSelectElement
+    expect(select.value).toBe('deleted-team')
+    expect(screen.getByText(/não existe mais/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /salvar nó/i }))
+    expect(onSave).toHaveBeenCalledWith({
+      actionType: 'reassign', params: { mode: 'round_robin', teamId: 'deleted-team' },
+    })
+  })
+
   it('log_activity salva activityType escolhido', () => {
     const node: AutomationNode = { id: 'a1', type: 'action', position: { x: 0, y: 0 }, data: { actionType: 'log_activity', params: { activityType: 'note' } } }
     const onSave = vi.fn()
