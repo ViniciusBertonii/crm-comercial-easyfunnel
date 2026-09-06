@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
-import type { TimelineMessageItem } from '@/lib/conversation-types'
+import { truncatePreview, type TimelineMessageItem } from '@/lib/conversation-types'
 import type { ConversationChannel } from '@/lib/conversations'
 
 export async function listTimelineMessagesWithClient(
@@ -33,7 +33,7 @@ export async function listTimelineMessagesWithClient(
     id: m.id,
     direction: m.direction,
     channel: (m.conversations as unknown as { channel: ConversationChannel }).channel,
-    body: m.body,
+    body: truncatePreview(m.body),
     sent_at: m.sent_at,
   }))
 }

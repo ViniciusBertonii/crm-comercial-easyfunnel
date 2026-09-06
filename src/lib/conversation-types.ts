@@ -12,6 +12,17 @@ import type { ConversationStatus, MessageDirection } from '@/lib/conversations'
 // reexporta.
 export type { ConversationStatus, MessageDirection } from '@/lib/conversations'
 
+const PREVIEW_MAX = 120
+
+/**
+ * Corta o corpo da mensagem em `PREVIEW_MAX` caracteres para exibição na
+ * timeline (spec da Fase 5) — a timeline mostra um preview, não a mensagem
+ * inteira. Acrescenta reticências só quando de fato corta algo.
+ */
+export function truncatePreview(body: string): string {
+  return body.length > PREVIEW_MAX ? `${body.slice(0, PREVIEW_MAX)}…` : body
+}
+
 export type ThreadMessage = {
   id: string
   direction: MessageDirection
