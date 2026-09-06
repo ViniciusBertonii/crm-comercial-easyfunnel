@@ -324,3 +324,44 @@ describe('cursor do inbox validado antes de ir para a query (achado 2 da fix wav
     ).rejects.toThrow('Cursor de paginação inválido.')
   }, 15_000)
 })
+
+describe('unreadTotal pagina além de 1 página (achado da re-revisão da fix wave final da 8.4)', () => {
+  // PostgREST trunca em silêncio qualquer SELECT que passe de `max_rows` (1000 por padrão) —
+  // a mesma classe de bug que a Task 14 caçou e corrigiu em 9 outras consultas (ver
+  // `fetchAllRows` em `src/server/reports/pagination.ts`). Semear >1000 conversas só para provar
+  // isso seria caro demais; `unreadPageSize` existe exatamente para permitir este teste: com uma
+  // "página" de 2, 5 conversas obrigam o loop de `fetchAllRows` a passar por 3 idas ao banco
+  // antes de somar tudo. Se a soma um dia voltasse a olhar só a primeira página, este teste
+  // pegaria — 5 conversas com 1 não lida cada somariam 2 (só a 1ª página) em vez de 5.
+  it('soma unread_count de todas as conversas do filtro, não só da primeira "página" de contagem', async () => {
+    const admin = adminClient()
+    const owner = await takeIdentity()
+    const org = await createOrganizationWithClient(owner.client, `InboxUnreadPaging ${Date.now()}`)
+
+    const { data: contact } = await admin
+      .from('contacts')
+      .insert({ organization_id: org.id, name: 'C', owner_id: owner.id })
+      .select()
+      .single()
+
+    const base = Date.parse('2026-09-01T12:00:00Z')
+    const channels = ['whatsapp', 'email', 'instagram_dm', 'sms', 'phone'] as const
+    for (let i = 0; i < 5; i++) {
+      await admin.from('conversations').insert({
+        organization_id: org.id,
+        contact_id: contact!.id,
+        channel: channels[i],
+        last_message_at: new Date(base - i * 60_000).toISOString(),
+        unread_count: 1,
+      })
+    }
+
+    const page = await listConversationsForInboxWithClient(owner.client, org.id, {
+      limit: 2, // página de resultados pequena de propósito — não afeta a contagem, só a exibição
+      filter: 'all',
+      unreadPageSize: 2, // força fetchAllRows a paginar a CONTAGEM em 3 idas (2+2+1)
+    })
+
+    expect(page.unreadTotal).toEqual(5)
+  }, 30_000)
+})

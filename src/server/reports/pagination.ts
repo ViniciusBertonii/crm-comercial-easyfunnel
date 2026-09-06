@@ -34,11 +34,18 @@ type RangeCapableQuery<T> = {
   ): PromiseLike<{ data: T[] | null; error: { message: string } | null }>
 }
 
-export async function fetchAllRows<T>(buildQuery: () => RangeCapableQuery<T>): Promise<T[]> {
+// `pageSize` é opcional e só existe para permitir que um teste exercite o loop de paginação
+// com poucas linhas (ex.: 5 conversas semeadas, `pageSize: 2`), provando que ele soma além da
+// primeira página — semear >1000 linhas reais só para testar isso seria caro demais. Todo call
+// site de produção usa o default (`PAGE_SIZE`, o teto real do `max_rows` do PostgREST).
+export async function fetchAllRows<T>(
+  buildQuery: () => RangeCapableQuery<T>,
+  pageSize: number = PAGE_SIZE,
+): Promise<T[]> {
   const rows: T[] = []
   let from = 0
   for (;;) {
-    const { data, error } = await buildQuery().range(from, from + PAGE_SIZE - 1)
+    const { data, error } = await buildQuery().range(from, from + pageSize - 1)
     if (error) throw error
     const page = data ?? []
     if (page.length === 0) break

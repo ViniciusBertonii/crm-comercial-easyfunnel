@@ -264,7 +264,14 @@ function applyInboxFilter<
 export async function listConversationsForInboxWithClient(
   supabase: SupabaseClient<Database>,
   organizationId: string,
-  options: { limit?: number; before?: string; filter?: InboxFilter; currentUserId?: string } = {},
+  options: {
+    limit?: number
+    before?: string
+    filter?: InboxFilter
+    currentUserId?: string
+    // Só para teste — ver comentário acima da paginação de `unreadTotal` mais abaixo.
+    unreadPageSize?: number
+  } = {},
 ): Promise<InboxPage> {
   const limit = options.limit ?? INBOX_PAGE_SIZE
   const filter = options.filter ?? 'all'
@@ -313,15 +320,26 @@ export async function listConversationsForInboxWithClient(
           )
   }
 
-  const countQuery = applyInboxFilter(
-    supabase.from('conversations').select('unread_count').eq('organization_id', organizationId),
-    filter,
-    options.currentUserId,
-  )
+  // Achado da re-revisão da fix wave final: PostgREST trunca em silêncio, sem erro, qualquer
+  // SELECT que passe de `max_rows` (1000 por padrão) — a mesma classe de bug que a Task 14
+  // caçou e corrigiu em 9 outras consultas deste projeto (ver `fetchAllRows` em
+  // `src/server/reports/pagination.ts`). Uma organização com o filtro ativo casando mais de
+  // 1000 conversas subcontaria `unreadTotal` em silêncio sem essa paginação. Tentativa de somar
+  // no próprio Postgres via agregação do PostgREST (`select=unread_count.sum()`) foi verificada
+  // contra o projeto real e rejeitada (`PGRST123 — Use of aggregate functions is not allowed`,
+  // agregações estão desligadas neste projeto) — por isso o fallback é paginar e somar em JS,
+  // igual ao resto do projeto. `.order('id')` dá ordem total (id é PK de `conversations`).
+  const unreadQuery = fetchAllRows(
+    () => applyInboxFilter(
+      supabase.from('conversations').select('unread_count').eq('organization_id', organizationId),
+      filter,
+      options.currentUserId,
+    ).order('id', { ascending: true }),
+    options.unreadPageSize,
+  ).catch(() => { throw new Error('Não foi possível contar as conversas não lidas.') })
 
-  const [{ data, error }, { data: unreadRows, error: unreadError }] = await Promise.all([query, countQuery])
+  const [{ data, error }, unreadRows] = await Promise.all([query, unreadQuery])
   if (error) throw new Error('Não foi possível carregar as conversas.')
-  if (unreadError) throw new Error('Não foi possível contar as conversas não lidas.')
 
   const rows = data ?? []
   const entries = rows.map((row) => {
@@ -346,7 +364,7 @@ export async function listConversationsForInboxWithClient(
   // Contagem de não lidas agregada no servidor sobre TODAS as linhas do filtro ativo, não sobre
   // o prefixo já carregado — somar só `entries`/`items` do lado do cliente subestimava o total
   // silenciosamente em qualquer organização com mais conversas não lidas do que cabe numa página.
-  const unreadTotal = (unreadRows ?? []).reduce((sum, r) => sum + r.unread_count, 0)
+  const unreadTotal = unreadRows.reduce((sum, r) => sum + r.unread_count, 0)
   return { entries, nextCursor, unreadTotal }
 }
 
