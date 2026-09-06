@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
-import type { ConversationChannel } from '@/lib/conversations'
+import type { ConversationChannel, InboxFilter } from '@/lib/conversations'
 import type { ConversationListEntry } from '@/components/conversations/conversation-list'
 import type { ThreadMessage, SidePanelData, ConversationStatus } from '@/lib/conversation-types'
 import { fetchAllRows } from '@/server/reports/pagination'
@@ -156,6 +156,7 @@ const INBOX_PAGE_SIZE = 30
 export type InboxPage = {
   entries: ConversationListEntry[]
   nextCursor: string | null
+  unreadTotal: number
 }
 
 // Cursor composto (last_message_at, created_at, id) em vez de só last_message_at.
@@ -202,26 +203,86 @@ function encodeInboxCursor(row: { last_message_at: string | null; created_at: st
   return JSON.stringify({ lastMessageAt: row.last_message_at, createdAt: row.created_at, id: row.id })
 }
 
+// Achado 2 da fix wave final da 8.4: `options.before` chega do cliente (via a Server Action
+// `listMoreConversations`) já como string opaca — não há garantia de que veio de
+// `encodeInboxCursor`. Antes de interpolar os três campos crus na string de `.or()` abaixo,
+// validamos a forma exata que o resto deste arquivo espera: `id` precisa ser um UUID de verdade
+// e os dois timestamps precisam ser ISO válidos (ou `null`, no caso de `lastMessageAt`). Um
+// cursor forjado com `,` ou `)` no lugar de um desses campos poderia remontar a árvore de
+// filtros do `.or()` e provocar 400/500 — não haveria vazamento cross-org (o `.eq('organization_id', …)`
+// continua sendo um AND separado, e a RLS aplica por cima de qualquer forma), mas a query nunca
+// deveria nem tentar rodar com um cursor desse formato.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function isIsoTimestamp(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && !Number.isNaN(Date.parse(value))
+}
+
 function decodeInboxCursor(cursor: string): InboxCursor {
-  return JSON.parse(cursor) as InboxCursor
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(cursor)
+  } catch {
+    throw new Error('Cursor de paginação inválido.')
+  }
+  if (typeof parsed !== 'object' || parsed === null) throw new Error('Cursor de paginação inválido.')
+  const { id, createdAt, lastMessageAt } = parsed as Record<string, unknown>
+  if (typeof id !== 'string' || !UUID_RE.test(id)) throw new Error('Cursor de paginação inválido.')
+  if (!isIsoTimestamp(createdAt)) throw new Error('Cursor de paginação inválido.')
+  if (lastMessageAt !== null && !isIsoTimestamp(lastMessageAt)) throw new Error('Cursor de paginação inválido.')
+  return { lastMessageAt: lastMessageAt as string | null, createdAt, id }
+}
+
+// Achado 1 (Important) da fix wave final da 8.4: até aqui, `listConversationsForInboxWithClient`
+// sempre trazia as N conversas mais recentes DA ORGANIZAÇÃO INTEIRA, e o filtro por papel
+// (`defaultInboxFilter` / abas "Minhas" / "Não atribuídas" / "Arquivadas") era aplicado depois,
+// no cliente, só sobre esse prefixo já carregado. Numa organização com mais conversas que
+// `INBOX_PAGE_SIZE`, isso escondia conversas reais: um vendedor com conversas atribuídas mais
+// antigas que a página carregada via "Nenhuma conversa neste filtro", e a aba "Arquivadas"
+// praticamente sempre vazia (conversas fechadas tendem a ser as mais antigas). Este predicado
+// aplica o filtro NA CONSULTA, então a paginação percorre só as linhas que interessam ao filtro
+// ativo — trocar de filtro precisa reiniciar o cursor (feito no cliente, ver conversation-list.tsx).
+function applyInboxFilter<
+  Q extends {
+    eq(column: 'status' | 'assignee_id', value: string): Q
+    neq(column: 'status', value: string): Q
+    is(column: 'assignee_id', value: null): Q
+  },
+>(query: Q, filter: InboxFilter, currentUserId?: string): Q {
+  // "Arquivadas" é o único filtro que mostra conversas fechadas; nos demais elas ficam de fora
+  // (mesma regra que já vivia em filterConversations, agora aplicada no servidor).
+  if (filter === 'archived') return query.eq('status', 'closed')
+  const withoutClosed = query.neq('status', 'closed')
+  if (filter === 'mine') {
+    if (!currentUserId) throw new Error('Filtro "Minhas" exige o usuário atual.')
+    return withoutClosed.eq('assignee_id', currentUserId)
+  }
+  if (filter === 'unassigned') return withoutClosed.is('assignee_id', null)
+  return withoutClosed
 }
 
 export async function listConversationsForInboxWithClient(
   supabase: SupabaseClient<Database>,
   organizationId: string,
-  options: { limit?: number; before?: string } = {},
+  options: { limit?: number; before?: string; filter?: InboxFilter; currentUserId?: string } = {},
 ): Promise<InboxPage> {
   const limit = options.limit ?? INBOX_PAGE_SIZE
-  let query = supabase
-    .from('conversations')
-    // Precisa ser um único literal de string (sem `+`): a tipagem do postgrest-js infere o shape
-    // do retorno a partir do tipo literal exato passado a `.select`; concatenar strings amplia o
-    // tipo para `string` e o retorno vira `GenericStringError`, quebrando o acesso a `row.contacts`
-    // etc. mais abaixo (só aparece no `tsc`/build, não é um erro de runtime).
-    .select(
-      'id, channel, status, last_message_preview, last_message_at, unread_count, assignee_id, created_at, contacts(name), leads(name), profiles!conversations_assignee_id_fkey(full_name, email)',
-    )
-    .eq('organization_id', organizationId)
+  const filter = options.filter ?? 'all'
+
+  let query = applyInboxFilter(
+    supabase
+      .from('conversations')
+      // Precisa ser um único literal de string (sem `+`): a tipagem do postgrest-js infere o shape
+      // do retorno a partir do tipo literal exato passado a `.select`; concatenar strings amplia o
+      // tipo para `string` e o retorno vira `GenericStringError`, quebrando o acesso a `row.contacts`
+      // etc. mais abaixo (só aparece no `tsc`/build, não é um erro de runtime).
+      .select(
+        'id, channel, status, last_message_preview, last_message_at, unread_count, assignee_id, created_at, contacts(name), leads(name), profiles!conversations_assignee_id_fkey(full_name, email)',
+      )
+      .eq('organization_id', organizationId),
+    filter,
+    options.currentUserId,
+  )
     // nullsFirst: false — conversa sem mensagem tem last_message_at nulo e iria para o topo.
     // Mesma classe de bug já corrigida 7x neste projeto. created_at desc é o desempate
     // dentro de um grupo de last_message_at (ou dentro do grupo de nulos); id desc é o
@@ -252,8 +313,15 @@ export async function listConversationsForInboxWithClient(
           )
   }
 
-  const { data, error } = await query
+  const countQuery = applyInboxFilter(
+    supabase.from('conversations').select('unread_count').eq('organization_id', organizationId),
+    filter,
+    options.currentUserId,
+  )
+
+  const [{ data, error }, { data: unreadRows, error: unreadError }] = await Promise.all([query, countQuery])
   if (error) throw new Error('Não foi possível carregar as conversas.')
+  if (unreadError) throw new Error('Não foi possível contar as conversas não lidas.')
 
   const rows = data ?? []
   const entries = rows.map((row) => {
@@ -275,7 +343,11 @@ export async function listConversationsForInboxWithClient(
   })
   const last = rows[rows.length - 1]
   const nextCursor = rows.length === limit && last ? encodeInboxCursor(last) : null
-  return { entries, nextCursor }
+  // Contagem de não lidas agregada no servidor sobre TODAS as linhas do filtro ativo, não sobre
+  // o prefixo já carregado — somar só `entries`/`items` do lado do cliente subestimava o total
+  // silenciosamente em qualquer organização com mais conversas não lidas do que cabe numa página.
+  const unreadTotal = (unreadRows ?? []).reduce((sum, r) => sum + r.unread_count, 0)
+  return { entries, nextCursor, unreadTotal }
 }
 
 const SUBJECT_SEARCH_LIMIT = 20

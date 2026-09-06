@@ -7,7 +7,7 @@ import {
   listConversationsForInboxWithClient, listInboxSubjectsWithClient,
   type ConversationRow, type MessageRow, type InboxPage, type InboxSubject,
 } from './conversations'
-import type { ConversationChannel, ConversationStatus } from '@/lib/conversations'
+import type { ConversationChannel, ConversationStatus, InboxFilter } from '@/lib/conversations'
 import type { ActionResult } from './action-result'
 
 export async function createConversation(
@@ -75,12 +75,24 @@ export async function logInboundMessage(
   }
 }
 
+// Achado 1 da fix wave final da 8.4: o filtro por papel ("Minhas" / "Não atribuídas" /
+// "Arquivadas" / "Todas") precisa ir para dentro da consulta, não ser aplicado depois no
+// cliente sobre o prefixo já carregado — ver o comentário em `applyInboxFilter` em
+// `conversations.ts`. `before` é opcional porque esta mesma action serve tanto para "carregar
+// mais" (com cursor) quanto para "recarregar do zero com outro filtro" (sem cursor, disparado
+// pelo `ConversationList` quando o usuário troca de aba). `currentUserId` vem da sessão real do
+// servidor, nunca do cliente — o filtro "mine" não deve poder ser instruído a mostrar as
+// conversas de outra pessoa só porque o cliente mandou um id diferente.
 export async function listMoreConversations(
-  organizationId: string, before: string,
+  organizationId: string, filter: InboxFilter, before?: string,
 ): Promise<ActionResult<InboxPage>> {
   try {
     const supabase = await createClient()
-    const data = await listConversationsForInboxWithClient(supabase, organizationId, { before })
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { ok: false, message: 'Sessão expirada. Entre novamente.' }
+    const data = await listConversationsForInboxWithClient(supabase, organizationId, {
+      before, filter, currentUserId: user.id,
+    })
     return { ok: true, data }
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : 'Erro desconhecido.' }

@@ -32,19 +32,27 @@ export function NewConversationDialog({
 
   // Busca sob demanda conforme o usuário digita, com debounce — não busca de novo depois que já
   // escolheu um sujeito (o termo vira só o rótulo exibido no campo).
+  //
+  // Achado 4 da fix wave final da 8.4: guarda de resposta obsoleta. Sem o `cancelled`, uma
+  // resposta lenta da busca por "ab" podia chegar DEPOIS da resposta rápida de "abc" e
+  // sobrescrever `results`/`searchError` com dado de um termo que o usuário já não digitou mais.
+  // O cleanup do efeito (disparado tanto por `term` mudar de novo quanto pelo dialog fechar)
+  // marca a resposta em voo como obsoleta antes dela aplicar qualquer setState.
   useEffect(() => {
     if (selected) return
     const trimmed = term.trim()
     if (trimmed === '') { setResults([]); setSearchError(''); return }
+    let cancelled = false
     const timer = setTimeout(() => {
       onSearch(trimmed).then((result) => {
+        if (cancelled) return
         // `{ ok: false }` não pode ser engolido em silêncio — mesma classe de bug já corrigida
         // na fix wave da Fase 5 (handleToggleFavorite) e na Task 12 da Sub-fase 8.3.
         if (result.ok) { setResults(result.data); setSearchError('') }
         else { setResults([]); setSearchError(result.message) }
       })
     }, SEARCH_DEBOUNCE_MS)
-    return () => clearTimeout(timer)
+    return () => { cancelled = true; clearTimeout(timer) }
   }, [term, selected, onSearch])
 
   useEffect(() => {

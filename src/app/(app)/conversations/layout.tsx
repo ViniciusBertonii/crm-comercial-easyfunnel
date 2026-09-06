@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { listConversationsForInboxWithClient } from '@/server/conversations'
+import { defaultInboxFilter } from '@/lib/conversations'
 import { ConversationsShell } from './conversations-shell'
 
 export default async function ConversationsLayout({ children }: { children: React.ReactNode }) {
@@ -11,7 +12,15 @@ export default async function ConversationsLayout({ children }: { children: Reac
     .eq('user_id', user!.id).order('created_at').limit(1).maybeSingle()
   const organizationId = membership!.organization_id
 
-  const { entries: conversations, nextCursor } = await listConversationsForInboxWithClient(supabase, organizationId)
+  // Achado 1 da fix wave final da 8.4: a primeira página já precisa carregar sob o filtro
+  // padrão do papel do usuário (`defaultInboxFilter`) — carregá-la sem filtro nenhum e deixar o
+  // `ConversationList` filtrar no cliente só sobre esse prefixo escondia conversas reais em
+  // organizações com mais linhas do que cabe numa página (vendedor com conversas atribuídas mais
+  // antigas que a página, aba "Arquivadas" sempre vazia, contador de não lidas subestimado).
+  const filter = defaultInboxFilter(membership!.role)
+  const { entries: conversations, nextCursor, unreadTotal } = await listConversationsForInboxWithClient(
+    supabase, organizationId, { filter, currentUserId: user!.id },
+  )
 
   return (
     // A `<main>` do layout do grupo (app) já é `flex-1 overflow-y-auto p-6` — h-full aqui
@@ -23,6 +32,7 @@ export default async function ConversationsLayout({ children }: { children: Reac
         organizationId={organizationId}
         conversations={conversations}
         nextCursor={nextCursor}
+        initialUnreadTotal={unreadTotal}
         role={membership!.role}
         currentUserId={user!.id}
       />

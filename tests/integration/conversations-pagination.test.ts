@@ -181,3 +181,146 @@ describe('paginação do inbox', () => {
     expect(new Set(allIds).size).toEqual(3) // nenhuma duplicata
   }, 30_000)
 })
+
+describe('filtro do inbox aplicado no servidor (achado 1 da fix wave final da 8.4)', () => {
+  // Antes desta correção, `listConversationsForInboxWithClient` sempre trazia as N conversas
+  // mais recentes DA ORGANIZAÇÃO INTEIRA, e o filtro por papel era aplicado depois, no cliente,
+  // só sobre esse prefixo. Numa organização com mais conversas do que cabe numa página, uma
+  // conversa atribuída ao vendedor (ou arquivada) mais antiga que as N mais recentes nunca
+  // aparecia — mesmo que existisse de verdade. Estes testes criam conversas suficientes para que
+  // a conversa que interessa fique FORA da primeira página por recência, e provam que ela ainda
+  // aparece quando o filtro correspondente é aplicado.
+  it('"mine" encontra a conversa do vendedor mesmo com mais de 30 conversas mais recentes de outra pessoa', async () => {
+    const admin = adminClient()
+    const owner = await takeIdentity()
+    const vendedor = await takeIdentity()
+    const org = await createOrganizationWithClient(owner.client, `InboxFilterMine ${Date.now()}`)
+    await admin.from('memberships').insert({ organization_id: org.id, user_id: vendedor.id, role: 'vendedor' })
+
+    const { data: contact } = await admin
+      .from('contacts')
+      .insert({ organization_id: org.id, name: 'C', owner_id: owner.id })
+      .select()
+      .single()
+
+    const base = Date.parse('2026-09-01T12:00:00Z')
+
+    // 35 conversas SEM responsável, mais recentes que INBOX_PAGE_SIZE (30) — nenhuma delas é do
+    // vendedor, e todas ficam à frente dele em qualquer ordenação por recência.
+    for (let i = 0; i < 35; i++) {
+      await admin.from('conversations').insert({
+        organization_id: org.id,
+        contact_id: contact!.id,
+        channel: 'whatsapp',
+        last_message_at: new Date(base - i * 60_000).toISOString(),
+      })
+    }
+
+    // A conversa do vendedor é a MAIS ANTIGA de todas — ficaria de fora de qualquer página de
+    // 30 carregada sem filtro.
+    const { data: vendConversation } = await admin
+      .from('conversations')
+      .insert({
+        organization_id: org.id,
+        contact_id: contact!.id,
+        channel: 'email',
+        assignee_id: vendedor.id,
+        last_message_at: new Date(base - 1000 * 60_000).toISOString(),
+        unread_count: 2,
+      })
+      .select()
+      .single()
+
+    const page = await listConversationsForInboxWithClient(vendedor.client, org.id, {
+      limit: 10,
+      filter: 'mine',
+      currentUserId: vendedor.id,
+    })
+
+    expect(page.entries.map((e) => e.id)).toEqual([vendConversation!.id])
+    expect(page.unreadTotal).toEqual(2)
+  }, 30_000)
+
+  it('"archived" encontra a conversa fechada mesmo com mais de 30 conversas abertas mais recentes', async () => {
+    const admin = adminClient()
+    const owner = await takeIdentity()
+    const org = await createOrganizationWithClient(owner.client, `InboxFilterArchived ${Date.now()}`)
+
+    const { data: contact } = await admin
+      .from('contacts')
+      .insert({ organization_id: org.id, name: 'C', owner_id: owner.id })
+      .select()
+      .single()
+
+    const base = Date.parse('2026-09-01T12:00:00Z')
+
+    for (let i = 0; i < 35; i++) {
+      await admin.from('conversations').insert({
+        organization_id: org.id,
+        contact_id: contact!.id,
+        channel: 'whatsapp',
+        last_message_at: new Date(base - i * 60_000).toISOString(),
+      })
+    }
+
+    const { data: closedConversation } = await admin
+      .from('conversations')
+      .insert({
+        organization_id: org.id,
+        contact_id: contact!.id,
+        channel: 'sms',
+        status: 'closed',
+        last_message_at: new Date(base - 1000 * 60_000).toISOString(),
+      })
+      .select()
+      .single()
+
+    const page = await listConversationsForInboxWithClient(owner.client, org.id, {
+      limit: 10,
+      filter: 'archived',
+    })
+
+    expect(page.entries.map((e) => e.id)).toEqual([closedConversation!.id])
+  }, 30_000)
+})
+
+describe('cursor do inbox validado antes de ir para a query (achado 2 da fix wave final da 8.4)', () => {
+  // `options.before` chega do cliente via a Server Action `listMoreConversations` já como string
+  // opaca. Antes desta correção, os três campos decodificados eram interpolados crus na string
+  // de `.or()` — um cursor forjado com `,` ou `)` no lugar de um deles remontava a árvore de
+  // filtros do PostgREST e podia provocar 400/500 (não vazamento cross-org: o
+  // `.eq('organization_id', …)` continua sendo um AND separado e a RLS se aplica por cima).
+  it('rejeita um cursor com id que não é UUID antes de consultar o banco', async () => {
+    const owner = await takeIdentity()
+    const org = await createOrganizationWithClient(owner.client, `InboxCursorBadId ${Date.now()}`)
+    const forged = JSON.stringify({
+      lastMessageAt: '2026-09-01T12:00:00.000Z',
+      createdAt: '2026-09-01T12:00:00.000Z',
+      id: 'not-a-uuid,or(status.eq.closed)',
+    })
+    await expect(
+      listConversationsForInboxWithClient(owner.client, org.id, { before: forged }),
+    ).rejects.toThrow('Cursor de paginação inválido.')
+  }, 15_000)
+
+  it('rejeita um cursor com timestamp inválido antes de consultar o banco', async () => {
+    const owner = await takeIdentity()
+    const org = await createOrganizationWithClient(owner.client, `InboxCursorBadTs ${Date.now()}`)
+    const forged = JSON.stringify({
+      lastMessageAt: null,
+      createdAt: 'not-a-timestamp)',
+      id: '00000000-0000-0000-0000-000000000000',
+    })
+    await expect(
+      listConversationsForInboxWithClient(owner.client, org.id, { before: forged }),
+    ).rejects.toThrow('Cursor de paginação inválido.')
+  }, 15_000)
+
+  it('rejeita um cursor que não é JSON', async () => {
+    const owner = await takeIdentity()
+    const org = await createOrganizationWithClient(owner.client, `InboxCursorNotJson ${Date.now()}`)
+    await expect(
+      listConversationsForInboxWithClient(owner.client, org.id, { before: 'not json at all' }),
+    ).rejects.toThrow('Cursor de paginação inválido.')
+  }, 15_000)
+})

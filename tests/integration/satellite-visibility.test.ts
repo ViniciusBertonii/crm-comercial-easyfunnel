@@ -145,6 +145,47 @@ describe('visibilidade herdada pelas tabelas satélite', () => {
     expect(otherHistory).toEqual([])
   }, 30_000)
 
+  it('achado 3 da fix wave final da 8.4: vendedor com scope=own não edita nem apaga nota de registro que não pode ler', async () => {
+    // `src/server/notes.ts` sempre faz `.select()` em update/delete, e o RETURNING reaplica a
+    // policy de SELECT — então testar via essas funções mascararia o achado (o `.select()`
+    // vazio já abortaria a statement mesmo com a policy de update/delete antiga). Este teste
+    // vai direto no RLS da tabela, sem `.select()`, para provar que `notes_update_org` e
+    // `notes_delete_org` em si (não só um acidente de RETURNING) bloqueiam a escrita.
+    const admin = adminClient()
+    const owner = await takeIdentity()
+    const vendedor = await takeIdentity()
+    const outro = await takeIdentity()
+
+    const org = await createOrganizationWithClient(owner.client, `SatNotesWrite ${Date.now()}`)
+    await admin.from('memberships').insert([
+      { organization_id: org.id, user_id: vendedor.id, role: 'vendedor' },
+      { organization_id: org.id, user_id: outro.id, role: 'vendedor' },
+    ])
+    await admin
+      .from('role_visibility_settings')
+      .insert({ organization_id: org.id, role: 'vendedor', scope: 'own' })
+
+    const { data: alheio } = await admin
+      .from('contacts')
+      .insert({ organization_id: org.id, name: 'Alheio', owner_id: outro.id })
+      .select()
+      .single()
+
+    const { data: alheiaNote } = await admin
+      .from('notes')
+      .insert({ organization_id: org.id, record_type: 'contact', record_id: alheio!.id, author_id: outro.id, content: 'nota alheia' })
+      .select()
+      .single()
+
+    await vendedor.client.from('notes').update({ content: 'editado' }).eq('id', alheiaNote!.id)
+    const { data: afterUpdate } = await admin.from('notes').select('content').eq('id', alheiaNote!.id).single()
+    expect(afterUpdate!.content).toEqual('nota alheia') // update foi bloqueado pela RLS
+
+    await vendedor.client.from('notes').delete().eq('id', alheiaNote!.id)
+    const { data: afterDelete } = await admin.from('notes').select('id').eq('id', alheiaNote!.id).maybeSingle()
+    expect(afterDelete).not.toBeNull() // delete foi bloqueado pela RLS
+  }, 30_000)
+
   it('activity_log, conversations e messages seguem org-wide por decisão de design', async () => {
     const admin = adminClient()
     const owner = await takeIdentity()
