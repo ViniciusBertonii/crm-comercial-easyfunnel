@@ -10,25 +10,8 @@ import { applyFilterToQuery, type FilterState } from '@/lib/filter-state'
 // (nome de empresa com vírgula e parênteses) contra o Supabase local de verdade, para
 // confirmar empiricamente se o código do brief quebra ou não.
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
-const admin = createClient(url, serviceKey)
-
-async function createConfirmedUser(email: string, password: string) {
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
-  if (error) throw error
-  return data.user!
-}
-
-async function signIn(email: string, password: string) {
-  const client = createClient(url, anonKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  })
-  const { error } = await client.auth.signInWithPassword({ email, password })
-  if (error) throw error
-  return client
-}
+import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+const admin = adminClient()
 
 describe('applyFilterToQuery — combinador "or" com valores contendo vírgula e parênteses', () => {
   let client: ReturnType<typeof createClient>

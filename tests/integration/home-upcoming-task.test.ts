@@ -1,25 +1,10 @@
 // tests/integration/home-upcoming-task.test.ts
 import { describe, it, expect } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import { createOrganizationWithClient } from '@/server/organizations'
 import { getHomeDataWithClient } from '@/server/home'
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
-const admin = createClient(url, serviceKey)
-
-async function createConfirmedUser(email: string) {
-  const { data, error } = await admin.auth.admin.createUser({ email, password: 'senha-teste-123', email_confirm: true })
-  if (error) throw error
-  return data.user!
-}
-async function signIn(email: string) {
-  const client = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } })
-  const { error } = await client.auth.signInWithPassword({ email, password: 'senha-teste-123' })
-  if (error) throw error
-  return client
-}
+import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+const admin = adminClient()
 
 describe('getHomeDataWithClient — motivo no_upcoming_task', () => {
   it('negócio sem tarefa pendente futura entra na lista com o motivo; com tarefa futura, não entra por esse motivo', async () => {
