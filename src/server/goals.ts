@@ -187,25 +187,7 @@ export async function resolveTeamMemberIdsForGoals(
   const teamIds = [
     ...new Set(goals.filter((g) => g.scopeType === 'team' && g.teamId).map((g) => g.teamId as string)),
   ]
-  const map = new Map<string, string[]>()
-  if (teamIds.length === 0) return map
-
-  const rows = await fetchAllRows(() =>
-    supabase
-      .from('team_members')
-      .select('team_id, user_id')
-      .in('team_id', teamIds)
-      .order('team_id', { ascending: true })
-      .order('user_id', { ascending: true }),
-  )
-
-  for (const row of rows) {
-    const arr = map.get(row.team_id)
-    if (arr) arr.push(row.user_id)
-    else map.set(row.team_id, [row.user_id])
-  }
-  for (const teamId of teamIds) if (!map.has(teamId)) map.set(teamId, [])
-  return map
+  return resolveTeamMemberIdsWithClient(supabase, teamIds)
 }
 
 /** Um evento datado que conta para a métrica: `value` é a receita (revenue_won) ou 1. */

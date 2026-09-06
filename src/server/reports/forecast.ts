@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import type { ReportFilters } from '@/lib/reports/shared'
 import { fetchAllRows } from '@/server/reports/pagination'
+import { fetchOwnerNames } from '@/server/reports/owner-names'
 import {
   computeForecast,
   type ForecastDealRow,
@@ -77,30 +78,6 @@ function scopedDeals(
   if (filters.pipelineId) query = query.eq('pipeline_id', filters.pipelineId)
   if (filters.ownerIds) query = query.in('owner_id', filters.ownerIds)
   return query
-}
-
-export async function fetchOwnerNames(
-  supabase: SupabaseClient<Database>,
-  filters: ReportFilters,
-  organizationId: string,
-): Promise<Record<string, string>> {
-  const data = await fetchAllRows(() => {
-    let query = supabase
-      .from('memberships')
-      .select('user_id, profiles(full_name, email)')
-      .eq('organization_id', organizationId)
-      .order('id', { ascending: true })
-    if (filters.ownerIds) query = query.in('user_id', filters.ownerIds)
-    return query
-  })
-
-  const names: Record<string, string> = {}
-  for (const row of data) {
-    const profile = row.profiles as { full_name: string | null; email: string | null } | null
-    const label = profile?.full_name ?? profile?.email
-    if (label) names[row.user_id] = label
-  }
-  return names
 }
 
 export async function getForecastReportWithClient(

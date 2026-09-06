@@ -3,7 +3,8 @@ import { describe, it, expect } from 'vitest'
 import type { Database } from '@/types/database.types'
 import { createOrganizationWithClient } from '@/server/organizations'
 import { resolveReportFilters } from '@/server/reports/filters'
-import { getForecastReportWithClient, fetchOwnerNames } from '@/server/reports/forecast'
+import { getForecastReportWithClient } from '@/server/reports/forecast'
+import { fetchOwnerNames } from '@/server/reports/owner-names'
 
 import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
 const admin = adminClient()

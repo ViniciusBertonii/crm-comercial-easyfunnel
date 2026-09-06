@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { listTeamsWithClient } from '@/server/teams'
-import { resolveViewerMembership } from '@/server/reports/viewer'
+import { resolveViewerMembership, listOrgSellersWithClient } from '@/server/reports/viewer'
 import { listFavoriteEntityIdsWithClient } from '@/server/favorites'
 import { isOrgWideReportRole } from '@/lib/reports/shared'
 import { ReportFilters } from '@/components/reports/report-filters'
@@ -23,11 +23,8 @@ export default async function ReportsLayout({ children }: { children: React.Reac
   let pipelines: Option[] = []
 
   if (orgWide) {
-    const [{ data: memberRows }, teamList, { data: pipelineRows }] = await Promise.all([
-      supabase
-        .from('memberships')
-        .select('user_id, profiles(full_name, email)')
-        .eq('organization_id', organizationId),
+    const [memberOptions, teamList, { data: pipelineRows }] = await Promise.all([
+      listOrgSellersWithClient(supabase, organizationId),
       listTeamsWithClient(supabase, organizationId),
       supabase
         .from('pipelines')
@@ -36,10 +33,7 @@ export default async function ReportsLayout({ children }: { children: React.Reac
         .order('created_at'),
     ])
 
-    sellers = (memberRows ?? []).map((m) => {
-      const profile = m.profiles as { full_name: string | null; email: string | null } | null
-      return { id: m.user_id, name: profile?.full_name ?? profile?.email ?? 'Sem nome' }
-    })
+    sellers = memberOptions
     teams = teamList.map((t) => ({ id: t.id, name: t.name }))
     pipelines = (pipelineRows ?? []).map((p) => ({ id: p.id, name: p.name }))
   }

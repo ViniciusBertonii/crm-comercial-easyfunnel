@@ -7,6 +7,7 @@ import {
   type LossesResult,
 } from '@/lib/reports/losses'
 import { fetchAllRows } from '@/server/reports/pagination'
+import { fetchOwnerNames } from '@/server/reports/owner-names'
 
 /**
  * Carga server-side do relatório de motivos de perda (Fase 7 — Task 29 / §47).
@@ -91,30 +92,6 @@ async function fetchReasonLabels(
   const labels: Record<string, string> = {}
   for (const row of data) labels[row.id] = row.label
   return labels
-}
-
-async function fetchOwnerNames(
-  supabase: SupabaseClient<Database>,
-  filters: ReportFilters,
-  organizationId: string,
-): Promise<Record<string, string>> {
-  const data = await fetchAllRows(() => {
-    let query = supabase
-      .from('memberships')
-      .select('user_id, profiles(full_name, email)')
-      .eq('organization_id', organizationId)
-      .order('id', { ascending: true })
-    if (filters.ownerIds) query = query.in('user_id', filters.ownerIds)
-    return query
-  })
-
-  const names: Record<string, string> = {}
-  for (const row of data) {
-    const profile = row.profiles as { full_name: string | null; email: string | null } | null
-    const label = profile?.full_name ?? profile?.email
-    if (label) names[row.user_id] = label
-  }
-  return names
 }
 
 async function fetchStageHistory(
