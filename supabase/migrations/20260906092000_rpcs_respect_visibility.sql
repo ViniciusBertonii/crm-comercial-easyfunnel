@@ -1,6 +1,9 @@
--- As 4 unicas funcoes SECURITY DEFINER com grant a `authenticated` -- ou seja, chamaveis direto pela
--- API do Supabase, contornando as policies. Todas compartilhavam o mesmo bloco de autorizacao
--- org-level (`exists (select 1 from memberships ...)`), cego a visibilidade por papel de §39.
+-- As 4 unicas funcoes SECURITY DEFINER alcancaveis por `authenticated` que operam sobre
+-- registros com owner_id. Existem outras RPCs com grant a authenticated (accept_invitation,
+-- create_invitation, create_organization, record_visible_to_current_user, user_organization_ids),
+-- mas nenhuma delas age sobre registro de negocio com dono, entao visibilidade por papel nao se
+-- aplica a elas. Estas 4 compartilhavam o mesmo bloco de autorizacao org-level
+-- (`exists (select 1 from memberships ...)`), cego a visibilidade por papel de §39.
 -- Cada uma abaixo e recriada com o corpo atual intacto, trocando SO esse bloco pela funcao de
 -- visibilidade. As mensagens de excecao existentes seguem corretas e nao mudam.
 --
