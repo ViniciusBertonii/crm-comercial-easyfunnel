@@ -3,19 +3,18 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ConversationList, type ConversationListEntry } from '@/components/conversations/conversation-list'
-import { NewConversationDialog, type NewConversationSubject } from '@/components/conversations/new-conversation-dialog'
-import { createConversation } from '@/server/conversations.actions'
+import { NewConversationDialog } from '@/components/conversations/new-conversation-dialog'
+import { createConversation, searchInboxSubjects } from '@/server/conversations.actions'
 import type { InboxRole } from '@/lib/conversations'
 
 export function ConversationsShell({
-  organizationId, conversations, nextCursor, role, currentUserId, subjects,
+  organizationId, conversations, nextCursor, role, currentUserId,
 }: {
   organizationId: string
   conversations: ConversationListEntry[]
   nextCursor: string | null
   role: InboxRole
   currentUserId: string
-  subjects: NewConversationSubject[]
 }) {
   const router = useRouter()
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -28,7 +27,8 @@ export function ConversationsShell({
         onNewConversation={() => setDialogOpen(true)}
       />
       <NewConversationDialog
-        open={dialogOpen} onOpenChange={setDialogOpen} subjects={subjects}
+        open={dialogOpen} onOpenChange={setDialogOpen}
+        onSearch={(query) => searchInboxSubjects(organizationId, query)}
         onCreate={async (input) => {
           const result = await createConversation(organizationId, input)
           if (!result.ok) return { ok: false as const, message: result.message }

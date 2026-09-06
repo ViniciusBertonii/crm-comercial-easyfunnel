@@ -1,32 +1,73 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { CHANNEL_ORDER, CHANNEL_LABELS, type ConversationChannel } from '@/lib/conversations'
 
 export type NewConversationSubject = { type: 'lead' | 'contact'; id: string; name: string }
 
+export type InboxSubjectSearchResult = { id: string; name: string; kind: 'contact' | 'lead' }
+
+const SEARCH_DEBOUNCE_MS = 300
+
 export function NewConversationDialog({
-  open, onOpenChange, subjects, onCreate,
+  open, onOpenChange, onSearch, onCreate,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  subjects: NewConversationSubject[]
+  onSearch: (
+    query: string,
+  ) => Promise<{ ok: true; data: InboxSubjectSearchResult[] } | { ok: false; message: string }>
   onCreate: (input: {
     subjectType: 'lead' | 'contact'; subjectId: string; channel: ConversationChannel
   }) => Promise<{ ok: true; id: string } | { ok: false; message: string }>
 }) {
-  const [subjectKey, setSubjectKey] = useState('')
+  const [term, setTerm] = useState('')
+  const [results, setResults] = useState<InboxSubjectSearchResult[]>([])
+  const [selected, setSelected] = useState<NewConversationSubject | null>(null)
   const [channel, setChannel] = useState<ConversationChannel>('whatsapp')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
+  // Busca sob demanda conforme o usuário digita, com debounce — não busca de novo depois que já
+  // escolheu um sujeito (o termo vira só o rótulo exibido no campo).
+  useEffect(() => {
+    if (selected) return
+    const trimmed = term.trim()
+    if (trimmed === '') { setResults([]); return }
+    const timer = setTimeout(() => {
+      onSearch(trimmed).then((result) => {
+        if (result.ok) setResults(result.data)
+      })
+    }, SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [term, selected, onSearch])
+
+  useEffect(() => {
+    if (!open) {
+      setTerm('')
+      setResults([])
+      setSelected(null)
+      setError('')
+    }
+  }, [open])
+
+  function handlePick(result: InboxSubjectSearchResult) {
+    setSelected({ type: result.kind, id: result.id, name: result.name })
+    setTerm(result.name)
+    setResults([])
+  }
+
+  function handleTermChange(value: string) {
+    setTerm(value)
+    if (selected) setSelected(null)
+  }
+
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
-    if (!subjectKey) { setError('Escolha um contato ou lead.'); return }
-    const [type, id] = subjectKey.split(':') as ['lead' | 'contact', string]
+    if (!selected) { setError('Escolha um contato ou lead.'); return }
     setSubmitting(true)
-    const result = await onCreate({ subjectType: type, subjectId: id, channel })
+    const result = await onCreate({ subjectType: selected.type, subjectId: selected.id, channel })
     setSubmitting(false)
     if (!result.ok) { setError(result.message); return }
     setError('')
@@ -38,19 +79,29 @@ export function NewConversationDialog({
       <DialogContent>
         <DialogHeader><DialogTitle>Nova conversa</DialogTitle></DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
-          <div>
+          <div className="relative">
             <label htmlFor="nc-subject" className="block text-xs text-gray-500">Contato ou lead</label>
-            <select
-              id="nc-subject" value={subjectKey} onChange={(e) => setSubjectKey(e.target.value)}
+            <input
+              id="nc-subject" type="text" value={term} autoComplete="off"
+              onChange={(e) => handleTermChange(e.target.value)}
+              placeholder="Digite para buscar…"
               className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
-            >
-              <option value="">Selecione…</option>
-              {subjects.map((s) => (
-                <option key={`${s.type}:${s.id}`} value={`${s.type}:${s.id}`}>
-                  {s.name} {s.type === 'lead' ? '(lead)' : ''}
-                </option>
-              ))}
-            </select>
+            />
+            {!selected && results.length > 0 && (
+              <ul className="absolute z-10 mt-1 w-full rounded-md border border-gray-200 bg-white text-sm shadow-sm">
+                {results.map((r) => (
+                  <li key={`${r.kind}:${r.id}`}>
+                    <button
+                      type="button"
+                      onClick={() => handlePick(r)}
+                      className="block w-full px-2 py-1.5 text-left hover:bg-gray-50"
+                    >
+                      {r.name} {r.kind === 'lead' ? '(lead)' : ''}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <div>
             <label htmlFor="nc-channel" className="block text-xs text-gray-500">Canal</label>

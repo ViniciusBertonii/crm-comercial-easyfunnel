@@ -2,7 +2,6 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import type { ConversationChannel, ConversationStatus } from '@/lib/conversations'
 import type { ConversationListEntry } from '@/components/conversations/conversation-list'
-import type { NewConversationSubject } from '@/components/conversations/new-conversation-dialog'
 import type { ThreadMessage } from '@/components/conversations/conversation-thread'
 import type { SidePanelData } from '@/components/conversations/conversation-side-panel'
 
@@ -279,18 +278,53 @@ export async function listConversationsForInboxWithClient(
   return { entries, nextCursor }
 }
 
+const SUBJECT_SEARCH_LIMIT = 20
+
+export type InboxSubject = {
+  id: string
+  name: string
+  kind: 'contact' | 'lead'
+}
+
 export async function listInboxSubjectsWithClient(
   supabase: SupabaseClient<Database>,
   organizationId: string,
-): Promise<NewConversationSubject[]> {
-  const [{ data: contacts }, { data: leads }] = await Promise.all([
-    supabase.from('contacts').select('id, name').eq('organization_id', organizationId).order('name'),
-    supabase.from('leads').select('id, name').eq('organization_id', organizationId).order('name'),
+  query: string,
+  limit: number = SUBJECT_SEARCH_LIMIT,
+): Promise<InboxSubject[]> {
+  const term = query.trim()
+  // Termo vazio devolve nada — é exatamente o ponto da task: antes, este caminho carregava todos
+  // os contatos e leads da organização a cada navegação em /conversations/*.
+  if (term === '') return []
+
+  // `%` e `_` são curingas de LIKE e `,` quebra a sintaxe de filtro do PostgREST. Este projeto já
+  // tem tests/integration/filter-or-escaping.test.ts cobrindo essa classe de bug.
+  const escaped = term.replace(/[%_,]/g, (c) => `\\${c}`)
+  const pattern = `%${escaped}%`
+
+  const [contacts, leads] = await Promise.all([
+    supabase
+      .from('contacts')
+      .select('id, name')
+      .eq('organization_id', organizationId)
+      .ilike('name', pattern)
+      .order('name')
+      .limit(limit),
+    supabase
+      .from('leads')
+      .select('id, name')
+      .eq('organization_id', organizationId)
+      .ilike('name', pattern)
+      .order('name')
+      .limit(limit),
   ])
+
+  if (contacts.error || leads.error) throw new Error('Não foi possível buscar contatos e leads.')
+
   return [
-    ...(contacts ?? []).map((c) => ({ type: 'contact' as const, id: c.id, name: c.name })),
-    ...(leads ?? []).map((l) => ({ type: 'lead' as const, id: l.id, name: l.name })),
-  ]
+    ...(contacts.data ?? []).map((c) => ({ id: c.id, name: c.name, kind: 'contact' as const })),
+    ...(leads.data ?? []).map((l) => ({ id: l.id, name: l.name, kind: 'lead' as const })),
+  ].slice(0, limit)
 }
 
 export async function getConversationThreadWithClient(

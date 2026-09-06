@@ -1,7 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import {
-  listConversationsForInboxWithClient, listInboxSubjectsWithClient,
-} from '@/server/conversations'
+import { listConversationsForInboxWithClient } from '@/server/conversations'
 import { ConversationsShell } from './conversations-shell'
 
 export default async function ConversationsLayout({ children }: { children: React.ReactNode }) {
@@ -13,10 +11,7 @@ export default async function ConversationsLayout({ children }: { children: Reac
     .eq('user_id', user!.id).order('created_at').limit(1).maybeSingle()
   const organizationId = membership!.organization_id
 
-  const [{ entries: conversations, nextCursor }, subjects] = await Promise.all([
-    listConversationsForInboxWithClient(supabase, organizationId),
-    listInboxSubjectsWithClient(supabase, organizationId),
-  ])
+  const { entries: conversations, nextCursor } = await listConversationsForInboxWithClient(supabase, organizationId)
 
   return (
     // A `<main>` do layout do grupo (app) já é `flex-1 overflow-y-auto p-6` — h-full aqui
@@ -30,7 +25,6 @@ export default async function ConversationsLayout({ children }: { children: Reac
         nextCursor={nextCursor}
         role={membership!.role}
         currentUserId={user!.id}
-        subjects={subjects}
       />
       <div className="overflow-hidden">{children}</div>
     </div>

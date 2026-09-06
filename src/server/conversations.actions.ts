@@ -4,8 +4,8 @@ import { createClient } from '@/lib/supabase/server'
 import {
   createConversationWithClient, assignConversationWithClient, setConversationStatusWithClient,
   sendMessageWithClient, logInboundMessageWithClient, markConversationReadWithClient,
-  listConversationsForInboxWithClient,
-  type ConversationRow, type MessageRow, type InboxPage,
+  listConversationsForInboxWithClient, listInboxSubjectsWithClient,
+  type ConversationRow, type MessageRow, type InboxPage, type InboxSubject,
 } from './conversations'
 import type { ConversationChannel, ConversationStatus } from '@/lib/conversations'
 import type { ActionResult } from './action-result'
@@ -81,6 +81,18 @@ export async function listMoreConversations(
   try {
     const supabase = await createClient()
     const data = await listConversationsForInboxWithClient(supabase, organizationId, { before })
+    return { ok: true, data }
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : 'Erro desconhecido.' }
+  }
+}
+
+export async function searchInboxSubjects(
+  organizationId: string, query: string,
+): Promise<ActionResult<InboxSubject[]>> {
+  try {
+    const supabase = await createClient()
+    const data = await listInboxSubjectsWithClient(supabase, organizationId, query)
     return { ok: true, data }
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : 'Erro desconhecido.' }
