@@ -30,14 +30,29 @@
 --   lida na subquery (por isso o Filter do baseline mostrava a funcao chamada DUAS
 --   vezes). Medido junto com a alavanca 1: 234.0 ms -> 119.4 ms, buffers 9594 -> 5172
 --   (Filter passa a ter uma unica chamada da funcao).
---   Seguranca: verificado nesta task que a alavanca 2 nao afrouxa isolamento --
---   deals_select_org continua sendo aplicada pelo Postgres a qualquer leitura de
---   `deals`, inclusive dentro desta subquery, entao um vendedor com scope='own'
---   continua sem enxergar deals/historico alheio. Validado empiricamente pela
---   suite tests/integration/satellite-visibility.test.ts (e outros testes de
---   deal_stage_history/relatorios) apos aplicar esta migration.
+--   Seguranca: a alavanca 2 nao afrouxa isolamento porque deals_select_org continua
+--   sendo aplicada pelo Postgres a qualquer leitura de `deals`, inclusive dentro desta
+--   subquery -- entao um vendedor com scope='own' continua sem enxergar deals/historico
+--   alheio. Essa conclusao foi validada por inspecao do plano de execucao (deals_select_org
+--   injetada no subplano) e por inferencia estrutural, NAO por um teste automatizado
+--   dedicado a esse cenario -- a suite satellite-visibility.test.ts nao cobria
+--   deal_stage_history na revisao original desta migration, e os testes existentes de
+--   deal_stage_history so cobriam isolamento cross-org, nao scope='own' intra-org. O teste
+--   que fecha essa lacuna foi adicionado em tests/integration/satellite-visibility.test.ts
+--   ("deal_stage_history com scope=own: vendedor le o proprio historico, nao o do colega").
 --
--- Resultado combinado: 732.8 ms -> 119.4 ms (~6,1x), buffers 34388 -> 5172 (~6,6x).
+--   ATENCAO -- ACOPLAMENTO IMPLICITO E LOAD-BEARING: apos a alavanca 2, a visibilidade por
+--   papel (role_visibility_settings) de deal_stage_history depende INTEIRAMENTE de
+--   deals_select_org continuar aplicando record_visible_to_current_user. Se essa policy for
+--   "otimizada" no futuro trocando o predicado de visibilidade por so organization_id (a
+--   mesma alavanca 1 documentada aqui, aplicada a deals em vez de a deal_stage_history),
+--   deal_stage_history perde a visibilidade por papel em silencio, com a suite existente
+--   ainda verde -- so o teste de scope='own' citado acima pegaria isso. Qualquer mudanca em
+--   deals_select_org precisa revisar esta policy tambem.
+--
+-- Resultado combinado: 732.8 ms -> ~116 ms (~6,3x), buffers 34388 -> ~5.200 (~6,6x). Debito
+-- residual: o custo continua linear no tamanho da organizacao (a funcao de visibilidade e
+-- chamada uma vez por deal do chamador) -- ver docs/superpowers/notes/2026-09-06-visibility-performance.md.
 
 drop policy "deal_stage_history_select_org" on deal_stage_history;
 
@@ -49,3 +64,11 @@ create policy "deal_stage_history_select_org" on deal_stage_history
         and d.organization_id in (select public.user_organization_ids())
     )
   );
+
+-- Achado 5 (fix round 1, fora do escopo original de performance): backfill_deal_stage_history
+-- eh SECURITY DEFINER, escreve cross-tenant em deal_stage_history, e tinha EXECUTE concedido a
+-- anon (herdado de public no momento da criacao em 20260902042635) -- exposta a requisicoes nao
+-- autenticadas. Nao vaza leitura (retorna void), mas eh a mesma classe de erro corrigida na
+-- Fase 6 para automation_reassign. service_role mantem EXECUTE (eh quem chama a funcao).
+revoke execute on function public.backfill_deal_stage_history(uuid) from anon;
+revoke execute on function public.backfill_deal_stage_history(uuid) from public;

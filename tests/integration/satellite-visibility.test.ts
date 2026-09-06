@@ -68,6 +68,83 @@ describe('visibilidade herdada pelas tabelas satélite', () => {
     expect(data).toEqual([{ content: 'nota minha' }])
   }, 30_000)
 
+  it('deal_stage_history com scope=own: vendedor lê o próprio histórico, não o do colega', async () => {
+    // Guarda-corrego contra regressão silenciosa: desde a Task 11b (perf fix), a policy de
+    // deal_stage_history NÃO chama mais record_visible_to_current_user diretamente — ela
+    // depende inteiramente de deals_select_org aplicar essa checagem quando `deals` é lida
+    // dentro do exists (ver supabase/migrations/20260906140000_satellite_visibility_perf.sql).
+    // Se alguém no futuro "otimizar" deals_select_org do mesmo jeito (trocando o predicado de
+    // visibilidade por só organization_id), este teste é o único que pega isso — a suíte de
+    // deal_stage_history existente só cobre isolamento cross-org, não scope='own' intra-org.
+    const admin = adminClient()
+    const owner = await takeIdentity()
+    const vendedor = await takeIdentity()
+    const outro = await takeIdentity()
+
+    const org = await createOrganizationWithClient(owner.client, `SatDSH ${Date.now()}`)
+    await admin.from('memberships').insert([
+      { organization_id: org.id, user_id: vendedor.id, role: 'vendedor' },
+      { organization_id: org.id, user_id: outro.id, role: 'vendedor' },
+    ])
+    await admin
+      .from('role_visibility_settings')
+      .insert({ organization_id: org.id, role: 'vendedor', scope: 'own' })
+
+    const { data: p } = await admin.from('pipelines').insert({ organization_id: org.id, name: 'P' }).select().single()
+    const { data: stage } = await admin
+      .from('pipeline_stages')
+      .insert({ pipeline_id: p!.id, name: 'A', position: 0, stage_type: 'open' })
+      .select()
+      .single()
+    const { data: contacts } = await admin
+      .from('contacts')
+      .insert([
+        { organization_id: org.id, name: 'Meu', owner_id: vendedor.id },
+        { organization_id: org.id, name: 'Alheio', owner_id: outro.id },
+      ])
+      .select()
+    const meuContact = contacts!.find((c) => c.name === 'Meu')!
+    const alheioContact = contacts!.find((c) => c.name === 'Alheio')!
+
+    // Cada insert dispara o trigger que grava a linha inicial em deal_stage_history.
+    const { data: deals } = await admin
+      .from('deals')
+      .insert([
+        {
+          organization_id: org.id,
+          pipeline_id: p!.id,
+          stage_id: stage!.id,
+          title: 'Meu negócio',
+          contact_id: meuContact.id,
+          owner_id: vendedor.id,
+        },
+        {
+          organization_id: org.id,
+          pipeline_id: p!.id,
+          stage_id: stage!.id,
+          title: 'Negócio alheio',
+          contact_id: alheioContact.id,
+          owner_id: outro.id,
+        },
+      ])
+      .select()
+    const meuDeal = deals!.find((d) => d.title === 'Meu negócio')!
+    const alheioDeal = deals!.find((d) => d.title === 'Negócio alheio')!
+
+    const { data: ownHistory } = await vendedor.client
+      .from('deal_stage_history')
+      .select('deal_id')
+      .eq('deal_id', meuDeal.id)
+    expect(ownHistory!.length).toBeGreaterThan(0)
+
+    const { data: otherHistory, error } = await vendedor.client
+      .from('deal_stage_history')
+      .select('deal_id')
+      .eq('deal_id', alheioDeal.id)
+    expect(error).toBeNull()
+    expect(otherHistory).toEqual([])
+  }, 30_000)
+
   it('activity_log, conversations e messages seguem org-wide por decisão de design', async () => {
     const admin = adminClient()
     const owner = await takeIdentity()

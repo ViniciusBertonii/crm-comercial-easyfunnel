@@ -202,10 +202,15 @@ Duas alavancas testadas em transação revertida, isoladas e depois juntas:
 |---|---|---|---|
 | baseline (policy da Task 9) | Seq Scan completo em `deals`, função avaliada 2x/linha | 34.388 | 732,8 ms |
 | + alavanca 1 (`d.organization_id in (select user_organization_ids())`) | Nested Loop + Index Scan em `deals_organization_id_idx`, função ainda 2x/linha | 9.594 | 234,0 ms |
-| + alavanca 2 (remove a chamada explícita a `record_visible_to_current_user`) | mesmo Nested Loop, função 1x/linha | 5.172–5.212 | 115,7–119,4 ms |
+| + alavanca 2 (remove a chamada explícita a `record_visible_to_current_user`) | mesmo Nested Loop, função 1x/linha | ~5.170–5.210 | 103,5 ms (quente) – 228,2 ms (frio) |
 
-Resultado combinado: **732,8 ms → ~116 ms (~6,3x), buffers 34.388 → ~5.200
-(~6,6x)**.
+Resultado combinado: **732,8 ms → ~104–228 ms (~3,2x a ~7,1x, dependendo de
+cache), buffers 34.388 → ~5.200 (~6,6x)**. Números de tempo quente/frio
+(103,5 ms / 228,2 ms) medidos pelo revisor do fix round 1 — variância ~2x
+maior do que a faixa de 115,7–119,4 ms registrada na medição original desta
+task, o que por si só é um sinal de que o tempo de parede é ruidoso nesse
+ambiente e os buffers (métrica estável entre execuções) são a evidência
+mais confiável de quanto a correção economiza.
 
 **Correção do follow-up sugerido nesta nota:** o veredito acima, escrito
 antes da Task 11b, sugere como follow-up "adicionar `d.organization_id =
@@ -216,18 +221,36 @@ hash-subplan cross-tenant (753 ms, `Seq Scan` intacto). A correção real é a
 alavanca 1 acima (predicado constante avaliado uma vez por statement via
 `user_organization_ids()`), não uma segunda condição correlacionada.
 
-**Alavanca 2 e isolamento:** removida a chamada explícita a
-`record_visible_to_current_user` de dentro do `exists`, a visibilidade
-continua garantida porque `deals_select_org` já aplica exatamente esse
-predicado a qualquer leitura de `deals`, inclusive dentro desta subquery —
-o Postgres não deixa de aplicar RLS a uma tabela só porque ela é lida numa
-subconsulta de outra policy. Validado empiricamente, não só por inferência:
-`tests/integration/satellite-visibility.test.ts` (mais
-`deal-stage-history.test.ts`, `reports-funnel.test.ts`,
-`reports-pipeline.test.ts`, `reports-losses.test.ts`,
-`deal-stage-history-backfill.test.ts`) — 13 testes, todos verdes — passaram
-com a policy final aplicada, incluindo o cenário de vendedor com
-`scope='own'` não enxergando histórico de negócio alheio.
+**Alavanca 2 e isolamento — correção (fix round 1):** a afirmação original
+desta nota, de que a segurança da alavanca 2 tinha sido "validada
+empiricamente, não só por inferência" pelos 13 testes daquela primeira
+rodada, **estava errada** e foi corrigida aqui. Nenhum daqueles 13 testes
+cobria o cenário que importa: os 3 testes de
+`satellite-visibility.test.ts` (na versão original) cobriam
+`calendar_events`, `notes` e `activity_log`/`conversations`/`messages` —
+nenhum tocava `deal_stage_history`; os 3 testes de relatório
+(`reports-funnel`, `reports-pipeline`, `reports-losses`) não configuram
+`role_visibility_settings`; e o único teste de isolamento em
+`deal_stage_history` (`deal-stage-history.test.ts:54`) cobre isolamento
+**cross-org**, não `scope='own'` **intra-org**. A suíte teria passado
+igual se a alavanca 2 tivesse afrouxado a visibilidade por papel — a
+segurança dela só estava, de fato, apoiada em inspeção do plano de
+execução (`deals_select_org` sendo injetada no subplano da subquery) e em
+inferência estrutural sobre como o Postgres aplica RLS a tabelas lidas
+dentro de outra policy.
+
+Esse buraco foi fechado no fix round 1: um teste novo,
+`deal_stage_history com scope=own: vendedor lê o próprio histórico, não o
+do colega`, foi adicionado a `tests/integration/satellite-visibility.test.ts`
+— dois negócios de donos diferentes na mesma organização, vendedor com
+`scope='own'` lê o próprio e não lê o do colega. Ele passou (ver seção de
+resultados do fix round 1 no relatório da task). A migration
+`20260906140000_satellite_visibility_perf.sql` também passou a documentar
+explicitamente que a visibilidade por papel de `deal_stage_history` agora
+depende inteiramente de `deals_select_org` continuar aplicando
+`record_visible_to_current_user` — um acoplamento implícito que uma
+otimização futura de `deals_select_org` poderia quebrar em silêncio sem
+esse teste.
 
 **`notes`, reavaliada pela mesma lente:** a policy de `notes` tem a mesma
 forma estrutural que a de `deal_stage_history` tinha antes da correção —
@@ -245,15 +268,45 @@ real, e criar uma correção especulativa sem medição contraria o método
 desta task. Fica registrado como candidato de follow-up para quando houver
 volume real ou dado sintético de carga em `notes`.
 
+## Débito residual (fix round 1): o que a correção não resolve
+
+A correção da Task 11b comprou uma **mudança de classe de escalabilidade**,
+não uma solução definitiva. Antes: o custo crescia com o tamanho da tabela
+`deals` da **plataforma inteira** (cross-tenant). Depois: o custo cresce
+com o tamanho da **organização do chamador**. Isso é uma melhoria real —
+protege contra o cenário mais perigoso em produção, que é o custo por
+requisição aumentar conforme outros clientes crescem — mas não elimina o
+custo, só o torna proporcional ao que é razoável.
+
+Evidência de que ainda sobra custo: ~104–228 ms para 2.200 linhas continua
+lento em termos absolutos, e o plano pós-fix mostra que **5.019 dos 5.212
+buffers** (>96%) são gastos dentro do `Index Scan using
+deals_organization_id_idx`, executando o `Filter:
+record_visible_to_current_user(...)` uma vez por deal da organização — ou
+seja, o custo é **linear no número de deals do chamador**. Uma organização
+com 20.000 deals pagaria ~10x o custo medido aqui, mesmo com a correção
+aplicada.
+
+A alavanca que resta, fora do escopo desta task, é baratear a própria
+`record_visible_to_current_user` — hoje ela faz até 4 subconsultas por
+chamada (`memberships`, `role_visibility_settings`, `team_members` x2,
+`teams`). Candidatos possíveis para um follow-up futuro: cachear o
+resultado por `(organization_id, owner_id)` dentro da transação, reduzir o
+número de subconsultas, ou materializar `role_visibility_settings` /
+`team_members` de forma mais barata de consultar. Nenhum desses foi
+testado nesta task.
+
 ## O que faltaria para uma medição conclusiva
 
 - Volume real de `notes` e `calendar_events` em uma única organização (a
   demo tem 0 em ambas; nenhuma organização de teste no banco passa de
   2/4 linhas respectivamente) — sem isso, qualquer número para essas
   tabelas é ruído de milissegundos, não sinal.
-  - `pg_stat_statements` habilitado, para medir custo agregado real em
+- `pg_stat_statements` habilitado, para medir custo agregado real em
   produção ao longo do tempo, em vez de uma amostra de `explain analyze`.
-  - Se o follow-up de `deal_stage_history` for endereçado, medir de novo
-  com o mesmo método (dentro de transação, `set local role authenticated`
-  + claims) para confirmar que a mudança de fato altera o plano e não só
-  desloca o custo.
+- O follow-up de `notes` (mesma forma estrutural, sem volume para medir) e
+  o débito residual de `deal_stage_history` (custo linear na organização,
+  descrito acima) seguem em aberto — medir de novo com o mesmo método
+  (dentro de transação, `set local role authenticated` + claims) se algum
+  dos dois for endereçado no futuro, para confirmar que a mudança de fato
+  altera o plano e não só desloca o custo.
