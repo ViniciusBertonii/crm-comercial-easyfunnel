@@ -128,3 +128,28 @@ Depois, aplique `20260902110500_automation_cron_vault_secret.sql` (via MCP
 `apply_migration`), se ainda não tiver sido aplicada. O secret vive só no
 Vault — não existe (nem nunca precisa existir) um
 `app.settings.automation_tick_secret` legível em texto plano.
+
+### Antes do primeiro deploy em produção: revisar o rate limit de Auth
+
+Durante o desenvolvimento, o rate limit de autenticação do Supabase
+(`/auth/v1/token`, endpoint usado por `signInWithPassword`) precisou ser
+**elevado** no dashboard do projeto para viabilizar a suíte de testes de
+integração, que autentica dezenas de usuários reais a cada rodada. Esse
+limite elevado não deve chegar a produção — antes do primeiro deploy real:
+
+- **Baixe o rate limit de Auth de volta a um valor apertado** (o padrão do
+  Supabase, ou mais restritivo, conforme o volume de login esperado). Um
+  limite elevado em produção facilita força bruta contra credenciais de
+  clientes reais.
+- **Idealmente, use um projeto Supabase separado para os testes**, distinto
+  do projeto de produção — assim o limite de produção pode ficar restritivo
+  sem nunca voltar a estourar a suíte local/CI (ver seção de testes acima
+  para o contexto de por que a suíte atual roda contra o projeto na nuvem
+  em vez de um Postgres local).
+- **Ative a proteção contra senha vazada** (leaked password protection) nas
+  configurações de Auth do dashboard, que hoje pode estar desligada por não
+  ter sido necessária em desenvolvimento.
+- **Ative MFA** (multi-factor authentication) para os usuários da
+  organização, especialmente para papéis administrativos — não é algo que
+  o desenvolvimento local exercita, mas é esperado num SaaS multi-tenant em
+  produção.
