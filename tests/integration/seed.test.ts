@@ -23,9 +23,27 @@ describe('runSeed', () => {
 
     const { data: stages } = await admin
       .from('pipeline_stages')
-      .select('id')
+      .select('name, stage_type')
       .eq('pipeline_id', pipelines!.find((p) => p.name === 'Vendas')!.id)
     expect(stages!.length).toEqual(8)
+    // Nomes das etapas, não só a contagem: um seed que criasse 8 etapas com
+    // rótulos errados (mas na quantidade certa) não seria pego só pelo length.
+    expect(new Set(stages!.map((s) => s.name))).toEqual(
+      new Set([
+        'Novo Lead',
+        'Contato realizado',
+        'Qualificado',
+        'Reunião agendada',
+        'Proposta enviada',
+        'Negociação',
+        'Fechado ganho',
+        'Fechado perdido',
+      ]),
+    )
+    // Mapeamento de stage_type nas etapas terminais — um off-by-one em
+    // STAGE_TYPE_BY_INDEX trocaria won/lost sem afetar a contagem de etapas.
+    expect(stages!.find((s) => s.name === 'Fechado ganho')!.stage_type).toBe('won')
+    expect(stages!.find((s) => s.name === 'Fechado perdido')!.stage_type).toBe('lost')
 
     const { data: members } = await admin
       .from('memberships')
@@ -33,6 +51,23 @@ describe('runSeed', () => {
       .eq('organization_id', result.organizationId)
     expect(members!.length).toBeGreaterThanOrEqual(5)
     expect(new Set(members!.map((m) => m.role))).toEqual(new Set(['admin', 'gestor', 'vendedor']))
+
+    // As 3 automações de demo existem, com o trigger_type esperado cada. Verificação
+    // por nome (não por length exato do array): o projeto Supabase é compartilhado e
+    // pode acumular automações de outros testes/manuais na mesma org demo — o que
+    // importa aqui é que o runSeed não deixe de criar nenhuma das 3, nem troque o
+    // trigger_type de alguma.
+    const { data: automations } = await admin
+      .from('automations')
+      .select('name, trigger_type')
+      .eq('organization_id', result.organizationId)
+    expect(automations!.length).toBeGreaterThanOrEqual(3)
+    const triggerTypeByName = new Map(automations!.map((a) => [a.name, a.trigger_type]))
+    expect(triggerTypeByName.get('Lead novo → tarefa de contato + alerta')).toBe('lead_created')
+    expect(triggerTypeByName.get('Negócio parado 7 dias → redistribui ou marca pra reativar')).toBe(
+      'deal_idle',
+    )
+    expect(triggerTypeByName.get('Negócio ganho → onboarding')).toBe('deal_won')
   }, 60_000)
 
   it('e idempotente: rodar duas vezes nao duplica a organizacao', async () => {
