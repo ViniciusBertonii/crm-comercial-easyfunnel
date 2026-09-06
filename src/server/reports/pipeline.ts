@@ -76,7 +76,8 @@ export async function getPipelineReportWithClient(
       .from('pipeline_stages')
       .select('id, name, position, stage_type')
       .eq('pipeline_id', pipelineId)
-      .order('position', { ascending: true }),
+      .order('position', { ascending: true })
+      .order('id', { ascending: true }),
   )
 
   // Passa TODAS as etapas — `computePipeline` filtra para `open` sozinho.

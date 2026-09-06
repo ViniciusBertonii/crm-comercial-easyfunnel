@@ -76,7 +76,8 @@ export async function getFunnelReportWithClient(
       .from('pipeline_stages')
       .select('id, name, position, stage_type')
       .eq('pipeline_id', pipelineId)
-      .order('position', { ascending: true }),
+      .order('position', { ascending: true })
+      .order('id', { ascending: true }),
   )
 
   const stages: FunnelStageRow[] = stageRows

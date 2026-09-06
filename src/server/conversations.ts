@@ -4,6 +4,7 @@ import type { ConversationChannel, ConversationStatus } from '@/lib/conversation
 import type { ConversationListEntry } from '@/components/conversations/conversation-list'
 import type { ThreadMessage } from '@/components/conversations/conversation-thread'
 import type { SidePanelData } from '@/components/conversations/conversation-side-panel'
+import { fetchAllRows } from '@/server/reports/pagination'
 
 export type ConversationRow = Database['public']['Tables']['conversations']['Row']
 export type MessageRow = Database['public']['Tables']['messages']['Row']
@@ -382,7 +383,7 @@ export async function getConversationThreadWithClient(
     { data: messagesRaw },
     { data: dealRows },
     { data: taskRows },
-    { data: memberRows },
+    memberRows,
   ] = await Promise.all([
     supabase
       .from('messages')
@@ -397,7 +398,13 @@ export async function getConversationThreadWithClient(
       .select('id, title')
       .eq(isContact ? 'contact_id' : 'lead_id', subjectId)
       .eq('status', 'pending'),
-    supabase.from('memberships').select('user_id, profiles(id, full_name, email)').eq('organization_id', organizationId),
+    fetchAllRows(() =>
+      supabase
+        .from('memberships')
+        .select('user_id, profiles(id, full_name, email)')
+        .eq('organization_id', organizationId)
+        .order('id', { ascending: true }),
+    ),
   ])
 
   const messages: ThreadMessage[] = (messagesRaw ?? []).map((m) => {
