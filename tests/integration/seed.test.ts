@@ -182,6 +182,21 @@ describe('runSeed', () => {
     expect(count ?? 0).toBeGreaterThanOrEqual(Number(goal!.target_value))
   })
 
+  it('semeia mensagens com sent_at estritamente crescente por conversa', async () => {
+    const admin = adminClient()
+    const result = await runSeed(admin)
+
+    const { data: convs } = await admin
+      .from('conversations').select('id').eq('organization_id', result.organizationId)
+
+    for (const conv of convs!) {
+      const { data: msgs } = await admin
+        .from('messages').select('sent_at').eq('conversation_id', conv.id).order('sent_at')
+      const times = msgs!.map((m) => new Date(m.sent_at).getTime())
+      expect(new Set(times).size).toEqual(times.length) // nenhum empate
+    }
+  }, 60_000)
+
   it('e idempotente tambem para as entidades da Fase 7: rodar de novo nao duplica equipes, metas nem negocios historicos', async () => {
     const before = await runSeed(admin)
     const organizationId = before.organizationId

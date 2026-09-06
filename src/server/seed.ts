@@ -265,14 +265,19 @@ export async function runSeed(admin: SupabaseClient<Database>) {
     }).select().single()
     if (conversationError) throw conversationError
 
-    for (const m of conv.messages) {
+    // Um offset incremental por mensagem (não só `daysAgo`) garante `sent_at` estritamente
+    // crescente dentro da conversa mesmo quando várias mensagens do plano compartilham o mesmo
+    // `daysAgo` — sem isso a ordem da thread não é determinística (empates resolvidos só pela
+    // ordem física de retorno da query). O incremento (1 min) é pequeno o bastante pra nunca
+    // inverter a ordem entre grupos de `daysAgo` diferentes.
+    for (const [index, m] of conv.messages.entries()) {
       const { error: messageError } = await admin.from('messages').insert({
         organization_id: organization.id,
         conversation_id: createdConversation!.id,
         direction: m.direction,
         body: m.body,
         author_id: m.author_id,
-        sent_at: new Date(now - m.daysAgo * dayMs).toISOString(),
+        sent_at: new Date(now - m.daysAgo * dayMs + index * 60_000).toISOString(),
       })
       if (messageError) throw messageError
     }
@@ -653,5 +658,43 @@ async function ensureFase7Demo(admin: SupabaseClient<Database>, organizationId: 
       team_id: g.teamId ?? null, user_id: g.userId ?? null, created_by: carla,
     })
     if (goalError) throw goalError
+  }
+
+  await healDuplicateMessageTimestamps(admin, organizationId)
+}
+
+/**
+ * Auto-cura de rodadas antigas do seed (antes deste fix), no mesmo padrão que a Task 31 da
+ * Fase 7 usou para `stage_entered_at`: conversas já semeadas podem ter mensagens com `sent_at`
+ * empatado (mesmo `daysAgo` para várias mensagens do plano), deixando a ordem da thread
+ * não-determinística. Corrige, por conversa, atribuindo um offset incremental a partir da
+ * ordem real de inserção (`created_at`, que o insert original carimbou com `now()` e por isso
+ * reflete a ordem verdadeira mesmo quando `sent_at` está empatado).
+ */
+async function healDuplicateMessageTimestamps(admin: SupabaseClient<Database>, organizationId: string) {
+  const { data: conversations, error: conversationsError } = await admin
+    .from('conversations').select('id').eq('organization_id', organizationId)
+  if (conversationsError) throw conversationsError
+
+  for (const conversation of conversations ?? []) {
+    const { data: messages, error: messagesError } = await admin
+      .from('messages')
+      .select('id, sent_at, created_at')
+      .eq('conversation_id', conversation.id)
+      .order('sent_at', { ascending: true })
+      .order('created_at', { ascending: true })
+    if (messagesError) throw messagesError
+    if (!messages || messages.length < 2) continue
+
+    const hasTie = new Set(messages.map((m) => m.sent_at)).size !== messages.length
+    if (!hasTie) continue
+
+    for (const [index, message] of messages.entries()) {
+      const healedSentAt = new Date(new Date(message.sent_at).getTime() + index * 60_000).toISOString()
+      if (healedSentAt === message.sent_at) continue
+      const { error: updateError } = await admin
+        .from('messages').update({ sent_at: healedSentAt }).eq('id', message.id)
+      if (updateError) throw updateError
+    }
   }
 }
