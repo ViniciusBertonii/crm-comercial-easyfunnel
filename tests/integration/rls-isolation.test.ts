@@ -14,6 +14,10 @@ describe('isolamento de RLS entre organizações', () => {
     // persistSession:false), o que resolve a colisão de localStorage do jsdom.
     const identityA = await takeIdentity()
     const identityB = await takeIdentity()
+    // Trava em código o que o Step 4 do brief exige: se o pool encolher ou a lógica do
+    // cursor mudar e as duas pontas colapsarem na mesma identidade, o teste de
+    // isolamento deixa de provar qualquer coisa — quebre alto aqui, não em silêncio.
+    expect(identityA.id).not.toBe(identityB.id)
     clientA = identityA.client
     clientB = identityB.client
 

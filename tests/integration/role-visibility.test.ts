@@ -108,7 +108,7 @@ describe('record_visible_to_current_user — visibilidade de registros por escop
     // organização diferente: mesmo com scope='all' lá, não vaza o deal sem dono da Viz Org
     await createConfirmedUser(`viz-other-${s}@teste.local`)
     const otherAdminClient = await signIn(`viz-other-${s}@teste.local`)
-    await createOrganizationWithClient(otherAdminClient, 'Outra Org')
+    await createOrganizationWithClient(otherAdminClient, `Outra Org ${s}`)
     const { data: otherVisible } = await otherAdminClient.from('deals').select('id').eq('id', dealOrphan!.id)
     expect(otherVisible).toEqual([])
   }, 25_000)
@@ -131,6 +131,11 @@ describe('record_visible_to_current_user — escopo team não vaza entre organiz
     const userU = await takeIdentity()
     const userX = await takeIdentity()
     const clientU = userU.client
+
+    // Trava em código a premissa deste cross-org: as 4 pontas precisam ser identidades
+    // distintas. Se o pool encolher abaixo de 4 ou o cursor mudar, este teste degradaria
+    // em silêncio (o cenário deixaria de provar isolamento) — aqui ele quebra alto.
+    expect(new Set([adminA.id, adminB.id, userU.id, userX.id]).size).toBe(4)
 
     // U e X são membros das duas organizações
     await admin.from('memberships').insert([
