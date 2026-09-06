@@ -4,17 +4,9 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { assignConversation, setConversationStatus } from '@/server/conversations.actions'
+import type { SidePanelData } from '@/lib/conversation-types'
 
-export type SidePanelData = {
-  conversationId: string
-  status: 'open' | 'closed'
-  assigneeId: string | null
-  subject: { type: 'lead' | 'contact'; id: string; name: string; email: string | null; phone: string | null }
-  tags: { id: string; name: string; color: string }[]
-  deals: { id: string; title: string; stageName: string }[]
-  openTasks: { id: string; title: string }[]
-  owners: { id: string; name: string }[]
-}
+export type { SidePanelData }
 
 export function ConversationSidePanel({ data }: { data: SidePanelData }) {
   const router = useRouter()

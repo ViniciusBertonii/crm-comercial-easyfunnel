@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
-import type { TimelineMessageItem } from '@/components/timeline/timeline'
+import type { TimelineMessageItem } from '@/lib/conversation-types'
 import type { ConversationChannel } from '@/lib/conversations'
 
 export async function listTimelineMessagesWithClient(

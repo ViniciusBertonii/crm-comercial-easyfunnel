@@ -8,14 +8,9 @@ import { sendMessage, logInboundMessage, markConversationRead } from '@/server/c
 import { formatRelativeTime } from '@/lib/dates'
 import type { ConversationChannel } from '@/lib/conversations'
 import type { MessageRow } from '@/server/conversations'
+import type { ThreadMessage } from '@/lib/conversation-types'
 
-export type ThreadMessage = {
-  id: string
-  direction: 'inbound' | 'outbound'
-  body: string
-  sentAt: string
-  authorName: string | null
-}
+export type { ThreadMessage }
 
 function toThreadMessage(row: MessageRow, authorName: string | null): ThreadMessage {
   return { id: row.id, direction: row.direction, body: row.body, sentAt: row.sent_at, authorName }

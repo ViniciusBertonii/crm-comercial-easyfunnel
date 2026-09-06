@@ -1,9 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
-import type { ConversationChannel, ConversationStatus } from '@/lib/conversations'
+import type { ConversationChannel } from '@/lib/conversations'
 import type { ConversationListEntry } from '@/components/conversations/conversation-list'
-import type { ThreadMessage } from '@/components/conversations/conversation-thread'
-import type { SidePanelData } from '@/components/conversations/conversation-side-panel'
+import type { ThreadMessage, SidePanelData, ConversationStatus } from '@/lib/conversation-types'
 import { fetchAllRows } from '@/server/reports/pagination'
 
 export type ConversationRow = Database['public']['Tables']['conversations']['Row']
@@ -350,7 +349,6 @@ export async function getConversationThreadWithClient(
   supabase: SupabaseClient<Database>,
   conversationId: string,
 ): Promise<null | {
-  conversation: ConversationRow
   channel: ConversationChannel
   messages: ThreadMessage[]
   sidePanel: SidePanelData
@@ -457,7 +455,6 @@ export async function getConversationThreadWithClient(
   }
 
   return {
-    conversation,
     channel: conversation.channel as ConversationChannel,
     messages,
     sidePanel,

@@ -3,17 +3,12 @@
 import { useState } from 'react'
 import { Pin, Trash2 } from 'lucide-react'
 import { describeActivity, type ActivityLogItem } from '@/lib/activity-log'
-import { CHANNEL_LABELS, type ConversationChannel } from '@/lib/conversations'
+import { CHANNEL_LABELS } from '@/lib/conversations'
+import type { TimelineMessageItem } from '@/lib/conversation-types'
+
+export type { TimelineMessageItem }
 
 type NoteItem = { id: string; content: string; author_name: string; pinned: boolean; created_at: string }
-
-export type TimelineMessageItem = {
-  id: string
-  direction: 'inbound' | 'outbound'
-  channel: ConversationChannel
-  body: string
-  sent_at: string
-}
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
