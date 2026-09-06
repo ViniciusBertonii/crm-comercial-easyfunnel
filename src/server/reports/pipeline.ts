@@ -71,15 +71,16 @@ export async function getPipelineReportWithClient(
   const pipelineId = await resolvePipelineId(supabase, filters, organizationId)
   if (!pipelineId) return computePipeline({ stages: [], openDeals: [], history: [], now })
 
-  const { data: stageRows, error: stageError } = await supabase
-    .from('pipeline_stages')
-    .select('id, name, position, stage_type')
-    .eq('pipeline_id', pipelineId)
-    .order('position')
-  if (stageError) throw stageError
+  const stageRows = await fetchAllRows(() =>
+    supabase
+      .from('pipeline_stages')
+      .select('id, name, position, stage_type')
+      .eq('pipeline_id', pipelineId)
+      .order('position', { ascending: true }),
+  )
 
   // Passa TODAS as etapas — `computePipeline` filtra para `open` sozinho.
-  const stages = (stageRows ?? []).map((s) => ({
+  const stages = stageRows.map((s) => ({
     stageId: s.id,
     stageName: s.name,
     position: s.position,

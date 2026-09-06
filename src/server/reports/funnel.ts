@@ -71,14 +71,15 @@ export async function getFunnelReportWithClient(
   const pipelineId = await resolvePipelineId(supabase, filters, organizationId)
   if (!pipelineId) return { steps: [] }
 
-  const { data: stageRows, error: stageError } = await supabase
-    .from('pipeline_stages')
-    .select('id, name, position, stage_type')
-    .eq('pipeline_id', pipelineId)
-    .order('position')
-  if (stageError) throw stageError
+  const stageRows = await fetchAllRows(() =>
+    supabase
+      .from('pipeline_stages')
+      .select('id, name, position, stage_type')
+      .eq('pipeline_id', pipelineId)
+      .order('position', { ascending: true }),
+  )
 
-  const stages: FunnelStageRow[] = (stageRows ?? [])
+  const stages: FunnelStageRow[] = stageRows
     .filter((s) => s.stage_type !== 'lost')
     .map((s) => ({ stageId: s.id, stageName: s.name, position: s.position }))
   if (stages.length === 0) return { steps: [] }

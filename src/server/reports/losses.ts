@@ -80,14 +80,16 @@ async function fetchReasonLabels(
   supabase: SupabaseClient<Database>,
   organizationId: string,
 ): Promise<Record<string, string>> {
-  const { data, error } = await supabase
-    .from('loss_reasons')
-    .select('id, label')
-    .eq('organization_id', organizationId)
-  if (error) throw error
+  const data = await fetchAllRows(() =>
+    supabase
+      .from('loss_reasons')
+      .select('id, label')
+      .eq('organization_id', organizationId)
+      .order('id', { ascending: true }),
+  )
 
   const labels: Record<string, string> = {}
-  for (const row of data ?? []) labels[row.id] = row.label
+  for (const row of data) labels[row.id] = row.label
   return labels
 }
 
@@ -96,17 +98,18 @@ async function fetchOwnerNames(
   filters: ReportFilters,
   organizationId: string,
 ): Promise<Record<string, string>> {
-  let query = supabase
-    .from('memberships')
-    .select('user_id, profiles(full_name, email)')
-    .eq('organization_id', organizationId)
-  if (filters.ownerIds) query = query.in('user_id', filters.ownerIds)
-
-  const { data, error } = await query
-  if (error) throw error
+  const data = await fetchAllRows(() => {
+    let query = supabase
+      .from('memberships')
+      .select('user_id, profiles(full_name, email)')
+      .eq('organization_id', organizationId)
+      .order('id', { ascending: true })
+    if (filters.ownerIds) query = query.in('user_id', filters.ownerIds)
+    return query
+  })
 
   const names: Record<string, string> = {}
-  for (const row of data ?? []) {
+  for (const row of data) {
     const profile = row.profiles as { full_name: string | null; email: string | null } | null
     const label = profile?.full_name ?? profile?.email
     if (label) names[row.user_id] = label
@@ -139,14 +142,16 @@ async function fetchStageNames(
   supabase: SupabaseClient<Database>,
   organizationId: string,
 ): Promise<Record<string, string>> {
-  const { data, error } = await supabase
-    .from('pipeline_stages')
-    .select('id, name, pipelines!inner(organization_id)')
-    .eq('pipelines.organization_id', organizationId)
-  if (error) throw error
+  const data = await fetchAllRows(() =>
+    supabase
+      .from('pipeline_stages')
+      .select('id, name, pipelines!inner(organization_id)')
+      .eq('pipelines.organization_id', organizationId)
+      .order('id', { ascending: true }),
+  )
 
   const names: Record<string, string> = {}
-  for (const row of (data ?? []) as { id: string; name: string }[]) {
+  for (const row of data as { id: string; name: string }[]) {
     names[row.id] = row.name
   }
   return names

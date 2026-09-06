@@ -99,17 +99,18 @@ async function fetchOwnerNames(
   filters: ReportFilters,
   organizationId: string,
 ): Promise<Record<string, string>> {
-  let query = supabase
-    .from('memberships')
-    .select('user_id, profiles(full_name, email)')
-    .eq('organization_id', organizationId)
-  if (filters.ownerIds) query = query.in('user_id', filters.ownerIds)
-
-  const { data, error } = await query
-  if (error) throw error
+  const data = await fetchAllRows(() => {
+    let query = supabase
+      .from('memberships')
+      .select('user_id, profiles(full_name, email)')
+      .eq('organization_id', organizationId)
+      .order('id', { ascending: true })
+    if (filters.ownerIds) query = query.in('user_id', filters.ownerIds)
+    return query
+  })
 
   const names: Record<string, string> = {}
-  for (const row of data ?? []) {
+  for (const row of data) {
     const profile = row.profiles as { full_name: string | null; email: string | null } | null
     const label = profile?.full_name ?? profile?.email
     if (label) names[row.user_id] = label

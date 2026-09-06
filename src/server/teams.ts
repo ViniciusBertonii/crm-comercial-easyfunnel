@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
+import { fetchAllRows } from '@/server/reports/pagination'
 
 export type TeamWithMembers = {
   id: string
@@ -67,7 +68,13 @@ export async function removeTeamMemberWithClient(supabase: SupabaseClient<Databa
  * o `ownerIds` do filtro de equipe nos relatórios e o escopo das metas de equipe.
  */
 export async function resolveTeamMemberIdsWithClient(supabase: SupabaseClient<Database>, teamId: string): Promise<string[]> {
-  const { data, error } = await supabase.from('team_members').select('user_id').eq('team_id', teamId).order('user_id')
-  if (error) throw new Error('Não foi possível carregar os membros da equipe.')
-  return (data ?? []).map((r) => r.user_id)
+  let data: { user_id: string }[]
+  try {
+    data = await fetchAllRows(() =>
+      supabase.from('team_members').select('user_id').eq('team_id', teamId).order('user_id', { ascending: true }),
+    )
+  } catch {
+    throw new Error('Não foi possível carregar os membros da equipe.')
+  }
+  return data.map((r) => r.user_id)
 }
