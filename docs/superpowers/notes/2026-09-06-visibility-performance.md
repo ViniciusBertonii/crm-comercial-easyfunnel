@@ -179,6 +179,72 @@ parte, fora do escopo desta task: `notes` não tem índice em
   não verificado, não como regressão confirmada. Não criar índice
   especulativo para uma tabela sem dado para testar.
 
+## Atualização (Task 11b): correção aplicada e medida
+
+A Task 11b (inserida fora do plano, logo após esta medição) corrigiu a
+regressão de `deal_stage_history` descrita acima. Resumo — detalhe completo
+na migration `supabase/migrations/20260906140000_satellite_visibility_perf.sql`.
+
+**Confirmação de RLS ativa antes de medir** (mesmo método desta nota):
+`select count(*) from deal_stage_history` como service role devolveu
+17.396; sob `set local role authenticated` + claims do gestor da "Pipeline
+Volume Org", devolveu 2.200 — exatamente o total daquela organização, não
+o da plataforma.
+
+**Baseline remedido** (organização "Pipeline Volume Org",
+`68078bee-ee85-498d-aaba-43d7053d1da9`, 2.200 linhas): 732,8 ms, buffers
+34.388 — confirma os números desta nota (802–1.255 ms medidos antes eram
+outra rodada da mesma org; a ordem de grandeza bate).
+
+Duas alavancas testadas em transação revertida, isoladas e depois juntas:
+
+| | plano | buffers | tempo |
+|---|---|---|---|
+| baseline (policy da Task 9) | Seq Scan completo em `deals`, função avaliada 2x/linha | 34.388 | 732,8 ms |
+| + alavanca 1 (`d.organization_id in (select user_organization_ids())`) | Nested Loop + Index Scan em `deals_organization_id_idx`, função ainda 2x/linha | 9.594 | 234,0 ms |
+| + alavanca 2 (remove a chamada explícita a `record_visible_to_current_user`) | mesmo Nested Loop, função 1x/linha | 5.172–5.212 | 115,7–119,4 ms |
+
+Resultado combinado: **732,8 ms → ~116 ms (~6,3x), buffers 34.388 → ~5.200
+(~6,6x)**.
+
+**Correção do follow-up sugerido nesta nota:** o veredito acima, escrito
+antes da Task 11b, sugere como follow-up "adicionar `d.organization_id =
+deal_stage_history.organization_id` ao `exists`". Essa alavanca foi
+**testada nesta task e é inerte** — é referência à linha externa, igual a
+`deal_id`, então o planner só a incorpora como segunda coluna do mesmo
+hash-subplan cross-tenant (753 ms, `Seq Scan` intacto). A correção real é a
+alavanca 1 acima (predicado constante avaliado uma vez por statement via
+`user_organization_ids()`), não uma segunda condição correlacionada.
+
+**Alavanca 2 e isolamento:** removida a chamada explícita a
+`record_visible_to_current_user` de dentro do `exists`, a visibilidade
+continua garantida porque `deals_select_org` já aplica exatamente esse
+predicado a qualquer leitura de `deals`, inclusive dentro desta subquery —
+o Postgres não deixa de aplicar RLS a uma tabela só porque ela é lida numa
+subconsulta de outra policy. Validado empiricamente, não só por inferência:
+`tests/integration/satellite-visibility.test.ts` (mais
+`deal-stage-history.test.ts`, `reports-funnel.test.ts`,
+`reports-pipeline.test.ts`, `reports-losses.test.ts`,
+`deal-stage-history-backfill.test.ts`) — 13 testes, todos verdes — passaram
+com a policy final aplicada, incluindo o cenário de vendedor com
+`scope='own'` não enxergando histórico de negócio alheio.
+
+**`notes`, reavaliada pela mesma lente:** a policy de `notes` tem a mesma
+forma estrutural que a de `deal_stage_history` tinha antes da correção —
+`case` de 4 ramos, cada um um `exists` correlacionado contra uma
+tabela-pai também protegida por RLS (`leads`, `contacts`, `companies`,
+`deals`), sem predicado de organização constante em nenhum ramo. Isso
+significa que, em volume, cada ramo está sujeito ao mesmo risco de o
+planner trocar nested-loop por hash-subplan e materializar a tabela-pai
+inteira cross-tenant. A alavanca 1 (`<tabela>.organization_id in (select
+user_organization_ids())`) seria aplicável a cada um dos 4 ramos — cada
+tabela-pai (`leads`, `contacts`, `companies`, `deals`) já tem coluna e
+índice de `organization_id`. **Não foi aplicada aqui**: nenhuma organização
+do banco passa de 2 linhas em `notes`, então não há como medir o efeito
+real, e criar uma correção especulativa sem medição contraria o método
+desta task. Fica registrado como candidato de follow-up para quando houver
+volume real ou dado sintético de carga em `notes`.
+
 ## O que faltaria para uma medição conclusiva
 
 - Volume real de `notes` e `calendar_events` em uma única organização (a
