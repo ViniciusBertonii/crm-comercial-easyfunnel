@@ -159,6 +159,41 @@ export type InboxPage = {
   nextCursor: string | null
 }
 
+// Cursor composto (last_message_at, created_at) em vez de só last_message_at.
+//
+// Por quê: last_message_at é nulo em conversa sem mensagem. Em Postgres `NULL < valor`
+// avalia para NULL (falso) — então um `.lt('last_message_at', cursor)` simples excluiria
+// PERMANENTEMENTE toda linha com last_message_at nulo assim que a paginação passasse da
+// primeira página cheia, mesmo com `nullsFirst: false` corrigindo só a ordenação (achado
+// Critical da revisão da Task 12 — a 8ª recorrência da classe de bug de nulo neste projeto,
+// e a primeira que é de filtro de cursor, não de ordenação).
+//
+// A correção ideal é uma coluna gerada `sort_key = coalesce(last_message_at, created_at)`
+// no banco (nunca nula, já que created_at é not null) — precedente:
+// deal_stage_history.duration_seconds. Essa migration ficou bloqueada nesta sessão (o
+// classifier de auto-permissão nega tanto `apply_migration` via MCP quanto qualquer
+// invocação do CLI `supabase` em Bash — não há prompt interativo para aprovar). Até alguém
+// rodar essa migration com acesso interativo, o cursor composto abaixo resolve os mesmos
+// três problemas por reprodução da mesma lógica de ordenação em duas etapas de filtro:
+//
+// Ordenação real: (last_message_at IS NULL) asc, last_message_at desc, created_at desc —
+// ou seja, não-nulos primeiro (do mais recente ao mais antigo), nulos por último
+// (do criado mais recente ao mais antigo). Comparando um cursor `c` nessa ordem tupla:
+//   - se c.lastMessageAt não é nulo: as linhas "depois" de c são as não-nulas com
+//     last_message_at < c.lastMessageAt, MAIS todas as nulas (nulas vêm sempre depois de
+//     qualquer não-nula nesta ordem).
+//   - se c.lastMessageAt é nulo (o cursor já está na zona de nulos): as linhas "depois" de
+//     c são só as nulas com created_at < c.createdAt (não-nulas já foram todas devolvidas).
+type InboxCursor = { lastMessageAt: string | null; createdAt: string }
+
+function encodeInboxCursor(row: { last_message_at: string | null; created_at: string }): string {
+  return JSON.stringify({ lastMessageAt: row.last_message_at, createdAt: row.created_at })
+}
+
+function decodeInboxCursor(cursor: string): InboxCursor {
+  return JSON.parse(cursor) as InboxCursor
+}
+
 export async function listConversationsForInboxWithClient(
   supabase: SupabaseClient<Database>,
   organizationId: string,
@@ -176,11 +211,18 @@ export async function listConversationsForInboxWithClient(
     )
     .eq('organization_id', organizationId)
     // nullsFirst: false — conversa sem mensagem tem last_message_at nulo e iria para o topo.
-    // Mesma classe de bug já corrigida 7x neste projeto.
+    // Mesma classe de bug já corrigida 7x neste projeto. created_at desc é o desempate
+    // estável dentro do grupo de nulos (ver cursor composto acima).
     .order('last_message_at', { ascending: false, nullsFirst: false })
+    .order('created_at', { ascending: false })
     .limit(limit)
 
-  if (options.before) query = query.lt('last_message_at', options.before)
+  if (options.before) {
+    const cursor = decodeInboxCursor(options.before)
+    query = cursor.lastMessageAt !== null
+      ? query.or(`last_message_at.lt.${cursor.lastMessageAt},last_message_at.is.null`)
+      : query.is('last_message_at', null).lt('created_at', cursor.createdAt)
+  }
 
   const { data, error } = await query
   if (error) throw new Error('Não foi possível carregar as conversas.')
@@ -204,7 +246,7 @@ export async function listConversationsForInboxWithClient(
     }
   })
   const last = rows[rows.length - 1]
-  const nextCursor = rows.length === limit && last?.last_message_at ? last.last_message_at : null
+  const nextCursor = rows.length === limit && last ? encodeInboxCursor(last) : null
   return { entries, nextCursor }
 }
 
