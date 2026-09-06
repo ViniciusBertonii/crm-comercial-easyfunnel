@@ -1,45 +1,25 @@
 import { describe, it, expect } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
-import type { Database } from '@/types/database.types'
 import { createOrganizationWithClient } from '@/server/organizations'
+import { takeIdentity, adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
-const admin = createClient(url, serviceKey)
-
-async function createConfirmedUser(email: string) {
-  const { data, error } = await admin.auth.admin.createUser({ email, password: 'senha-teste-123', email_confirm: true })
-  if (error) throw error
-  return data.user!
-}
-function anon() {
-  return createClient<Database>(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } })
-}
-async function signIn(email: string) {
-  const c = anon()
-  const { error } = await c.auth.signInWithPassword({ email, password: 'senha-teste-123' })
-  if (error) throw error
-  return c
-}
+const admin = adminClient()
 
 describe('role_visibility_settings — RLS da própria tabela', () => {
   it('qualquer membro lê, só admin escreve, admin nunca tem linha própria', async () => {
-    const s = Date.now()
-    await createConfirmedUser(`rv-admin-${s}@teste.local`)
-    const adminClient = await signIn(`rv-admin-${s}@teste.local`)
-    const org = await createOrganizationWithClient(adminClient, 'RV Org')
+    const owner = await takeIdentity()
+    const ownerClient = owner.client
+    const org = await createOrganizationWithClient(ownerClient, `RV Org ${Date.now()}`)
 
-    const gestorUser = await createConfirmedUser(`rv-gestor-${s}@teste.local`)
-    const gestorClient = await signIn(`rv-gestor-${s}@teste.local`)
-    await admin.from('memberships').insert({ organization_id: org.id, user_id: gestorUser.id, role: 'gestor' })
+    const gestor = await takeIdentity()
+    const gestorClient = gestor.client
+    await admin.from('memberships').insert({ organization_id: org.id, user_id: gestor.id, role: 'gestor' })
 
     const { error: gestorInsertErr } = await gestorClient
       .from('role_visibility_settings')
       .insert({ organization_id: org.id, role: 'vendedor', scope: 'own' })
     expect(gestorInsertErr).not.toBeNull()
 
-    const { error: adminInsertErr } = await adminClient
+    const { error: adminInsertErr } = await ownerClient
       .from('role_visibility_settings')
       .insert({ organization_id: org.id, role: 'vendedor', scope: 'own' })
     expect(adminInsertErr).toBeNull()
@@ -50,7 +30,7 @@ describe('role_visibility_settings — RLS da própria tabela', () => {
       .eq('organization_id', org.id)
     expect(gestorRead).toEqual([{ role: 'vendedor', scope: 'own' }])
 
-    const { error: adminRoleRowErr } = await adminClient
+    const { error: adminRoleRowErr } = await ownerClient
       .from('role_visibility_settings')
       .insert({ organization_id: org.id, role: 'admin', scope: 'own' })
     expect(adminRoleRowErr).not.toBeNull() // check (role <> 'admin')
@@ -59,10 +39,14 @@ describe('role_visibility_settings — RLS da própria tabela', () => {
 
 describe('record_visible_to_current_user — visibilidade de registros por escopo de papel', () => {
   it('own esconde de quem não é dono; team libera pra quem compartilha equipe; admin sempre vê; sem dono é visível só dentro da org', async () => {
+    // Identidades virgens de propósito: as asserções abaixo comparam a visibilidade
+    // TOTAL de deals/tasks do usuário (`.select('id')` sem filtro de org) contra uma
+    // lista exata. Isso só vale para um usuário que pertence a exatamente uma org — o
+    // pool compartilhado acumula memberships entre arquivos e quebraria o `toEqual`.
     const s = Date.now()
     await createConfirmedUser(`viz-admin-${s}@teste.local`)
-    const adminClient = await signIn(`viz-admin-${s}@teste.local`)
-    const org = await createOrganizationWithClient(adminClient, 'Viz Org')
+    const ownerClient = await signIn(`viz-admin-${s}@teste.local`)
+    const org = await createOrganizationWithClient(ownerClient, `Viz Org ${s}`)
 
     const vendA = await createConfirmedUser(`viz-venda-${s}@teste.local`)
     const vendB = await createConfirmedUser(`viz-vendb-${s}@teste.local`)
@@ -76,11 +60,11 @@ describe('record_visible_to_current_user — visibilidade de registros por escop
     const clientB = await signIn(`viz-vendb-${s}@teste.local`)
     const clientC = await signIn(`viz-vendc-${s}@teste.local`)
 
-    await adminClient.from('role_visibility_settings').insert({ organization_id: org.id, role: 'vendedor', scope: 'own' })
+    await ownerClient.from('role_visibility_settings').insert({ organization_id: org.id, role: 'vendedor', scope: 'own' })
 
-    const { data: company } = await adminClient.from('companies').insert({ organization_id: org.id, name: 'Acme' }).select().single()
-    const { data: pipeline } = await adminClient.from('pipelines').insert({ organization_id: org.id, name: 'P' }).select().single()
-    const { data: stage } = await adminClient
+    const { data: company } = await ownerClient.from('companies').insert({ organization_id: org.id, name: 'Acme' }).select().single()
+    const { data: pipeline } = await ownerClient.from('pipelines').insert({ organization_id: org.id, name: 'P' }).select().single()
+    const { data: stage } = await ownerClient
       .from('pipeline_stages').insert({ pipeline_id: pipeline!.id, name: 'Aberto', position: 1, stage_type: 'open' }).select().single()
 
     const { data: dealA } = await admin
@@ -95,13 +79,13 @@ describe('record_visible_to_current_user — visibilidade de registros por escop
     expect((aVisibleOwn ?? []).map((d) => d.id).sort()).toEqual([dealA!.id, dealOrphan!.id].sort())
 
     // admin sempre vê tudo, mesmo sem nunca ter linha própria em role_visibility_settings
-    const { data: adminVisible } = await adminClient.from('deals').select('id')
+    const { data: adminVisible } = await ownerClient.from('deals').select('id')
     expect((adminVisible ?? []).map((d) => d.id).sort()).toEqual([dealA!.id, dealB!.id, dealOrphan!.id].sort())
 
     // scope='team': A e B na mesma equipe passam a se ver; C fora da equipe continua sem ver os dois
-    await adminClient.from('role_visibility_settings').update({ scope: 'team' }).eq('organization_id', org.id).eq('role', 'vendedor')
-    const { data: team } = await adminClient.from('teams').insert({ organization_id: org.id, name: 'Time 1' }).select().single()
-    await adminClient.from('team_members').insert([
+    await ownerClient.from('role_visibility_settings').update({ scope: 'team' }).eq('organization_id', org.id).eq('role', 'vendedor')
+    const { data: team } = await ownerClient.from('teams').insert({ organization_id: org.id, name: 'Time 1' }).select().single()
+    await ownerClient.from('team_members').insert([
       { team_id: team!.id, user_id: vendA.id },
       { team_id: team!.id, user_id: vendB.id },
     ])
@@ -134,17 +118,19 @@ describe('record_visible_to_current_user — escopo team não vaza entre organiz
   it('time compartilhado só na organização B não libera visibilidade na organização A', async () => {
     const s = Date.now()
 
-    await createConfirmedUser(`cross-admin-a-${s}@teste.local`)
-    const adminAClient = await signIn(`cross-admin-a-${s}@teste.local`)
-    const orgA = await createOrganizationWithClient(adminAClient, 'Cross Org A')
+    // Duas orgs distintas => duas identidades distintas do pool (takeIdentity roda o
+    // cursor a cada chamada, então adminA !== adminB !== userU !== userX).
+    const adminA = await takeIdentity()
+    const adminAClient = adminA.client
+    const orgA = await createOrganizationWithClient(adminAClient, `Cross Org A ${s}`)
 
-    await createConfirmedUser(`cross-admin-b-${s}@teste.local`)
-    const adminBClient = await signIn(`cross-admin-b-${s}@teste.local`)
-    const orgB = await createOrganizationWithClient(adminBClient, 'Cross Org B')
+    const adminB = await takeIdentity()
+    const adminBClient = adminB.client
+    const orgB = await createOrganizationWithClient(adminBClient, `Cross Org B ${s}`)
 
-    const userU = await createConfirmedUser(`cross-u-${s}@teste.local`)
-    const userX = await createConfirmedUser(`cross-x-${s}@teste.local`)
-    const clientU = await signIn(`cross-u-${s}@teste.local`)
+    const userU = await takeIdentity()
+    const userX = await takeIdentity()
+    const clientU = userU.client
 
     // U e X são membros das duas organizações
     await admin.from('memberships').insert([
@@ -183,32 +169,31 @@ describe('record_visible_to_current_user — escopo team não vaza entre organiz
 
 describe('deals_update_org — WITH CHECK não reusa mais o USING de visibilidade para escrita', () => {
   it('vendedor com scope=own consegue reatribuir owner_id do próprio deal para um colega que continua visível (scope=team)', async () => {
-    const s = Date.now()
-    await createConfirmedUser(`chk-admin-${s}@teste.local`)
-    const adminClient = await signIn(`chk-admin-${s}@teste.local`)
-    const org = await createOrganizationWithClient(adminClient, 'Check Org')
+    const owner = await takeIdentity()
+    const ownerClient = owner.client
+    const org = await createOrganizationWithClient(ownerClient, `Check Org ${Date.now()}`)
 
-    const vendA = await createConfirmedUser(`chk-venda-${s}@teste.local`)
-    const vendB = await createConfirmedUser(`chk-vendb-${s}@teste.local`)
+    const vendA = await takeIdentity()
+    const vendB = await takeIdentity()
     await admin.from('memberships').insert([
       { organization_id: org.id, user_id: vendA.id, role: 'vendedor' },
       { organization_id: org.id, user_id: vendB.id, role: 'vendedor' },
     ])
-    const clientA = await signIn(`chk-venda-${s}@teste.local`)
+    const clientA = vendA.client
 
     // scope='team', com A e B na mesma equipe: a linha permanece visível para A depois da
     // reatribuição, isolando o comportamento do WITH CHECK da checagem (separada, do PostgREST)
     // de que a representação pós-UPDATE precisa passar pela policy de SELECT.
-    await adminClient.from('role_visibility_settings').insert({ organization_id: org.id, role: 'vendedor', scope: 'team' })
-    const { data: team } = await adminClient.from('teams').insert({ organization_id: org.id, name: 'Time 1' }).select().single()
-    await adminClient.from('team_members').insert([
+    await ownerClient.from('role_visibility_settings').insert({ organization_id: org.id, role: 'vendedor', scope: 'team' })
+    const { data: team } = await ownerClient.from('teams').insert({ organization_id: org.id, name: 'Time 1' }).select().single()
+    await ownerClient.from('team_members').insert([
       { team_id: team!.id, user_id: vendA.id },
       { team_id: team!.id, user_id: vendB.id },
     ])
 
-    const { data: company } = await adminClient.from('companies').insert({ organization_id: org.id, name: 'Acme' }).select().single()
-    const { data: pipeline } = await adminClient.from('pipelines').insert({ organization_id: org.id, name: 'P' }).select().single()
-    const { data: stage } = await adminClient
+    const { data: company } = await ownerClient.from('companies').insert({ organization_id: org.id, name: 'Acme' }).select().single()
+    const { data: pipeline } = await ownerClient.from('pipelines').insert({ organization_id: org.id, name: 'P' }).select().single()
+    const { data: stage } = await ownerClient
       .from('pipeline_stages').insert({ pipeline_id: pipeline!.id, name: 'Aberto', position: 1, stage_type: 'open' }).select().single()
 
     const { data: dealA } = await admin
@@ -223,7 +208,7 @@ describe('deals_update_org — WITH CHECK não reusa mais o USING de visibilidad
       .eq('id', dealA!.id)
     expect(reassignErr).toBeNull()
 
-    const { data: reassigned } = await adminClient.from('deals').select('owner_id').eq('id', dealA!.id).single()
+    const { data: reassigned } = await ownerClient.from('deals').select('owner_id').eq('id', dealA!.id).single()
     expect(reassigned?.owner_id).toBe(vendB.id)
   }, 15_000)
 })

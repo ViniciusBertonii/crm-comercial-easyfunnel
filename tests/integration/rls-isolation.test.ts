@@ -1,51 +1,31 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
-
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
-const admin = createClient(url, serviceKey)
-
-async function createConfirmedUser(email: string, password: string) {
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
-  if (error) throw error
-  return data.user!
-}
-
-async function signIn(email: string, password: string) {
-  // Cada cliente precisa de uma sessão isolada: sem isso, os dois clientes
-  // (usuário A e usuário B) compartilhariam o mesmo localStorage do jsdom e a
-  // sessão de um sobrescreveria a do outro, invalidando o teste de isolamento.
-  const client = createClient(url, anonKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  })
-  const { error } = await client.auth.signInWithPassword({ email, password })
-  if (error) throw error
-  return client
-}
+import { takeIdentity, anonClient, type TestIdentity } from '../helpers/supabase'
 
 describe('isolamento de RLS entre organizações', () => {
-  let clientA: ReturnType<typeof createClient>
-  let clientB: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
+  let clientB: TestIdentity['client']
   let orgAId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`org-a-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`org-b-${suffix}@teste.local`, 'senha-teste-123')
-
-    clientA = await signIn(`org-a-${suffix}@teste.local`, 'senha-teste-123')
-    clientB = await signIn(`org-b-${suffix}@teste.local`, 'senha-teste-123')
+    // Duas identidades DISTINTAS do pool (duas chamadas separadas a takeIdentity, o
+    // cursor avança a cada uma): o teste de isolamento não prova nada se A e B forem
+    // o mesmo usuário. Cada identidade do pool já tem sessão isolada (client próprio,
+    // persistSession:false), o que resolve a colisão de localStorage do jsdom.
+    const identityA = await takeIdentity()
+    const identityB = await takeIdentity()
+    clientA = identityA.client
+    clientB = identityB.client
 
     const { data: orgA, error } = await clientA.rpc('create_organization', {
-      org_name: 'Organização A',
+      org_name: `Organização A ${suffix}`,
       org_slug: `org-a-${suffix}`,
     })
     if (error) throw error
     orgAId = (orgA as { id: string }).id
 
     await clientB.rpc('create_organization', {
-      org_name: 'Organização B',
+      org_name: `Organização B ${suffix}`,
       org_slug: `org-b-${suffix}`,
     })
   })
@@ -75,7 +55,7 @@ describe('isolamento de RLS entre organizações', () => {
   })
 
   it('usuário não autenticado (anon) recebe erro de permissão explícito ao chamar as RPCs, não um erro incidental', async () => {
-    const anon = createClient(url, anonKey, { auth: { persistSession: false } })
+    const anon = anonClient()
 
     const { error: errOrg } = await anon.rpc('create_organization', {
       org_name: 'Org Anônima',
