@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { Plus } from 'lucide-react'
 import { ConversationListItem, type ConversationListItemData } from './conversation-list-item'
+import { listMoreConversations } from '@/server/conversations.actions'
 import {
   filterConversations, totalUnread, defaultInboxFilter,
   type InboxFilter, type InboxRole, type ConversationStatus,
@@ -22,18 +23,42 @@ const FILTERS: { key: InboxFilter; label: string }[] = [
   { key: 'archived', label: 'Arquivadas' },
 ]
 
+// Merge por id: "quem vem depois vence" — mesma estratégia de dedupById em conversation-thread.tsx.
+// Página nova entra por último para prevalecer sobre uma entrada já carregada com o mesmo id.
+function mergeById(existing: ConversationListEntry[], incoming: ConversationListEntry[]) {
+  const seen = new Map<string, ConversationListEntry>()
+  for (const c of existing) seen.set(c.id, c)
+  for (const c of incoming) seen.set(c.id, c)
+  return [...seen.values()]
+}
+
 export function ConversationList({
-  conversations, currentUserId, role, onNewConversation,
+  conversations, initialNextCursor = null, organizationId, currentUserId, role, onNewConversation,
 }: {
   conversations: ConversationListEntry[]
+  initialNextCursor?: string | null
+  organizationId?: string
   currentUserId: string
   role: InboxRole
   onNewConversation: () => void
 }) {
   const [filter, setFilter] = useState<InboxFilter>(() => defaultInboxFilter(role))
+  const [items, setItems] = useState(conversations)
+  const [nextCursor, setNextCursor] = useState(initialNextCursor)
+  const [loadingMore, setLoadingMore] = useState(false)
   const pathname = usePathname()
-  const visible = filterConversations(conversations, { filter, currentUserId })
+  const visible = filterConversations(items, { filter, currentUserId })
   const unread = totalUnread(visible)
+
+  async function loadMore() {
+    if (!nextCursor || !organizationId || loadingMore) return
+    setLoadingMore(true)
+    const result = await listMoreConversations(organizationId, nextCursor)
+    setLoadingMore(false)
+    if (!result.ok) return
+    setItems((prev) => mergeById(prev, result.data.entries))
+    setNextCursor(result.data.nextCursor)
+  }
 
   return (
     <div className="flex h-full flex-col border-r border-gray-200">
@@ -67,6 +92,14 @@ export function ConversationList({
               key={c.id} data={c} href={`/conversations/${c.id}`} active={pathname === `/conversations/${c.id}`}
             />
           ))
+        )}
+        {nextCursor && (
+          <button
+            type="button" onClick={loadMore} disabled={loadingMore}
+            className="w-full p-3 text-center text-xs text-gray-500 hover:bg-gray-50 disabled:opacity-50"
+          >
+            {loadingMore ? 'Carregando…' : 'Carregar mais'}
+          </button>
         )}
       </div>
     </div>

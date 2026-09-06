@@ -152,11 +152,20 @@ export async function markConversationReadWithClient(
   if (error) throw new Error('Não foi possível marcar a conversa como lida.')
 }
 
+const INBOX_PAGE_SIZE = 30
+
+export type InboxPage = {
+  entries: ConversationListEntry[]
+  nextCursor: string | null
+}
+
 export async function listConversationsForInboxWithClient(
   supabase: SupabaseClient<Database>,
   organizationId: string,
-): Promise<ConversationListEntry[]> {
-  const { data, error } = await supabase
+  options: { limit?: number; before?: string } = {},
+): Promise<InboxPage> {
+  const limit = options.limit ?? INBOX_PAGE_SIZE
+  let query = supabase
     .from('conversations')
     // Precisa ser um único literal de string (sem `+`): a tipagem do postgrest-js infere o shape
     // do retorno a partir do tipo literal exato passado a `.select`; concatenar strings amplia o
@@ -166,8 +175,18 @@ export async function listConversationsForInboxWithClient(
       'id, channel, status, last_message_preview, last_message_at, unread_count, assignee_id, created_at, contacts(name), leads(name), profiles!conversations_assignee_id_fkey(full_name, email)',
     )
     .eq('organization_id', organizationId)
+    // nullsFirst: false — conversa sem mensagem tem last_message_at nulo e iria para o topo.
+    // Mesma classe de bug já corrigida 7x neste projeto.
+    .order('last_message_at', { ascending: false, nullsFirst: false })
+    .limit(limit)
+
+  if (options.before) query = query.lt('last_message_at', options.before)
+
+  const { data, error } = await query
   if (error) throw new Error('Não foi possível carregar as conversas.')
-  return (data ?? []).map((row) => {
+
+  const rows = data ?? []
+  const entries = rows.map((row) => {
     const contact = row.contacts as unknown as { name: string } | null
     const lead = row.leads as unknown as { name: string } | null
     const assignee = row.profiles as unknown as { full_name: string | null; email: string } | null
@@ -184,6 +203,9 @@ export async function listConversationsForInboxWithClient(
       createdAt: row.created_at,
     }
   })
+  const last = rows[rows.length - 1]
+  const nextCursor = rows.length === limit && last?.last_message_at ? last.last_message_at : null
+  return { entries, nextCursor }
 }
 
 export async function listInboxSubjectsWithClient(

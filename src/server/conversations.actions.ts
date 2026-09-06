@@ -4,7 +4,8 @@ import { createClient } from '@/lib/supabase/server'
 import {
   createConversationWithClient, assignConversationWithClient, setConversationStatusWithClient,
   sendMessageWithClient, logInboundMessageWithClient, markConversationReadWithClient,
-  type ConversationRow, type MessageRow,
+  listConversationsForInboxWithClient,
+  type ConversationRow, type MessageRow, type InboxPage,
 } from './conversations'
 import type { ConversationChannel, ConversationStatus } from '@/lib/conversations'
 import type { ActionResult } from './action-result'
@@ -68,6 +69,18 @@ export async function logInboundMessage(
     if (!body.trim()) return { ok: false, message: 'A mensagem não pode ficar em branco.' }
     const supabase = await createClient()
     const data = await logInboundMessageWithClient(supabase, conversationId, body.trim(), sentAt)
+    return { ok: true, data }
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : 'Erro desconhecido.' }
+  }
+}
+
+export async function listMoreConversations(
+  organizationId: string, before: string,
+): Promise<ActionResult<InboxPage>> {
+  try {
+    const supabase = await createClient()
+    const data = await listConversationsForInboxWithClient(supabase, organizationId, { before })
     return { ok: true, data }
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : 'Erro desconhecido.' }

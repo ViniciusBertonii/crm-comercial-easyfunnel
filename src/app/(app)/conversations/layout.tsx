@@ -13,7 +13,7 @@ export default async function ConversationsLayout({ children }: { children: Reac
     .eq('user_id', user!.id).order('created_at').limit(1).maybeSingle()
   const organizationId = membership!.organization_id
 
-  const [conversations, subjects] = await Promise.all([
+  const [{ entries: conversations, nextCursor }, subjects] = await Promise.all([
     listConversationsForInboxWithClient(supabase, organizationId),
     listInboxSubjectsWithClient(supabase, organizationId),
   ])
@@ -27,6 +27,7 @@ export default async function ConversationsLayout({ children }: { children: Reac
       <ConversationsShell
         organizationId={organizationId}
         conversations={conversations}
+        nextCursor={nextCursor}
         role={membership!.role}
         currentUserId={user!.id}
         subjects={subjects}

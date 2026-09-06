@@ -8,10 +8,11 @@ import { createConversation } from '@/server/conversations.actions'
 import type { InboxRole } from '@/lib/conversations'
 
 export function ConversationsShell({
-  organizationId, conversations, role, currentUserId, subjects,
+  organizationId, conversations, nextCursor, role, currentUserId, subjects,
 }: {
   organizationId: string
   conversations: ConversationListEntry[]
+  nextCursor: string | null
   role: InboxRole
   currentUserId: string
   subjects: NewConversationSubject[]
@@ -22,7 +23,8 @@ export function ConversationsShell({
   return (
     <>
       <ConversationList
-        conversations={conversations} currentUserId={currentUserId} role={role}
+        conversations={conversations} initialNextCursor={nextCursor}
+        organizationId={organizationId} currentUserId={currentUserId} role={role}
         onNewConversation={() => setDialogOpen(true)}
       />
       <NewConversationDialog
