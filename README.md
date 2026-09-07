@@ -49,18 +49,25 @@ O projeto na nuvem já tem SMTP próprio configurado (Authentication → Emails 
 Cloudflare), host `smtp.resend.com:587`, usuário `resend`, senha = API key do Resend, remetente
 `no-reply@crm.easyfunnel.com.br`. Um projeto novo precisa refazer esse passo.
 
-**Gotcha que já custou um deploy quebrado — a allowlist de redirect.** `invitations.ts` passa
-`redirectTo: ${NEXT_PUBLIC_SITE_URL}/invite/<token>`, mas o Supabase **descarta silenciosamente**
-qualquer `redirectTo` que não case com a allowlist e substitui pelo **Site URL**, sem erro nem
-aviso em lugar nenhum. Enquanto o Site URL ficou em `http://localhost:3000`, todo convite enviado
-por produção levava o convidado para o localhost dele. Em Authentication → URL Configuration:
+**A allowlist de redirect.** `invitations.ts` passa
+`redirectTo: ${NEXT_PUBLIC_SITE_URL}/invite/<token>`, e o Supabase **descarta silenciosamente**
+qualquer `redirectTo` que não case com a allowlist, substituindo pelo **Site URL** — sem erro nem
+aviso em lugar nenhum. Em Authentication → URL Configuration:
 
-- **Site URL** = `https://crm-easyfunnel.vercel.app`
+- **Site URL** = `https://crm-easyfunnel.vercel.app` (é só o fallback; não aceita curinga)
 - **Redirect URLs** = `https://crm-easyfunnel.vercel.app/**` (o curinga é obrigatório: o token do
-  convite varia a cada convite e a comparação é feita sobre a URL inteira)
+  convite varia a cada convite e a comparação é feita sobre a URL inteira; `*` sozinho não
+  atravessa a barra)
 
 Para conferir sem enviar e-mail, `POST /auth/v1/admin/generate_link` devolve a URL final: se o
 `redirect_to` que volta não é o que você mandou, é a allowlist recusando.
+
+> **Ao testar isso pela API crua, `redirect_to` é campo de PRIMEIRO NÍVEL do corpo**, não vai
+> dentro de `options` — `options.redirectTo` é a forma do cliente JS, que a biblioteca traduz. O
+> GoTrue ignora um `redirect_to` aninhado em silêncio e usa o Site URL, produzindo exatamente o
+> mesmo sintoma de uma allowlist mal configurada. Isso já custou um diagnóstico errado aqui: a
+> configuração estava certa e o teste é que estava malformado. Antes de culpar a allowlist, mande
+> um destino sabidamente proibido e compare: se os dois voltam iguais, é o teste.
 
 Nada disso **afeta a suíte de testes**: a stack local inclui o Mailpit
 (`http://127.0.0.1:54324`), que aceita qualquer destinatário e captura o e-mail sem enviar nada
