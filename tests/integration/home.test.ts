@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import type { Database } from '@/types/database.types'
 import { createOrganizationWithClient } from '@/server/organizations'
 import { getHomeDataWithClient } from '@/server/home'
+import { getLocalDateISO } from '@/lib/dates'
 
 import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
@@ -40,7 +41,7 @@ describe('getHomeDataWithClient — escopo por papel', () => {
     const { data: stage } = await ownerClient.from('pipeline_stages').insert({ pipeline_id: pipeline!.id, name: 'Aberto', position: 0, stage_type: 'open' }).select().single()
     const { data: contact } = await ownerClient.from('contacts').insert({ organization_id: org.id, name: 'Contato' }).select().single()
 
-    const today = new Date().toISOString().slice(0, 10)
+    const today = getLocalDateISO()
     // expected_close_date = hoje aciona o critério "closing_soon" em ambos os negócios (ver
     // src/lib/home.ts), o suficiente para o widget 2 não vir vazio e a asserção de escopo ser real.
     // O negócio/lead "do vendedor" é inserido pelo próprio vendedorClient (não pelo admin) para
@@ -93,7 +94,7 @@ describe('getHomeDataWithClient — widgets sempre pessoais', () => {
 
     const { data: contact } = await client.from('contacts').insert({ organization_id: org.id, name: 'Contato Pessoal' }).select().single()
 
-    const today = new Date().toISOString().slice(0, 10)
+    const today = getLocalDateISO()
 
     // Tarefa pendente com due_date + due_time de hoje: dispara o trigger de calendar_events da
     // Fase 3 (sync_task_calendar_event), então deve aparecer em tasksToday.today E em agenda

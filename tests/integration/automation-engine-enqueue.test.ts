@@ -32,7 +32,11 @@ describe('enqueueDealIdleJobs', () => {
     await enqueueDealIdleJobs(admin as never)
     const { data: jobsAfterSecond } = await admin.from('automation_jobs').select('id').eq('automation_id', automation!.id).eq('record_id', deal!.id)
     expect(jobsAfterSecond).toHaveLength(1) // não duplicou
-  })
+    // Timeout explícito, como em home.test.ts: `enqueueDealIdleJobs` varre `deals` de TODAS as
+    // organizações (é uma função de cron, roda com service role sem escopo de org), então o custo
+    // cresce com o tamanho global da tabela — que aumenta a cada rodada da suíte, porque os testes
+    // de integração não são idempotentes. 5000ms (o padrão) já não basta.
+  }, 20_000)
 
   it('não enfileira para negócio dentro do limite nem para automação inativa', async () => {
     const suffix = Date.now()
@@ -86,7 +90,8 @@ describe('enqueueDealIdleJobs', () => {
     const { data: jobsAfterSecond } = await admin.from('automation_jobs').select('record_id').eq('automation_id', automation!.id)
     expect(jobsAfterSecond).toHaveLength(3)
     expect(new Set(jobsAfterSecond!.map((j) => j.record_id))).toEqual(new Set(dealIds))
-  })
+    // Mesmo motivo do timeout do primeiro teste deste describe.
+  }, 20_000)
 
   it('cursor avança entre chamadas mesmo quando a primeira página vem inteiramente já enfileirada, alcançando o negócio no fim da ordenação por id', async () => {
     const suffix = Date.now()
@@ -142,7 +147,8 @@ describe('enqueueDealIdleJobs', () => {
     expect(jobs).toHaveLength(4) // os 2 pré-existentes + os 2 novos, sem duplicar
     expect(new Set(jobs!.map((j) => j.record_id))).toEqual(new Set(dealIds))
     expect(jobs!.some((j) => j.record_id === lastInOrder)).toBe(true) // alcançou o último da ordenação
-  })
+    // Mesmo motivo do timeout do primeiro teste deste describe, agravado: são 4 chamadas seguidas.
+  }, 30_000)
 })
 
 describe('enqueueTaskDueNotifications', () => {
@@ -153,7 +159,7 @@ describe('enqueueTaskDueNotifications', () => {
     const { data: org } = await client.rpc('create_organization', { org_name: `Due A ${suffix}`, org_slug: `due-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
-    const today = new Date().toISOString().slice(0, 10)
+    const today = new Date().toISOString().slice(0, 10) // UTC de proposito: espelha enqueueTaskDueNotifications (automation-engine.ts:135), que usa UTC. Ver debito registrado — a funcao diverge do resto do app, que usa America/Sao_Paulo.
     const { data: task } = await client.from('tasks').insert({
       organization_id: orgId, title: 'Ligar', type: 'call', owner_id: owner.id, lead_id: lead!.id, due_date: today,
     }).select().single()
@@ -175,7 +181,7 @@ describe('enqueueTaskDueNotifications', () => {
     const { data: org } = await client.rpc('create_organization', { org_name: `Due B ${suffix}`, org_slug: `due-b-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
-    const today = new Date().toISOString().slice(0, 10)
+    const today = new Date().toISOString().slice(0, 10) // UTC de proposito: espelha enqueueTaskDueNotifications (automation-engine.ts:135), que usa UTC. Ver debito registrado — a funcao diverge do resto do app, que usa America/Sao_Paulo.
     await client.from('tasks').insert({ organization_id: orgId, title: 'Sem responsável', type: 'call', lead_id: lead!.id, due_date: today })
     await client.from('tasks').insert({
       organization_id: orgId, title: 'Concluída', type: 'call', owner_id: owner.id, lead_id: lead!.id, due_date: today, status: 'completed',
@@ -193,7 +199,7 @@ describe('enqueueTaskDueNotifications', () => {
     const { data: org } = await client.rpc('create_organization', { org_name: `Due C ${suffix}`, org_slug: `due-c-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
-    const today = new Date().toISOString().slice(0, 10)
+    const today = new Date().toISOString().slice(0, 10) // UTC de proposito: espelha enqueueTaskDueNotifications (automation-engine.ts:135), que usa UTC. Ver debito registrado — a funcao diverge do resto do app, que usa America/Sao_Paulo.
     const { data: task } = await client.from('tasks').insert({
       organization_id: orgId, title: 'Ligar', type: 'call', owner_id: owner.id, lead_id: lead!.id, due_date: today,
     }).select().single()
