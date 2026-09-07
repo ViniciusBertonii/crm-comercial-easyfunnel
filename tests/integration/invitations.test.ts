@@ -44,7 +44,19 @@ describe('convite de membro', () => {
     const adminClient = await signedInClient(`admin-${suffix}@teste.local`)
     const organization = await createOrganizationWithClient(adminClient, 'Empresa Convite')
 
-    const invitedEmail = `convidado-${suffix}@teste.local`
+    // ESTE TESTE SÓ PASSA COM SMTP PRÓPRIO CONFIGURADO (ex.: Resend) no projeto Supabase.
+    //
+    // `inviteUserByEmail` usa o serviço de e-mail EMBUTIDO do Supabase enquanto não houver SMTP
+    // customizado, e a documentação é explícita: "Unless you configure a custom SMTP server for
+    // your project, Supabase Auth will refuse to deliver messages to addresses that are not part
+    // of the project's team". Ou seja, qualquer convidado que não esteja na equipe do projeto é
+    // recusado com `400: Email address ... is invalid` — mensagem enganosa, porque o endereço não
+    // tem nada de errado. `@teste.local` falhava por isso, e `@example.com` também.
+    //
+    // Mantido `@example.com` (reservado pela RFC 2606, nunca entrega a ninguém de verdade) porque
+    // é o endereço correto para um teste assim que o SMTP existir. Os demais e-mails deste arquivo
+    // seguem em `@teste.local` porque vão pela API admin (`createUser`), que não envia nada.
+    const invitedEmail = `convidado-${suffix}@example.com`
     const invitation = await inviteMemberWithClient(adminClient, organization.id, invitedEmail, 'sdr')
 
     const invitedClient = await signedInClient(invitedEmail)

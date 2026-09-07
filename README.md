@@ -35,6 +35,20 @@ CRM SaaS multi-tenant (Next.js 15 App Router + TypeScript + Tailwind v4 + shadcn
    - `NEXT_PUBLIC_SITE_URL` — URL base do app (ex.: `http://localhost:3000`), usada em links gerados
      pelo servidor (ex.: convites).
 
+### Convite por e-mail exige SMTP próprio (pendência conhecida)
+
+O convite de membro (`inviteMemberWithClient`) chama `auth.admin.inviteUserByEmail`, que usa o
+serviço de e-mail **embutido** do Supabase enquanto não houver SMTP customizado. Esse serviço
+**recusa entregar para qualquer endereço que não seja da equipe do projeto** e devolve
+`400: Email address "..." is invalid` — mensagem enganosa, porque o endereço não tem defeito
+nenhum. Além disso ele é limitado a 2 e-mails/hora e a própria documentação diz que não serve
+para produção.
+
+Consequência prática: **convidar alguém de fora não funciona hoje**, e
+`tests/integration/invitations.test.ts` falha por isso — não por bug do produto. Configurar um
+provedor de SMTP (Resend, por exemplo) em Authentication → Emails no dashboard resolve o teste e
+é pré-requisito do primeiro deploy real.
+
 ### Aplicando migrations novas ao projeto na nuvem
 
 Migrations em `supabase/migrations/` continuam sendo a fonte da verdade do schema, mas não há mais
