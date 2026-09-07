@@ -25,5 +25,12 @@ export default defineConfig({
     globalSetup: ['./tests/global-setup.ts'],
     globals: true,
     include: ['tests/**/*.test.{ts,tsx}'],
+    // 5000ms (o padrão do Vitest) é curto demais para esta suíte: os testes de integração falam
+    // com um Postgres REAL na nuvem pela rede, e a suíte roda 192 arquivos em paralelo. Testes
+    // sem nenhum problema de lógica estouravam o padrão de forma intermitente, em arquivos
+    // diferentes a cada rodada — ruído que escondia falhas de verdade. Timeouts explícitos e
+    // maiores continuam sendo declarados caso a caso onde o teste é reconhecidamente pesado.
+    testTimeout: 20_000,
+    hookTimeout: 20_000,
   },
 })

@@ -25,12 +25,12 @@ describe('enqueueDealIdleJobs', () => {
     const staleDate = new Date(Date.now() - 10 * 86_400_000).toISOString()
     await admin.from('deals').update({ stage_entered_at: staleDate }).eq('id', deal!.id)
 
-    const firstRun = await enqueueDealIdleJobs(admin as never)
+    const firstRun = await enqueueDealIdleJobs(admin as never, { organizationId: orgId })
     expect(firstRun).toBeGreaterThanOrEqual(1)
     const { data: jobsAfterFirst } = await admin.from('automation_jobs').select('id').eq('automation_id', automation!.id).eq('record_id', deal!.id)
     expect(jobsAfterFirst).toHaveLength(1)
 
-    await enqueueDealIdleJobs(admin as never)
+    await enqueueDealIdleJobs(admin as never, { organizationId: orgId })
     const { data: jobsAfterSecond } = await admin.from('automation_jobs').select('id').eq('automation_id', automation!.id).eq('record_id', deal!.id)
     expect(jobsAfterSecond).toHaveLength(1) // não duplicou
     // Timeout explícito, como em home.test.ts: `enqueueDealIdleJobs` varre `deals` de TODAS as
@@ -55,7 +55,7 @@ describe('enqueueDealIdleJobs', () => {
       organization_id: orgId, title: 'D', pipeline_id: pipeline!.id, stage_id: stage!.id, contact_id: contact!.id,
     })
 
-    await enqueueDealIdleJobs(admin as never)
+    await enqueueDealIdleJobs(admin as never, { organizationId: orgId })
     const { data: jobs } = await admin.from('automation_jobs').select('id').eq('organization_id', orgId)
     expect(jobs).toEqual([])
   })
@@ -81,12 +81,12 @@ describe('enqueueDealIdleJobs', () => {
       dealIds.push(deal!.id)
     }
 
-    const firstRun = await enqueueDealIdleJobs(admin as never, { batchLimit: 2 })
+    const firstRun = await enqueueDealIdleJobs(admin as never, { batchLimit: 2, organizationId: orgId })
     expect(firstRun).toBe(2)
     const { data: jobsAfterFirst } = await admin.from('automation_jobs').select('record_id').eq('automation_id', automation!.id)
     expect(jobsAfterFirst).toHaveLength(2)
 
-    const secondRun = await enqueueDealIdleJobs(admin as never, { batchLimit: 2 })
+    const secondRun = await enqueueDealIdleJobs(admin as never, { batchLimit: 2, organizationId: orgId })
     expect(secondRun).toBe(1) // o negócio restante
     const { data: jobsAfterSecond } = await admin.from('automation_jobs').select('record_id').eq('automation_id', automation!.id)
     expect(jobsAfterSecond).toHaveLength(3)
@@ -141,7 +141,7 @@ describe('enqueueDealIdleJobs', () => {
     // e chamadas seguintes alcançam o backlog novo, incluindo o negócio no
     // fim da ordenação por id.
     for (let i = 0; i < 4; i++) {
-      await enqueueDealIdleJobs(admin as never, { batchLimit: 2 })
+      await enqueueDealIdleJobs(admin as never, { batchLimit: 2, organizationId: orgId })
     }
 
     const { data: jobs } = await admin.from('automation_jobs').select('record_id').eq('automation_id', automation!.id)
@@ -165,12 +165,12 @@ describe('enqueueTaskDueNotifications', () => {
       organization_id: orgId, title: 'Ligar', type: 'call', owner_id: owner.id, lead_id: lead!.id, due_date: today,
     }).select().single()
 
-    const firstRun = await enqueueTaskDueNotifications(admin as never)
+    const firstRun = await enqueueTaskDueNotifications(admin as never, { organizationId: orgId })
     expect(firstRun).toBeGreaterThanOrEqual(1)
     const { data: after } = await admin.from('notifications').select('id').eq('recipient_id', owner.id).eq('link_record_id', task!.id)
     expect(after).toHaveLength(1)
 
-    await enqueueTaskDueNotifications(admin as never)
+    await enqueueTaskDueNotifications(admin as never, { organizationId: orgId })
     const { data: afterSecond } = await admin.from('notifications').select('id').eq('recipient_id', owner.id).eq('link_record_id', task!.id)
     expect(afterSecond).toHaveLength(1) // não duplicou
   })
@@ -188,7 +188,7 @@ describe('enqueueTaskDueNotifications', () => {
       organization_id: orgId, title: 'Concluída', type: 'call', owner_id: owner.id, lead_id: lead!.id, due_date: today, status: 'completed',
     })
 
-    await enqueueTaskDueNotifications(admin as never)
+    await enqueueTaskDueNotifications(admin as never, { organizationId: orgId })
     const { data: notifications } = await admin.from('notifications').select('id').eq('organization_id', orgId)
     expect(notifications).toEqual([])
   })
@@ -205,7 +205,7 @@ describe('enqueueTaskDueNotifications', () => {
       organization_id: orgId, title: 'Ligar', type: 'call', owner_id: owner.id, lead_id: lead!.id, due_date: today,
     }).select().single()
 
-    await enqueueTaskDueNotifications(admin as never)
+    await enqueueTaskDueNotifications(admin as never, { organizationId: orgId })
     const { data: firstNotifs } = await admin.from('notifications').select('id').eq('link_record_id', task!.id)
     expect(firstNotifs).toHaveLength(1)
     const firstNotificationId = firstNotifs![0]!.id
@@ -215,7 +215,7 @@ describe('enqueueTaskDueNotifications', () => {
     const { error: rescheduleErr } = await client.rpc('reschedule_task', { p_task_id: task!.id, p_due_date: today, p_due_time: null })
     expect(rescheduleErr).toBeNull()
 
-    await enqueueTaskDueNotifications(admin as never)
+    await enqueueTaskDueNotifications(admin as never, { organizationId: orgId })
     const { data: afterReschedule } = await admin.from('notifications').select('id').eq('link_record_id', task!.id)
     expect(afterReschedule!.length).toBe(2) // a original + a nova pós-reagendamento
     expect(afterReschedule!.some((n) => n.id === firstNotificationId)).toBe(true) // a original não foi apagada

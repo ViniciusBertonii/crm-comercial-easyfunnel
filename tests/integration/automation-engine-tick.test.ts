@@ -33,7 +33,7 @@ describe('processAutomationTickWithClient', () => {
       run_after: new Date(Date.now() - 5 * 60_000).toISOString(),
     }).select().single()
 
-    const result = await processAutomationTickWithClient(admin as never, { batchSize: 10 })
+    const result = await processAutomationTickWithClient(admin as never, { batchSize: 10, organizationId: orgId })
     expect(result.processed).toBeGreaterThanOrEqual(1)
 
     const { data: jobAfter } = await admin.from('automation_jobs').select('status').eq('id', job!.id).single()
@@ -64,20 +64,20 @@ describe('processAutomationTickWithClient', () => {
       run_after: new Date(Date.now() - 5 * 60_000).toISOString(),
     }).select().single()
 
-    await processAutomationTickWithClient(admin as never, { batchSize: 10 })
+    await processAutomationTickWithClient(admin as never, { batchSize: 10, organizationId: orgId })
     let { data: jobAfter } = await admin.from('automation_jobs').select('status, attempts, run_after').eq('id', job!.id).single()
     expect(jobAfter!.status).toBe('pending')
     expect(jobAfter!.attempts).toBe(1)
 
     // acelera o backoff pra não esperar 2 minutos reais entre tentativas.
     await admin.from('automation_jobs').update({ run_after: new Date().toISOString() }).eq('id', job!.id)
-    await processAutomationTickWithClient(admin as never, { batchSize: 10 })
+    await processAutomationTickWithClient(admin as never, { batchSize: 10, organizationId: orgId })
     ;({ data: jobAfter } = await admin.from('automation_jobs').select('status, attempts, run_after').eq('id', job!.id).single())
     expect(jobAfter!.status).toBe('pending')
     expect(jobAfter!.attempts).toBe(2)
 
     await admin.from('automation_jobs').update({ run_after: new Date().toISOString() }).eq('id', job!.id)
-    await processAutomationTickWithClient(admin as never, { batchSize: 10 })
+    await processAutomationTickWithClient(admin as never, { batchSize: 10, organizationId: orgId })
     ;({ data: jobAfter } = await admin.from('automation_jobs').select('status, attempts').eq('id', job!.id).single())
     expect(jobAfter!.status).toBe('failed')
     expect(jobAfter!.attempts).toBe(3)
@@ -109,8 +109,8 @@ describe('processAutomationTickWithClient', () => {
     }).select().single()
 
     const [resultA, resultB] = await Promise.all([
-      processAutomationTickWithClient(admin as never, { batchSize: 10 }),
-      processAutomationTickWithClient(admin as never, { batchSize: 10 }),
+      processAutomationTickWithClient(admin as never, { batchSize: 10, organizationId: orgId }),
+      processAutomationTickWithClient(admin as never, { batchSize: 10, organizationId: orgId }),
     ])
     expect(resultA.processed + resultB.processed).toBe(1) // só uma das duas chamadas pegou o job
 
@@ -169,7 +169,7 @@ describe('processAutomationTickWithClient', () => {
       },
     })
 
-    const result = await processAutomationTickWithClient(flakyClient as never, { batchSize: 10 })
+    const result = await processAutomationTickWithClient(flakyClient as never, { batchSize: 10, organizationId: orgId })
     expect(result.processed).toBeGreaterThanOrEqual(1)
 
     const { data: jobAfter } = await admin.from('automation_jobs').select('status').eq('id', job!.id).single()

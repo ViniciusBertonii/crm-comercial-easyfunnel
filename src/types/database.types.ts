@@ -1966,7 +1966,7 @@ export type Database = {
         Returns: undefined
       }
       automation_claim_jobs: {
-        Args: { p_limit: number }
+        Args: { p_limit: number; p_organization_id?: string }
         Returns: {
           attempts: number
           automation_id: string

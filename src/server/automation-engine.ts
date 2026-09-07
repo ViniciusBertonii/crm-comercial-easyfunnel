@@ -8,14 +8,21 @@ import { getLocalDateISO } from '@/lib/dates'
 type AutomationRow = Database['public']['Tables']['automations']['Row']
 
 export async function enqueueDealIdleJobs(
-  supabase: SupabaseClient<Database>, options: { batchLimit?: number } = {},
+  supabase: SupabaseClient<Database>,
+  // `organizationId` é OPCIONAL e default global (undefined) — o cron de produção continua
+  // varrendo todas as organizações numa passada. Existe para que os testes de integração possam
+  // processar só a própria fila: sem isso, arquivos rodando em paralelo consumiam os jobs uns dos
+  // outros e as asserções sobre o contador de retorno eram não-determinísticas.
+  options: { batchLimit?: number; organizationId?: string } = {},
 ): Promise<number> {
   const batchLimit = options.batchLimit ?? 500
-  const { data: automations, error } = await supabase
+  let automationsQuery = supabase
     .from('automations')
     .select('id, organization_id, trigger_config')
     .eq('trigger_type', 'deal_idle')
     .eq('is_active', true)
+  if (options.organizationId) automationsQuery = automationsQuery.eq('organization_id', options.organizationId)
+  const { data: automations, error } = await automationsQuery
   if (error) throw new Error('Não foi possível carregar automações deal_idle.')
 
   let enqueued = 0
@@ -132,19 +139,25 @@ export async function enqueueDealIdleJobs(
   return enqueued
 }
 
-export async function enqueueTaskDueNotifications(supabase: SupabaseClient<Database>): Promise<number> {
+export async function enqueueTaskDueNotifications(
+  supabase: SupabaseClient<Database>,
+  // Mesma razão do escopo opcional de `enqueueDealIdleJobs`: global por padrão, escopável no teste.
+  options: { organizationId?: string } = {},
+): Promise<number> {
   // `getLocalDateISO()` e não `new Date().toISOString()`: `toISOString` devolve UTC
   // independente do `TZ=America/Sao_Paulo` fixado em next.config.ts, então das 21h à
   // meia-noite o cron procurava tarefas que vencem AMANHÃ e ignorava as de hoje —
   // enquanto `due_date` é gravado pela UI em data local. 5ª recorrência desta classe
   // de bug no projeto (ver Fase 4, que fixou o TZ justamente por isso).
   const today = getLocalDateISO()
-  const { data: tasks, error } = await supabase
+  let tasksQuery = supabase
     .from('tasks')
     .select('id, organization_id, title, owner_id, updated_at')
     .eq('due_date', today)
     .eq('status', 'pending')
     .not('owner_id', 'is', null)
+  if (options.organizationId) tasksQuery = tasksQuery.eq('organization_id', options.organizationId)
+  const { data: tasks, error } = await tasksQuery
   if (error) throw new Error('Não foi possível carregar tarefas vencendo hoje.')
 
   let created = 0
@@ -415,22 +428,29 @@ export async function processAutomationJob(
 }
 
 export async function processAutomationTickWithClient(
-  supabase: SupabaseClient<Database>, options: { batchSize?: number } = {},
+  supabase: SupabaseClient<Database>,
+  // `organizationId` opcional: ver comentário em `enqueueDealIdleJobs`. Sem ele o tick é global,
+  // que é como o cron de produção roda.
+  options: { batchSize?: number; organizationId?: string } = {},
 ): Promise<{ processed: number }> {
   const batchSize = options.batchSize ?? 15
+  const scope = options.organizationId ? { organizationId: options.organizationId } : {}
 
   try {
-    await enqueueDealIdleJobs(supabase)
+    await enqueueDealIdleJobs(supabase, scope)
   } catch (err) {
     console.error('Falha ao enfileirar jobs de negócio parado:', err)
   }
   try {
-    await enqueueTaskDueNotifications(supabase)
+    await enqueueTaskDueNotifications(supabase, scope)
   } catch (err) {
     console.error('Falha ao enfileirar notificações de tarefa vencendo:', err)
   }
 
-  const { data: jobs, error: claimError } = await supabase.rpc('automation_claim_jobs', { p_limit: batchSize })
+  const { data: jobs, error: claimError } = await supabase.rpc('automation_claim_jobs', {
+    p_limit: batchSize,
+    p_organization_id: options.organizationId ?? undefined,
+  })
   if (claimError) throw new Error(`Não foi possível reivindicar jobs pendentes: ${claimError.message}`)
 
   let processed = 0
