@@ -3,17 +3,17 @@ import { createOrganizationWithClient } from '@/server/organizations'
 import { getSellersReportWithClient } from '@/server/reports/sellers'
 import { getLocalDateISO, addLocalDays } from '@/lib/dates'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, createConfirmedUser, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('getSellersReportWithClient — % da meta por vendedor', () => {
   it('vendedor com meta ativa ganha goalPct; sem meta ativa, goalPct é null', async () => {
     const s = Date.now()
-    const seller = await createConfirmedUser(`sellers-goal-${s}@teste.local`)
-    const client = await signIn(`sellers-goal-${s}@teste.local`)
+    const { id: sellerId, client } = await takeIdentity()
     const org = await createOrganizationWithClient(client, 'Sellers Goal Org')
-    const sellerId = seller.id
 
+    // Segundo membro só precisa existir como linha em `memberships` — nunca autentica,
+    // então `createConfirmedUser` (API admin) não consome o rate limit de sign-in.
     const other = await createConfirmedUser(`sellers-goal-other-${s}@teste.local`)
     await admin.from('memberships').insert({ organization_id: org.id, user_id: other.id, role: 'vendedor' })
 

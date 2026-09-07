@@ -1,22 +1,20 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import { deleteLeadWithClient } from '@/server/leads'
 import { deleteContactWithClient } from '@/server/contacts'
 import { deleteCompanyWithClient } from '@/server/companies'
 import { createTagWithClient, attachTagWithClient } from '@/server/tags'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity, type TestIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('excluir registro com tag anexada não viola activity_log.organization_id', () => {
-  let clientA: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
   let orgAId: string
   let tagId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`delcascade-a-${suffix}@teste.local`, 'senha-teste-123')
-    clientA = await signIn(`delcascade-a-${suffix}@teste.local`, 'senha-teste-123')
+    ;({ client: clientA } = await takeIdentity())
     const { data: orgA, error } = await clientA.rpc('create_organization', {
       org_name: 'DelCascade Org', org_slug: `delcascade-org-${suffix}`,
     })

@@ -1,34 +1,26 @@
 // tests/integration/pipelines.test.ts
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
+import { adminClient, takeIdentity, type TestIdentity } from '../helpers/supabase'
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
-const admin = createClient(url, serviceKey)
+const admin = adminClient()
 
 describe('isolamento de RLS em pipelines', () => {
-  let clientA: ReturnType<typeof createClient>
-  let clientB: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
+  let clientB: TestIdentity['client']
   let orgAId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await admin.auth.admin.createUser({ email: `pipe-a-${suffix}@teste.local`, password: 'senha-teste-123', email_confirm: true })
-    await admin.auth.admin.createUser({ email: `pipe-b-${suffix}@teste.local`, password: 'senha-teste-123', email_confirm: true })
-
-    // Cada cliente precisa de uma sessão isolada: sem isso, os dois clientes
-    // (usuário A e usuário B) compartilhariam o mesmo localStorage do jsdom e a
-    // sessão de um sobrescreveria a do outro, invalidando o teste de isolamento
-    // (mesmo cuidado adotado em rls-isolation.test.ts).
-    clientA = createClient(url, anonKey, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    })
-    await clientA.auth.signInWithPassword({ email: `pipe-a-${suffix}@teste.local`, password: 'senha-teste-123' })
-    clientB = createClient(url, anonKey, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    })
-    await clientB.auth.signInWithPassword({ email: `pipe-b-${suffix}@teste.local`, password: 'senha-teste-123' })
+    // Duas identidades DISTINTAS do pool: o cursor avança a cada chamada. Cada uma já vem
+    // com cliente próprio (`persistSession: false`), o que resolve a colisão de localStorage
+    // do jsdom que antes exigia construir os dois clientes à mão aqui.
+    const identityA = await takeIdentity()
+    const identityB = await takeIdentity()
+    // Se o pool encolher ou o cursor mudar e as duas pontas colapsarem na mesma identidade,
+    // este teste de isolamento deixa de provar qualquer coisa — quebre alto, não em silêncio.
+    expect(identityA.id).not.toBe(identityB.id)
+    clientA = identityA.client
+    clientB = identityB.client
 
     const { data: orgA } = await clientA.rpc('create_organization', { org_name: 'Org Pipe A', org_slug: `org-pipe-a-${suffix}` })
     orgAId = (orgA as { id: string }).id

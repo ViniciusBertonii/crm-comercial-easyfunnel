@@ -1,14 +1,13 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import {
   createLossReasonWithClient, updateLossReasonWithClient, deleteLossReasonWithClient, listLossReasonsWithClient,
 } from '@/server/loss-reasons'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity, type TestIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('loss_reasons: CRUD via funções puras', () => {
-  let client: ReturnType<typeof createClient>
+  let client: TestIdentity['client']
   let orgId: string
   let pipelineId: string
   let stageId: string
@@ -16,8 +15,8 @@ describe('loss_reasons: CRUD via funções puras', () => {
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`lract-a-${suffix}@teste.local`, 'senha-teste-123')
-    client = await signIn(`lract-a-${suffix}@teste.local`, 'senha-teste-123')
+    const identity = await takeIdentity()
+    client = identity.client
     const { data: org, error } = await client.rpc('create_organization', {
       org_name: 'LRAct Org', org_slug: `lract-org-${suffix}`,
     })

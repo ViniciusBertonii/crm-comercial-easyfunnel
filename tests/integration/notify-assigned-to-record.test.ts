@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, createConfirmedUser, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('notify_assigned_to_record', () => {
   it('notifica o novo responsável quando outra pessoa muda o owner_id de um negócio', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`notify-a1-${suffix}@teste.local`, 'senha-teste-123')
-    const client1 = await signIn(`notify-a1-${suffix}@teste.local`, 'senha-teste-123')
+    const identity1 = await takeIdentity()
+    const client1 = identity1.client
     const { data: org } = await client1.rpc('create_organization', { org_name: 'Notify A', org_slug: `notify-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const user2 = await createConfirmedUser(`notify-a2-${suffix}@teste.local`, 'senha-teste-123')
@@ -31,13 +31,13 @@ describe('notify_assigned_to_record', () => {
 
   it('não notifica quando o próprio usuário se atribui', async () => {
     const suffix = Date.now()
-    const user = await createConfirmedUser(`notify-b-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`notify-b-${suffix}@teste.local`, 'senha-teste-123')
+    const identity = await takeIdentity()
+    const client = identity.client
     const { data: org } = await client.rpc('create_organization', { org_name: 'Notify B', org_slug: `notify-b-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
 
-    await client.from('leads').update({ owner_id: user.id }).eq('id', lead!.id)
+    await client.from('leads').update({ owner_id: identity.id }).eq('id', lead!.id)
 
     const { data: notifications } = await admin.from('notifications').select('*').eq('link_record_id', lead!.id)
     expect(notifications).toEqual([])

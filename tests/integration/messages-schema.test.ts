@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('messages — triggers de sincronização e posse', () => {
   it('inbound incrementa unread, outbound não, e atualiza last_message_*', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`msg-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`msg-a-${suffix}@teste.local`, 'senha-teste-123')
+    const identity = await takeIdentity()
+    const client = identity.client
     const { data: org } = await client.rpc('create_organization', { org_name: 'Msg A', org_slug: `msg-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: contact } = await client.from('contacts').insert({ organization_id: orgId, name: 'Contato' }).select().single()
@@ -33,8 +33,8 @@ describe('messages — triggers de sincronização e posse', () => {
 
   it('achado 1: mensagem inbound com data no passado não sobrescreve o preview mais recente', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`msg-b-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`msg-b-${suffix}@teste.local`, 'senha-teste-123')
+    const identity = await takeIdentity()
+    const client = identity.client
     const { data: org } = await client.rpc('create_organization', { org_name: 'Msg B', org_slug: `msg-b-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: contact } = await client.from('contacts').insert({ organization_id: orgId, name: 'Contato' }).select().single()
@@ -64,8 +64,8 @@ describe('messages — triggers de sincronização e posse', () => {
 
   it('não aceita message com organization_id diferente do da conversa', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`msg-x-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`msg-x-${suffix}@teste.local`, 'senha-teste-123')
+    const identity = await takeIdentity()
+    const client = identity.client
     const { data: orgA } = await client.rpc('create_organization', { org_name: 'MX A', org_slug: `mx-a-${suffix}` })
     const { data: orgB } = await client.rpc('create_organization', { org_name: 'MX B', org_slug: `mx-b-${suffix}` })
     const orgAId = (orgA as { id: string }).id

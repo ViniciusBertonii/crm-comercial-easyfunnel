@@ -1,22 +1,22 @@
 // tests/integration/leads.test.ts
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity, type TestIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('isolamento de leads entre organizações', () => {
-  let clientA: ReturnType<typeof createClient>
-  let clientB: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
+  let clientB: TestIdentity['client']
   let orgAId: string
   let leadAId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`lead-a-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`lead-b-${suffix}@teste.local`, 'senha-teste-123')
-    clientA = await signIn(`lead-a-${suffix}@teste.local`, 'senha-teste-123')
-    clientB = await signIn(`lead-b-${suffix}@teste.local`, 'senha-teste-123')
+    const identityA = await takeIdentity()
+    const identityB = await takeIdentity()
+    expect(identityA.id).not.toBe(identityB.id)
+    clientA = identityA.client
+    clientB = identityB.client
 
     const { data: orgA, error: errA } = await clientA.rpc('create_organization', {
       org_name: 'Lead A Org', org_slug: `lead-a-org-${suffix}`,

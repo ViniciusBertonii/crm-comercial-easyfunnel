@@ -1,19 +1,16 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import { createTagWithClient, attachTagWithClient, detachTagWithClient } from '@/server/tags'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
-const admin = adminClient()
+import { takeIdentity, type TestIdentity } from '../helpers/supabase'
 
 describe('tags: criar, anexar e remover', () => {
-  let clientA: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
   let orgAId: string
   let leadAId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`tagact-a-${suffix}@teste.local`, 'senha-teste-123')
-    clientA = await signIn(`tagact-a-${suffix}@teste.local`, 'senha-teste-123')
+    clientA = (await takeIdentity()).client
     const { data: orgA, error } = await clientA.rpc('create_organization', {
       org_name: 'TagAct Org', org_slug: `tagact-org-${suffix}`,
     })

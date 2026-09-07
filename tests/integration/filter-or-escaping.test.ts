@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import { applyFilterToQuery, type FilterState } from '@/lib/filter-state'
 
 // Verificação empírica: o combinador 'or' de applyFilterToQuery monta uma expressão
@@ -10,11 +9,11 @@ import { applyFilterToQuery, type FilterState } from '@/lib/filter-state'
 // (nome de empresa com vírgula e parênteses) contra o Supabase local de verdade, para
 // confirmar empiricamente se o código do brief quebra ou não.
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity, type TestIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('applyFilterToQuery — combinador "or" com valores contendo vírgula e parênteses', () => {
-  let client: ReturnType<typeof createClient>
+  let client: TestIdentity['client']
   let orgId: string
   const targetName = 'Empresa, Filial (SP)'
   const phoneName = 'Lead com telefone BR'
@@ -22,8 +21,8 @@ describe('applyFilterToQuery — combinador "or" com valores contendo vírgula e
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`or-escape-${suffix}@teste.local`, 'senha-teste-123')
-    client = await signIn(`or-escape-${suffix}@teste.local`, 'senha-teste-123')
+    const identity = await takeIdentity()
+    client = identity.client
     const { data: org, error } = await client.rpc('create_organization', {
       org_name: 'Or Escape Org', org_slug: `or-escape-org-${suffix}`,
     })
@@ -85,13 +84,13 @@ describe('applyFilterToQuery — combinador "or" com valores contendo vírgula e
 // colunas reais do schema desta fase: `custom_field_definitions.position` (integer) e
 // `contacts.birthday` (date).
 describe('applyFilterToQuery — combinador "or" com condições numéricas e de data', () => {
-  let client: ReturnType<typeof createClient>
+  let client: TestIdentity['client']
   let orgId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`or-escape-typed-${suffix}@teste.local`, 'senha-teste-123')
-    client = await signIn(`or-escape-typed-${suffix}@teste.local`, 'senha-teste-123')
+    const identity = await takeIdentity()
+    client = identity.client
     const { data: org, error } = await client.rpc('create_organization', {
       org_name: 'Or Escape Typed Org', org_slug: `or-escape-typed-org-${suffix}`,
     })

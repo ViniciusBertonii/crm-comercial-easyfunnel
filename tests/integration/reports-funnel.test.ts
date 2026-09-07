@@ -5,20 +5,19 @@ import { createOrganizationWithClient } from '@/server/organizations'
 import { resolveReportFilters } from '@/server/reports/filters'
 import { getFunnelReportWithClient } from '@/server/reports/funnel'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 async function addMember(
   orgId: string,
-  email: string,
   role: Database['public']['Enums']['membership_role'],
 ) {
-  const user = await createConfirmedUser(email)
+  const identity = await takeIdentity()
   const { error } = await admin
     .from('memberships')
-    .insert({ organization_id: orgId, user_id: user.id, role })
+    .insert({ organization_id: orgId, user_id: identity.id, role })
   if (error) throw error
-  return { client: await signIn(email), userId: user.id }
+  return { client: identity.client, userId: identity.id, email: identity.email }
 }
 
 describe('getFunnelReportWithClient — contagem por etapa + escopo por papel + cross-org', () => {
@@ -30,19 +29,16 @@ describe('getFunnelReportWithClient — contagem por etapa + escopo por papel + 
     const now = new Date(Date.now() + 60 * 60 * 1000)
 
     // --- Org A: gestor + vendedor ---
-    const gestorEmail = `funnel-gestor-${suffix}@teste.local`
-    const gestorUser = await createConfirmedUser(gestorEmail)
-    const gestorClient = await signIn(gestorEmail)
+    const { id: gestorUserId, client: gestorClient } = await takeIdentity()
     const orgA = await createOrganizationWithClient(gestorClient, 'Funnel Org A')
     await admin
       .from('memberships')
       .update({ role: 'gestor' })
       .eq('organization_id', orgA.id)
-      .eq('user_id', gestorUser.id)
+      .eq('user_id', gestorUserId)
 
     const { client: vendedorClient, userId: vendedorId } = await addMember(
       orgA.id,
-      `funnel-vendedor-${suffix}@teste.local`,
       'vendedor',
     )
 
@@ -97,8 +93,8 @@ describe('getFunnelReportWithClient — contagem por etapa + escopo por papel + 
     const d1 = await mkDeal('D1', vendedorId)
     const d2 = await mkDeal('D2', vendedorId)
     const d3 = await mkDeal('D3', vendedorId)
-    const d4 = await mkDeal('D4', gestorUser.id)
-    await mkDeal('D5', gestorUser.id) // fica em s0
+    const d4 = await mkDeal('D4', gestorUserId)
+    await mkDeal('D5', gestorUserId) // fica em s0
 
     const move = async (dealId: string, stageId: string) => {
       const { error } = await admin.from('deals').update({ stage_id: stageId }).eq('id', dealId)
@@ -148,7 +144,7 @@ describe('getFunnelReportWithClient — contagem por etapa + escopo por papel + 
     const gestorFilters = await resolveReportFilters(
       gestorClient,
       { pipeline: pipeline!.id },
-      { viewerId: gestorUser.id, role: 'gestor' },
+      { viewerId: gestorUserId, role: 'gestor' },
       now,
     )
     const gestorResult = await getFunnelReportWithClient(gestorClient, gestorFilters, orgA.id)
@@ -186,15 +182,13 @@ describe('getFunnelReportWithClient — contagem por etapa + escopo por papel + 
     // now() do Postgres (nuvem), minutos à frente do relógio local.
     const now = new Date(Date.now() + 60 * 60 * 1000)
 
-    const gestorEmail = `funnel-snapshot-gestor-${suffix}@teste.local`
-    const gestorUser = await createConfirmedUser(gestorEmail)
-    const gestorClient = await signIn(gestorEmail)
+    const { id: gestorUserId, client: gestorClient } = await takeIdentity()
     const org = await createOrganizationWithClient(gestorClient, 'Funnel Snapshot Org')
     await admin
       .from('memberships')
       .update({ role: 'gestor' })
       .eq('organization_id', org.id)
-      .eq('user_id', gestorUser.id)
+      .eq('user_id', gestorUserId)
 
     const { data: pipeline } = await gestorClient
       .from('pipelines')
@@ -231,7 +225,7 @@ describe('getFunnelReportWithClient — contagem por etapa + escopo por papel + 
       stage_id: stage!.id,
       title: 'Deal Snapshot 1',
       contact_id: contact!.id,
-      owner_id: gestorUser.id,
+      owner_id: gestorUserId,
       value: 100,
     })
     if (deal1Error) throw deal1Error
@@ -247,7 +241,7 @@ describe('getFunnelReportWithClient — contagem por etapa + escopo por papel + 
         stage_id: outraStage!.id,
         title: 'Deal Snapshot 2',
         contact_id: contact!.id,
-        owner_id: gestorUser.id,
+        owner_id: gestorUserId,
         value: 100,
       })
       .select('id')
@@ -265,7 +259,7 @@ describe('getFunnelReportWithClient — contagem por etapa + escopo por papel + 
     const filters = await resolveReportFilters(
       gestorClient,
       { pipeline: pipeline!.id },
-      { viewerId: gestorUser.id, role: 'gestor' },
+      { viewerId: gestorUserId, role: 'gestor' },
       now,
     )
     const result = await getFunnelReportWithClient(gestorClient, filters, org.id)

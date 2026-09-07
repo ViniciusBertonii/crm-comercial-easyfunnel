@@ -1,18 +1,16 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import { findDuplicatesWithClient } from '@/server/duplicates'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity, type TestIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('findDuplicatesWithClient', () => {
-  let clientA: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
   let orgAId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`dup-a-${suffix}@teste.local`, 'senha-teste-123')
-    clientA = await signIn(`dup-a-${suffix}@teste.local`, 'senha-teste-123')
+    ;({ client: clientA } = await takeIdentity())
     const { data: orgA, error } = await clientA.rpc('create_organization', {
       org_name: 'Dup Org', org_slug: `dup-org-${suffix}`,
     })

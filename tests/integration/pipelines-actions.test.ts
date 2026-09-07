@@ -1,23 +1,22 @@
 // tests/integration/pipelines-actions.test.ts
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import {
   createPipelineWithClient, updatePipelineWithClient, deletePipelineWithClient,
   createStageWithClient, updateStageWithClient, deleteStageWithClient, reorderStagesWithClient,
   listPipelinesWithClient,
 } from '@/server/pipelines'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity, type TestIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('pipelines: CRUD via funções puras', () => {
-  let client: ReturnType<typeof createClient>
+  let client: TestIdentity['client']
   let orgId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`pipeact-a-${suffix}@teste.local`, 'senha-teste-123')
-    client = await signIn(`pipeact-a-${suffix}@teste.local`, 'senha-teste-123')
+    const identity = await takeIdentity()
+    client = identity.client
     const { data: org, error } = await client.rpc('create_organization', {
       org_name: 'PipeAct Org', org_slug: `pipeact-org-${suffix}`,
     })

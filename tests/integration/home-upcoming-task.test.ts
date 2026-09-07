@@ -3,14 +3,13 @@ import { describe, it, expect } from 'vitest'
 import { createOrganizationWithClient } from '@/server/organizations'
 import { getHomeDataWithClient } from '@/server/home'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('getHomeDataWithClient — motivo no_upcoming_task', () => {
   it('negócio sem tarefa pendente futura entra na lista com o motivo; com tarefa futura, não entra por esse motivo', async () => {
-    const s = Date.now()
-    const owner = await createConfirmedUser(`home-upcoming-${s}@teste.local`)
-    const client = await signIn(`home-upcoming-${s}@teste.local`)
+    const owner = await takeIdentity()
+    const client = owner.client
     const org = await createOrganizationWithClient(client, 'Home Upcoming')
     const ownerId = owner.id
 

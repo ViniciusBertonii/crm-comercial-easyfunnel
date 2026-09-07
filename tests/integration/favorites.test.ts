@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import { createOrganizationWithClient } from '@/server/organizations'
 import { listFavoriteEntityIdsWithClient, addFavoriteWithClient, removeFavoriteWithClient } from '@/server/favorites'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 // A action `toggleFavorite` é um wrapper fino de ActionResult em torno de addFavoriteWithClient/
@@ -17,12 +16,17 @@ const admin = adminClient()
 // favorites.actions.ts para contornar isso — esse anti-padrão foi removido como Critical na Task 2.
 describe('favorites — favoritar/desfavoritar, isolado por usuário e organização', () => {
   it('adiciona e remove; cada usuário só vê os próprios favoritos; org B não vê os da org A', async () => {
-    const s = Date.now()
-    const userA1 = await createConfirmedUser(`fav-a1-${s}@teste.local`)
-    const clientA1 = await signIn(`fav-a1-${s}@teste.local`)
+    const identityA1 = await takeIdentity()
+    const identityA2 = await takeIdentity()
+    const identityB1 = await takeIdentity()
+    expect(identityA1.id).not.toBe(identityA2.id)
+    expect(identityA1.id).not.toBe(identityB1.id)
+    expect(identityA2.id).not.toBe(identityB1.id)
+    const userA1 = identityA1
+    const clientA1 = identityA1.client
     const orgA = await createOrganizationWithClient(clientA1, 'Fav Org A')
 
-    const userA2 = await createConfirmedUser(`fav-a2-${s}@teste.local`)
+    const userA2 = identityA2
     await admin.from('memberships').insert({ organization_id: orgA.id, user_id: userA2.id, role: 'vendedor' })
 
     await addFavoriteWithClient(clientA1, orgA.id, userA1.id, 'report', '/reports/funnel')
@@ -41,15 +45,15 @@ describe('favorites — favoritar/desfavoritar, isolado por usuário e organiza�
     expect(await listFavoriteEntityIdsWithClient(clientA1, orgA.id, userA1.id, 'report')).toEqual([])
 
     // usuário A2, autenticado como ele mesmo, também só vê os próprios favoritos (RLS por user_id, não só por app)
-    const clientA2 = await signIn(`fav-a2-${s}@teste.local`)
+    const clientA2 = identityA2.client
     await addFavoriteWithClient(clientA2, orgA.id, userA2.id, 'pipeline', 'pipeline-a2')
     expect(await listFavoriteEntityIdsWithClient(clientA2, orgA.id, userA2.id, 'pipeline')).toEqual(['pipeline-a2'])
     expect(await listFavoriteEntityIdsWithClient(clientA1, orgA.id, userA2.id, 'pipeline')).toEqual([])
     const { data: a1ReadsA2Row } = await clientA1.from('favorites').select('id').eq('user_id', userA2.id)
     expect(a1ReadsA2Row ?? []).toEqual([])
 
-    const userB1 = await createConfirmedUser(`fav-b1-${s}@teste.local`)
-    const clientB1 = await signIn(`fav-b1-${s}@teste.local`)
+    const userB1 = identityB1
+    const clientB1 = identityB1.client
     const orgB = await createOrganizationWithClient(clientB1, 'Fav Org B')
 
     await addFavoriteWithClient(clientA1, orgA.id, userA1.id, 'pipeline', 'pipeline-x')

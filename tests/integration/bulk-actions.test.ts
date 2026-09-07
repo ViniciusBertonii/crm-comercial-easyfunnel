@@ -1,14 +1,12 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import {
   bulkUpdateOwnerWithClient, bulkAddTagWithClient, bulkRemoveTagWithClient, bulkDeleteWithClient,
 } from '@/server/bulk-actions'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
-const admin = adminClient()
+import { takeIdentity, type TestIdentity } from '../helpers/supabase'
 
 describe('bulk actions: trocar responsável, tag, excluir', () => {
-  let clientA: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
   let orgAId: string
   let ownerId: string
   let leadIds: string[]
@@ -16,9 +14,9 @@ describe('bulk actions: trocar responsável, tag, excluir', () => {
 
   beforeAll(async () => {
     const suffix = Date.now()
-    const user = await createConfirmedUser(`bulk-a-${suffix}@teste.local`, 'senha-teste-123')
-    ownerId = user.id
-    clientA = await signIn(`bulk-a-${suffix}@teste.local`, 'senha-teste-123')
+    const identity = await takeIdentity()
+    ownerId = identity.id
+    clientA = identity.client
     const { data: orgA, error } = await clientA.rpc('create_organization', {
       org_name: 'Bulk Org', org_slug: `bulk-org-${suffix}`,
     })

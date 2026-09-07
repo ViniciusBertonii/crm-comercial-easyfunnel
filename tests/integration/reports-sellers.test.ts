@@ -5,50 +5,44 @@ import { createOrganizationWithClient } from '@/server/organizations'
 import { resolveReportFilters } from '@/server/reports/filters'
 import { getSellersReportWithClient } from '@/server/reports/sellers'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 async function addMember(
   orgId: string,
-  email: string,
   role: Database['public']['Enums']['membership_role'],
 ) {
-  const user = await createConfirmedUser(email)
+  const identity = await takeIdentity()
   const { error } = await admin
     .from('memberships')
-    .insert({ organization_id: orgId, user_id: user.id, role })
+    .insert({ organization_id: orgId, user_id: identity.id, role })
   if (error) throw error
-  return { client: await signIn(email), userId: user.id }
+  return { client: identity.client, userId: identity.id }
 }
 
 describe('getSellersReportWithClient — métricas por vendedor + escopo por papel + cross-org', () => {
   it('agrega oportunidades/vendas/receita/conversão/ciclo/atividades e isola a organização', async () => {
-    const suffix = Date.now()
     const now = new Date()
     const nowISO = now.toISOString()
     const tenDaysAgoISO = new Date(now.getTime() - 10 * 86_400_000).toISOString()
 
     // --- Org A: gestor + vendedores A e B ---
-    const gestorEmail = `sel-gestor-${suffix}@teste.local`
-    const gestorUser = await createConfirmedUser(gestorEmail)
-    const gestorClient = await signIn(gestorEmail)
+    const gestorIdentity = await takeIdentity()
+    const gestorClient = gestorIdentity.client
     const orgA = await createOrganizationWithClient(gestorClient, 'Sellers Org A')
     await admin
       .from('memberships')
       .update({ role: 'gestor' })
       .eq('organization_id', orgA.id)
-      .eq('user_id', gestorUser.id)
+      .eq('user_id', gestorIdentity.id)
 
-    const { client: vendedorAClient, userId: vendedorAId } = await addMember(
-      orgA.id,
-      `sel-vendedor-a-${suffix}@teste.local`,
-      'vendedor',
-    )
-    const { userId: vendedorBId } = await addMember(
-      orgA.id,
-      `sel-vendedor-b-${suffix}@teste.local`,
-      'vendedor',
-    )
+    const { client: vendedorAClient, userId: vendedorAId } = await addMember(orgA.id, 'vendedor')
+    const { userId: vendedorBId } = await addMember(orgA.id, 'vendedor')
+    // Três identidades distintas do pool: se o cursor colapsar duas delas na mesma
+    // identidade, as linhas por vendedor deixam de provar isolamento por dono.
+    expect(gestorIdentity.id).not.toBe(vendedorAId)
+    expect(gestorIdentity.id).not.toBe(vendedorBId)
+    expect(vendedorAId).not.toBe(vendedorBId)
 
     const { data: pipeline } = await gestorClient
       .from('pipelines')
@@ -167,7 +161,7 @@ describe('getSellersReportWithClient — métricas por vendedor + escopo por pap
     const gestorFilters = await resolveReportFilters(
       gestorClient,
       { pipeline: pipeline!.id },
-      { viewerId: gestorUser.id, role: 'gestor' },
+      { viewerId: gestorIdentity.id, role: 'gestor' },
     )
     const gestor = await getSellersReportWithClient(gestorClient, gestorFilters, orgA.id)
 

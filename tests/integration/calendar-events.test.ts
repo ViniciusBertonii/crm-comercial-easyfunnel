@@ -1,31 +1,30 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
-const admin = adminClient()
+import { takeIdentity, type TestIdentity } from '../helpers/supabase'
 
 describe('calendar_events: espelho de tasks com due_date + due_time', () => {
-  let client: ReturnType<typeof createClient>
+  let client: TestIdentity['client']
   let orgId: string
   // Achado 3 da revisão final da Fase 3: ao contrário de tasks.test.ts/activities.test.ts, este
   // arquivo testava só com uma organização do início ao fim. `calendar_events` só é escrita por
   // trigger (nenhum insert direto do client), mas ainda assim precisa do mesmo teste de isolamento
   // cross-org com dois usuários reais em duas organizações reais que o resto da suíte usa.
-  let clientB: ReturnType<typeof createClient>
+  let clientB: TestIdentity['client']
   let orgBId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`cal-a-${suffix}@teste.local`, 'senha-teste-123')
-    client = await signIn(`cal-a-${suffix}@teste.local`, 'senha-teste-123')
+    const identityA = await takeIdentity()
+    const identityB = await takeIdentity()
+    expect(identityA.id).not.toBe(identityB.id)
+    client = identityA.client
     const { data: org, error } = await client.rpc('create_organization', {
       org_name: 'Cal Org', org_slug: `cal-org-${suffix}`,
     })
     if (error) throw error
     orgId = (org as { id: string }).id
 
-    await createConfirmedUser(`cal-b-${suffix}@teste.local`, 'senha-teste-123')
-    clientB = await signIn(`cal-b-${suffix}@teste.local`, 'senha-teste-123')
+    clientB = identityB.client
     const { data: orgB, error: errorB } = await clientB.rpc('create_organization', {
       org_name: 'Cal Org B', org_slug: `cal-org-b-${suffix}`,
     })

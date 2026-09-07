@@ -1,12 +1,13 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity, type TestIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('notes: CRUD e isolamento', () => {
-  let clientA: ReturnType<typeof createClient>
-  let clientB: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
+  let clientB: TestIdentity['client']
+  let authorAId: string
+  let authorBId: string
   let orgAId: string
   let orgBId: string
   let leadAId: string
@@ -15,10 +16,13 @@ describe('notes: CRUD e isolamento', () => {
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`note-a-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`note-b-${suffix}@teste.local`, 'senha-teste-123')
-    clientA = await signIn(`note-a-${suffix}@teste.local`, 'senha-teste-123')
-    clientB = await signIn(`note-b-${suffix}@teste.local`, 'senha-teste-123')
+    const identityA = await takeIdentity()
+    const identityB = await takeIdentity()
+    expect(identityA.id).not.toBe(identityB.id)
+    clientA = identityA.client
+    clientB = identityB.client
+    authorAId = identityA.id
+    authorBId = identityB.id
 
     const { data: orgA, error: errA } = await clientA.rpc('create_organization', {
       org_name: 'Note A Org', org_slug: `note-a-org-${suffix}`,
@@ -34,13 +38,11 @@ describe('notes: CRUD e isolamento', () => {
     const { data: leadB } = await clientB.from('leads').insert({ organization_id: orgBId, name: 'Lead Nota B' }).select().single()
     leadBId = leadB!.id
 
-    const { data: authUser } = await clientA.auth.getUser()
-
     const { data: note, error: errNote } = await clientA
       .from('notes')
       .insert({
         organization_id: orgAId, record_type: 'lead', record_id: leadAId,
-        author_id: authUser.user!.id, content: 'Ligou, disse que vai avaliar a proposta.',
+        author_id: authorAId, content: 'Ligou, disse que vai avaliar a proposta.',
       })
       .select()
       .single()
@@ -64,23 +66,21 @@ describe('notes: CRUD e isolamento', () => {
   })
 
   it('usuário B não consegue inserir nota na organização A', async () => {
-    const { data: authUserB } = await clientB.auth.getUser()
     const { error } = await clientB
       .from('notes')
       .insert({
         organization_id: orgAId, record_type: 'lead', record_id: leadAId,
-        author_id: authUserB.user!.id, content: 'Nota falsa',
+        author_id: authorBId, content: 'Nota falsa',
       })
     expect(error).not.toBeNull()
   })
 
   it('usuário A não consegue inserir nota com organization_id próprio apontando para lead da organização B', async () => {
-    const { data: authUserA } = await clientA.auth.getUser()
     const { error } = await clientA
       .from('notes')
       .insert({
         organization_id: orgAId, record_type: 'lead', record_id: leadBId,
-        author_id: authUserA.user!.id, content: 'Tentativa de associação cruzada',
+        author_id: authorAId, content: 'Tentativa de associação cruzada',
       })
     expect(error).not.toBeNull()
   })

@@ -1,13 +1,12 @@
 import { describe, it, expect } from 'vitest'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('log_deal_activity — new_stage_type no payload de stage_changed', () => {
   it('grava new_stage_type = won ao mover para uma etapa de ganho', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`stp-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`stp-${suffix}@teste.local`, 'senha-teste-123')
+    const { client } = await takeIdentity()
     const { data: org } = await client.rpc('create_organization', { org_name: 'STP', org_slug: `stp-${suffix}` })
     const orgId = (org as { id: string }).id
 

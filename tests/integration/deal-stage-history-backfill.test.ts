@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 const t = (iso: string) => new Date(iso).getTime()
@@ -8,8 +8,7 @@ const t = (iso: string) => new Date(iso).getTime()
 describe('backfill_deal_stage_history — reconstrução a partir de activity_log', () => {
   it('deal com 2 eventos stage_changed → 3 linhas encadeadas, última aberta, primeira em created_at', async () => {
     const s = Date.now()
-    await createConfirmedUser(`bfh-${s}@teste.local`, 'senha-teste-123')
-    const c = await signIn(`bfh-${s}@teste.local`, 'senha-teste-123')
+    const { client: c } = await takeIdentity()
     const { data: org } = await c.rpc('create_organization', { org_name: 'BFH Org', org_slug: `bfh-org-${s}` })
     const orgId = (org as { id: string }).id
 
@@ -92,8 +91,7 @@ describe('backfill_deal_stage_history — reconstrução a partir de activity_lo
 
   it('deal sem eventos stage_changed → 1 linha aberta em created_at na etapa atual', async () => {
     const s = Date.now()
-    await createConfirmedUser(`bfh2-${s}@teste.local`, 'senha-teste-123')
-    const c = await signIn(`bfh2-${s}@teste.local`, 'senha-teste-123')
+    const { client: c } = await takeIdentity()
     const { data: org } = await c.rpc('create_organization', { org_name: 'BFH2 Org', org_slug: `bfh2-org-${s}` })
     const orgId = (org as { id: string }).id
 
@@ -126,8 +124,7 @@ describe('backfill_deal_stage_history — reconstrução a partir de activity_lo
 
   it('idempotência: rodar o backfill de novo não altera um deal que já tem histórico', async () => {
     const s = Date.now()
-    await createConfirmedUser(`bfh3-${s}@teste.local`, 'senha-teste-123')
-    const c = await signIn(`bfh3-${s}@teste.local`, 'senha-teste-123')
+    const { client: c } = await takeIdentity()
     const { data: org } = await c.rpc('create_organization', { org_name: 'BFH3 Org', org_slug: `bfh3-org-${s}` })
     const orgId = (org as { id: string }).id
 

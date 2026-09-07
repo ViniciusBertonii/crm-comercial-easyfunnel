@@ -1,21 +1,21 @@
 import { describe, it, expect } from 'vitest'
 import { createOrganizationWithClient } from '@/server/organizations'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('goals — RLS + trigger de autorização', () => {
   it('vendedor não cria meta; gestor cria; check de escopo; org A não lê meta da org B', async () => {
-    const s = Date.now()
-    await createConfirmedUser(`goal-admin-${s}@teste.local`)
-    const a = await signIn(`goal-admin-${s}@teste.local`)
+    const identityA = await takeIdentity()
+    const a = identityA.client
     const org = await createOrganizationWithClient(a, 'Goal Org')
     const { data: mA } = await a.from('memberships').select('user_id').eq('organization_id', org.id).single()
 
     // vendedor da mesma org
-    const vendUser = await createConfirmedUser(`goal-vend-${s}@teste.local`)
+    const vendIdentity = await takeIdentity()
+    const vendUser = { id: vendIdentity.id }
     await admin.from('memberships').insert({ organization_id: org.id, user_id: vendUser.id, role: 'vendedor' })
-    const v = await signIn(`goal-vend-${s}@teste.local`)
+    const v = vendIdentity.client
 
     const base = {
       organization_id: org.id, metric: 'revenue_won' as const, target_value: 10000,
@@ -35,8 +35,10 @@ describe('goals — RLS + trigger de autorização', () => {
     expect(shapeErr?.message ?? '').toMatch(/goals_scope_shape|violates check/)
 
     // org B: cria org + time próprios
-    const bAdmin = await createConfirmedUser(`goal-b-${s}@teste.local`)
-    const b = await signIn(`goal-b-${s}@teste.local`)
+    const identityB = await takeIdentity()
+    expect(identityA.id).not.toBe(identityB.id)
+    const bAdmin = { id: identityB.id }
+    const b = identityB.client
     const orgB = await createOrganizationWithClient(b, 'Goal Org B')
     const { data: teamB } = await b.from('teams').insert({ organization_id: orgB.id, name: 'Closers B' }).select().single()
 

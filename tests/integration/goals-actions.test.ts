@@ -8,24 +8,23 @@ import {
   type GoalInput,
 } from '@/server/goals'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('src/server/goals — write functions (create/update/delete)', () => {
   it('valida shape antes do banco, bloqueia vendedor via trigger, e gestor cria/edita/exclui', async () => {
-    const s = Date.now()
-
     // Org criada por um admin, mantido como admin (o trigger aceita admin|gestor).
-    const gestorEmail = `goals-w-gestor-${s}@teste.local`
-    const gestorUser = await createConfirmedUser(gestorEmail)
-    const gestorClient = await signIn(gestorEmail)
+    const gestorIdentity = await takeIdentity()
+    const gestorUser = { id: gestorIdentity.id }
+    const gestorClient = gestorIdentity.client
     const org = await createOrganizationWithClient(gestorClient, 'Goals Write Org')
 
-    const vendUser = await createConfirmedUser(`goals-w-vend-${s}@teste.local`)
+    const vendIdentity = await takeIdentity()
+    const vendUser = { id: vendIdentity.id }
     await admin
       .from('memberships')
       .insert({ organization_id: org.id, user_id: vendUser.id, role: 'vendedor' })
-    const vendedorClient = await signIn(`goals-w-vend-${s}@teste.local`)
+    const vendedorClient = vendIdentity.client
 
     const base: GoalInput = {
       organizationId: org.id,

@@ -1,24 +1,23 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import {
   createNoteWithClient, updateNoteWithClient, deleteNoteWithClient,
   togglePinNoteWithClient, listNotesWithClient,
 } from '@/server/notes'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity, type TestIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('notes: CRUD via server functions', () => {
-  let clientA: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
   let orgAId: string
   let leadAId: string
   let authorId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    const user = await createConfirmedUser(`noteact-a-${suffix}@teste.local`, 'senha-teste-123')
-    authorId = user.id
-    clientA = await signIn(`noteact-a-${suffix}@teste.local`, 'senha-teste-123')
+    const identity = await takeIdentity()
+    authorId = identity.id
+    clientA = identity.client
     const { data: orgA, error } = await clientA.rpc('create_organization', {
       org_name: 'NoteAct Org', org_slug: `noteact-org-${suffix}`,
     })

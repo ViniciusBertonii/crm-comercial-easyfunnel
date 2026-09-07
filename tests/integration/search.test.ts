@@ -1,19 +1,16 @@
 // tests/integration/search.test.ts
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import { searchEntitiesWithClient } from '@/server/search'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
-const admin = adminClient()
+import { takeIdentity, type TestIdentity } from '../helpers/supabase'
 
 describe('searchEntitiesWithClient', () => {
-  let clientA: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
   let orgAId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`search-a-${suffix}@teste.local`, 'senha-teste-123')
-    clientA = await signIn(`search-a-${suffix}@teste.local`, 'senha-teste-123')
+    clientA = (await takeIdentity()).client
     const { data: orgA, error } = await clientA.rpc('create_organization', {
       org_name: 'Search Org', org_slug: `search-org-${suffix}`,
     })
@@ -52,14 +49,13 @@ describe('searchEntitiesWithClient', () => {
 // são especiais nesse caminho. Este teste prova isso contra o Supabase local de verdade, usando
 // exatamente o exemplo citado no brief: um telefone brasileiro digitado com parênteses.
 describe('searchEntitiesWithClient — telefone brasileiro com parênteses', () => {
-  let client: ReturnType<typeof createClient>
+  let client: TestIdentity['client']
   let orgId: string
   const phoneValue = '(11) 98888-7777'
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`search-phone-${suffix}@teste.local`, 'senha-teste-123')
-    client = await signIn(`search-phone-${suffix}@teste.local`, 'senha-teste-123')
+    client = (await takeIdentity()).client
     const { data: org, error } = await client.rpc('create_organization', {
       org_name: 'Search Phone Org', org_slug: `search-phone-org-${suffix}`,
     })
@@ -81,13 +77,12 @@ describe('searchEntitiesWithClient — telefone brasileiro com parênteses', () 
 })
 
 describe('searchEntitiesWithClient — negócios', () => {
-  let client: ReturnType<typeof createClient>
+  let client: TestIdentity['client']
   let orgId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`search-deal-${suffix}@teste.local`, 'senha-teste-123')
-    client = await signIn(`search-deal-${suffix}@teste.local`, 'senha-teste-123')
+    client = (await takeIdentity()).client
     const { data: org, error } = await client.rpc('create_organization', {
       org_name: 'Search Deal Org', org_slug: `search-deal-org-${suffix}`,
     })

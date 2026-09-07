@@ -1,11 +1,10 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity, type TestIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('deals: activity_log automático, notas e custom fields', () => {
-  let clientA: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
   let orgAId: string
   let orgBId: string
   let pipelineAId: string
@@ -17,9 +16,9 @@ describe('deals: activity_log automático, notas e custom fields', () => {
 
   beforeAll(async () => {
     const suffix = Date.now()
-    const userA = await createConfirmedUser(`dna-a-${suffix}@teste.local`, 'senha-teste-123')
-    ownerId = userA.id
-    clientA = await signIn(`dna-a-${suffix}@teste.local`, 'senha-teste-123')
+    const identityA = await takeIdentity()
+    ownerId = identityA.id
+    clientA = identityA.client
 
     const { data: orgA, error: errA } = await clientA.rpc('create_organization', {
       org_name: 'DNA A Org', org_slug: `dna-a-org-${suffix}`,

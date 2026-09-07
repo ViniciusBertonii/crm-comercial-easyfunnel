@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import {
   createCustomFieldDefinitionWithClient,
   upsertCustomFieldValueWithClient,
@@ -7,18 +6,17 @@ import {
   deleteCustomFieldValueWithClient,
 } from '@/server/custom-fields'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
-const admin = adminClient()
+import { takeIdentity, type TestIdentity } from '../helpers/supabase'
 
 describe('custom fields: definições e valores via server functions', () => {
-  let clientA: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
   let orgAId: string
   let leadAId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`cfact-a-${suffix}@teste.local`, 'senha-teste-123')
-    clientA = await signIn(`cfact-a-${suffix}@teste.local`, 'senha-teste-123')
+    const identity = await takeIdentity()
+    clientA = identity.client
     const { data: orgA, error } = await clientA.rpc('create_organization', {
       org_name: 'CFAct Org', org_slug: `cfact-org-${suffix}`,
     })

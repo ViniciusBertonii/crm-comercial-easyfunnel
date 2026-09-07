@@ -1,6 +1,5 @@
 // tests/integration/pipeline-stage-probability.test.ts
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import {
   createPipelineWithClient,
   createStageWithClient,
@@ -8,18 +7,18 @@ import {
   listPipelinesWithClient,
 } from '@/server/pipelines'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity, type TestIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('pipeline_stages.probability', () => {
-  let client: ReturnType<typeof createClient>
+  let client: TestIdentity['client']
   let orgId: string
   let pipelineId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`psprob-a-${suffix}@teste.local`, 'senha-teste-123')
-    client = await signIn(`psprob-a-${suffix}@teste.local`, 'senha-teste-123')
+    const identity = await takeIdentity()
+    client = identity.client
     const { data: org, error } = await client.rpc('create_organization', {
       org_name: 'PSProb Org', org_slug: `psprob-org-${suffix}`,
     })

@@ -1,12 +1,10 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
-const admin = adminClient()
+import { takeIdentity, type TestIdentity } from '../helpers/supabase'
 
 describe('activity_log: eventos automáticos e isolamento', () => {
-  let clientA: ReturnType<typeof createClient>
-  let clientB: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
+  let clientB: TestIdentity['client']
   let orgAId: string
   let leadAId: string
   let tagAId: string
@@ -14,11 +12,12 @@ describe('activity_log: eventos automáticos e isolamento', () => {
 
   beforeAll(async () => {
     const suffix = Date.now()
-    const userA = await createConfirmedUser(`log-a-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`log-b-${suffix}@teste.local`, 'senha-teste-123')
-    clientA = await signIn(`log-a-${suffix}@teste.local`, 'senha-teste-123')
-    clientB = await signIn(`log-b-${suffix}@teste.local`, 'senha-teste-123')
-    ownerId = userA.id
+    const identityA = await takeIdentity()
+    const identityB = await takeIdentity()
+    expect(identityA.id).not.toBe(identityB.id)
+    clientA = identityA.client
+    clientB = identityB.client
+    ownerId = identityA.id
 
     const { data: orgA, error: errA } = await clientA.rpc('create_organization', {
       org_name: 'Log A Org', org_slug: `log-a-org-${suffix}`,

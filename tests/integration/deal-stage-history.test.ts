@@ -1,13 +1,12 @@
 import { describe, it, expect } from 'vitest'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('deal_stage_history — trigger', () => {
   it('INSERT cria linha inicial aberta; mudar etapa fecha a anterior e abre nova; mudar outra coluna não cria linha', async () => {
     const s = Date.now()
-    await createConfirmedUser(`dsh-${s}@teste.local`, 'senha-teste-123')
-    const c = await signIn(`dsh-${s}@teste.local`, 'senha-teste-123')
+    const { client: c } = await takeIdentity()
     const { data: org } = await c.rpc('create_organization', { org_name: 'DSH Org', org_slug: `dsh-org-${s}` })
     const orgId = (org as { id: string }).id
 
@@ -54,13 +53,14 @@ describe('deal_stage_history — trigger', () => {
   it('org A não lê deal_stage_history da org B', async () => {
     const s = Date.now()
 
-    await createConfirmedUser(`dsh-a-${s}@teste.local`, 'senha-teste-123')
-    const cA = await signIn(`dsh-a-${s}@teste.local`, 'senha-teste-123')
+    const identityA = await takeIdentity()
+    const identityB = await takeIdentity()
+    expect(identityA.id).not.toBe(identityB.id)
+    const cA = identityA.client
+    const cB = identityB.client
     const { data: orgA } = await cA.rpc('create_organization', { org_name: 'DSH A', org_slug: `dsh-a-${s}` })
     const orgAId = (orgA as { id: string }).id
 
-    await createConfirmedUser(`dsh-b-${s}@teste.local`, 'senha-teste-123')
-    const cB = await signIn(`dsh-b-${s}@teste.local`, 'senha-teste-123')
     const { data: orgB } = await cB.rpc('create_organization', { org_name: 'DSH B', org_slug: `dsh-b-${s}` })
     const orgBId = (orgB as { id: string }).id
 
@@ -90,8 +90,11 @@ describe('deal_stage_history — trigger', () => {
     expect(error).toBeNull()
     expect(crossRows).toEqual([])
 
-    // E um select amplo da org A nunca traz linhas de outra organização.
+    // E um select amplo da org A nunca traz linhas da org B. A asserção é "nenhuma linha é da
+    // org B", não "toda linha é da org A": a identidade vem de um pool compartilhado e é membro
+    // de várias organizações, então trazer linhas de outras orgs DELA é comportamento correto
+    // da RLS, não vazamento. O que não pode aparecer é linha de uma org da qual ela não é membro.
     const { data: allA } = await cA.from('deal_stage_history').select('organization_id')
-    expect((allA ?? []).every((r) => r.organization_id === orgAId)).toBe(true)
+    expect((allA ?? []).some((r) => r.organization_id === orgBId)).toBe(false)
   }, 15_000)
 })

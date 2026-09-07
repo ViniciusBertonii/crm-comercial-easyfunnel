@@ -1,12 +1,10 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
-const admin = adminClient()
+import { takeIdentity, type TestIdentity } from '../helpers/supabase'
 
 describe('isolamento e ownership de tasks entre organizações', () => {
-  let clientA: ReturnType<typeof createClient>
-  let clientB: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
+  let clientB: TestIdentity['client']
   let orgAId: string
   let orgBId: string
   let contactAId: string
@@ -15,10 +13,11 @@ describe('isolamento e ownership de tasks entre organizações', () => {
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`task-a-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`task-b-${suffix}@teste.local`, 'senha-teste-123')
-    clientA = await signIn(`task-a-${suffix}@teste.local`, 'senha-teste-123')
-    clientB = await signIn(`task-b-${suffix}@teste.local`, 'senha-teste-123')
+    const identityA = await takeIdentity()
+    const identityB = await takeIdentity()
+    expect(identityA.id).not.toBe(identityB.id)
+    clientA = identityA.client
+    clientB = identityB.client
 
     const { data: orgA, error: errA } = await clientA.rpc('create_organization', {
       org_name: 'Task A Org', org_slug: `task-a-org-${suffix}`,

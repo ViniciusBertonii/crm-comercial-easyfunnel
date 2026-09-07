@@ -5,46 +5,41 @@ import { createOrganizationWithClient } from '@/server/organizations'
 import { resolveReportFilters } from '@/server/reports/filters'
 import { getSourcesReportWithClient } from '@/server/reports/sources'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 async function addMember(
   orgId: string,
-  email: string,
   role: Database['public']['Enums']['membership_role'],
 ) {
-  const user = await createConfirmedUser(email)
+  const identity = await takeIdentity()
   const { error } = await admin
     .from('memberships')
-    .insert({ organization_id: orgId, user_id: user.id, role })
+    .insert({ organization_id: orgId, user_id: identity.id, role })
   if (error) throw error
-  return { client: await signIn(email), userId: user.id }
+  return { client: identity.client, userId: identity.id }
 }
 
 describe('getSourcesReportWithClient — origens + campanhas + escopo por papel + cross-org', () => {
   it('agrega leads/oportunidades/ganhos/receita por origem e isola a organização', async () => {
-    const suffix = Date.now()
     const now = new Date()
     const nowISO = now.toISOString()
     const tenDaysAgoISO = new Date(now.getTime() - 10 * 86_400_000).toISOString()
     const outOfPeriodISO = new Date(now.getTime() - 400 * 86_400_000).toISOString()
 
     // --- Org A: gestor + vendedor ---
-    const gestorEmail = `src-gestor-${suffix}@teste.local`
-    const gestorUser = await createConfirmedUser(gestorEmail)
-    const gestorClient = await signIn(gestorEmail)
+    const gestorIdentity = await takeIdentity()
+    const gestorClient = gestorIdentity.client
     const orgA = await createOrganizationWithClient(gestorClient, 'Sources Org A')
     await admin
       .from('memberships')
       .update({ role: 'gestor' })
       .eq('organization_id', orgA.id)
-      .eq('user_id', gestorUser.id)
+      .eq('user_id', gestorIdentity.id)
 
-    const { client: vendedorClient, userId: vendedorId } = await addMember(
-      orgA.id,
-      `src-vendedor-${suffix}@teste.local`,
-      'vendedor',
-    )
+    const { client: vendedorClient, userId: vendedorId } = await addMember(orgA.id, 'vendedor')
+    // Duas identidades distintas do pool: se colapsarem, o escopo por papel não prova nada.
+    expect(gestorIdentity.id).not.toBe(vendedorId)
 
     const { data: pipeline } = await gestorClient
       .from('pipelines')
@@ -85,12 +80,12 @@ describe('getSourcesReportWithClient — origens + campanhas + escopo por papel 
     }
 
     // Instagram: 2 leads no período (um com campanha "promo", dono gestor; um sem, dono vendedor)
-    await mkLead({ source: 'Instagram', campaign: 'promo', owner_id: gestorUser.id })
+    await mkLead({ source: 'Instagram', campaign: 'promo', owner_id: gestorIdentity.id })
     await mkLead({ source: 'Instagram', campaign: null, owner_id: vendedorId })
     // Site: 1 lead no período, sem campanha
-    await mkLead({ source: 'Site', campaign: null, owner_id: gestorUser.id })
+    await mkLead({ source: 'Site', campaign: null, owner_id: gestorIdentity.id })
     // Old: 1 lead fora do período
-    await mkLead({ source: 'Old', campaign: null, owner_id: gestorUser.id, created_at: outOfPeriodISO })
+    await mkLead({ source: 'Old', campaign: null, owner_id: gestorIdentity.id, created_at: outOfPeriodISO })
 
     const mkDeal = async (fields: Partial<Database['public']['Tables']['deals']['Insert']>) => {
       const { error } = await gestorClient.from('deals').insert({
@@ -106,10 +101,10 @@ describe('getSourcesReportWithClient — origens + campanhas + escopo por papel 
     }
 
     // Instagram: 1 criado no período (dono gestor), 1 ganho fechado no período (dono gestor, criado antes)
-    await mkDeal({ source: 'Instagram', owner_id: gestorUser.id, stage_id: sOpen, value: 1000 })
+    await mkDeal({ source: 'Instagram', owner_id: gestorIdentity.id, stage_id: sOpen, value: 1000 })
     await mkDeal({
       source: 'Instagram',
-      owner_id: gestorUser.id,
+      owner_id: gestorIdentity.id,
       stage_id: sWon,
       value: 5000,
       created_at: tenDaysAgoISO,
@@ -118,7 +113,7 @@ describe('getSourcesReportWithClient — origens + campanhas + escopo por papel 
     // Instagram: 1 criado no período pelo vendedor
     await mkDeal({ source: 'Instagram', owner_id: vendedorId, stage_id: sOpen, value: 2000 })
     // Site: 1 criado no período (dono gestor)
-    await mkDeal({ source: 'Site', owner_id: gestorUser.id, stage_id: sOpen, value: 3000 })
+    await mkDeal({ source: 'Site', owner_id: gestorIdentity.id, stage_id: sOpen, value: 3000 })
 
     // --- Org B: gestor também é membro e há uma origem "Instagram" gorda lá ---
     const orgB = await createOrganizationWithClient(gestorClient, 'Sources Org B')
@@ -161,7 +156,7 @@ describe('getSourcesReportWithClient — origens + campanhas + escopo por papel 
     const gestorFilters = await resolveReportFilters(
       gestorClient,
       { pipeline: pipeline!.id },
-      { viewerId: gestorUser.id, role: 'gestor' },
+      { viewerId: gestorIdentity.id, role: 'gestor' },
     )
     const gestor = await getSourcesReportWithClient(gestorClient, gestorFilters, orgA.id)
 

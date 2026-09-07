@@ -1,19 +1,22 @@
 import { describe, it, expect } from 'vitest'
 import { createOrganizationWithClient } from '@/server/organizations'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
-const admin = adminClient()
+import { takeIdentity } from '../helpers/supabase'
 
 describe('teams / team_members — RLS e validação', () => {
   it('org A não enxerga teams nem team_members da org B; trigger recusa membro de fora da org', async () => {
-    const s = Date.now()
-    await createConfirmedUser(`teams-a-${s}@teste.local`)
-    const a = await signIn(`teams-a-${s}@teste.local`)
+    const identityA = await takeIdentity()
+    const identityB = await takeIdentity()
+    const identityOutsider = await takeIdentity()
+    expect(identityA.id).not.toBe(identityB.id)
+    expect(identityA.id).not.toBe(identityOutsider.id)
+    expect(identityB.id).not.toBe(identityOutsider.id)
+
+    const a = identityA.client
     const orgA = await createOrganizationWithClient(a, 'Teams Org A')
     const { data: mA } = await a.from('memberships').select('user_id').eq('organization_id', orgA.id).single()
 
-    await createConfirmedUser(`teams-b-${s}@teste.local`)
-    const b = await signIn(`teams-b-${s}@teste.local`)
+    const b = identityB.client
     const orgB = await createOrganizationWithClient(b, 'Teams Org B')
 
     const { data: teamB } = await b.from('teams').insert({ organization_id: orgB.id, name: 'Closers' }).select().single()
@@ -29,8 +32,7 @@ describe('teams / team_members — RLS e validação', () => {
 
     // trigger: adicionar na org A um usuário que não é membro da org A
     const { data: teamA } = await a.from('teams').insert({ organization_id: orgA.id, name: 'SDR' }).select().single()
-    const outsider = await createConfirmedUser(`teams-outsider-${s}@teste.local`)
-    const { error: triggerErr } = await a.from('team_members').insert({ team_id: teamA!.id, user_id: outsider.id })
+    const { error: triggerErr } = await a.from('team_members').insert({ team_id: teamA!.id, user_id: identityOutsider.id })
     expect(triggerErr?.message ?? '').toMatch(/membro desta organização/)
 
     // caminho feliz: membro real da org A entra no time

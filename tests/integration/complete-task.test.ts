@@ -1,21 +1,20 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
-const admin = adminClient()
+import { takeIdentity, type TestIdentity } from '../helpers/supabase'
 
 describe('complete_task', () => {
-  let clientA: ReturnType<typeof createClient>
-  let clientB: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
+  let clientB: TestIdentity['client']
   let orgAId: string
   let contactAId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`ct-a-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`ct-b-${suffix}@teste.local`, 'senha-teste-123')
-    clientA = await signIn(`ct-a-${suffix}@teste.local`, 'senha-teste-123')
-    clientB = await signIn(`ct-b-${suffix}@teste.local`, 'senha-teste-123')
+    const identityA = await takeIdentity()
+    const identityB = await takeIdentity()
+    expect(identityA.id).not.toBe(identityB.id)
+    clientA = identityA.client
+    clientB = identityB.client
 
     const { data: orgA, error: errA } = await clientA.rpc('create_organization', {
       org_name: 'CT A Org', org_slug: `ct-a-org-${suffix}`,

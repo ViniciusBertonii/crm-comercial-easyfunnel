@@ -1,22 +1,20 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import {
   createSavedViewWithClient, updateSavedViewWithClient, deleteSavedViewWithClient, listSavedViewsWithClient,
 } from '@/server/saved-views'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
-const admin = adminClient()
+import { takeIdentity, type TestIdentity } from '../helpers/supabase'
 
 describe('saved_views: CRUD via server functions', () => {
-  let clientA: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
   let orgAId: string
   let ownerId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    const user = await createConfirmedUser(`viewact-a-${suffix}@teste.local`, 'senha-teste-123')
-    ownerId = user.id
-    clientA = await signIn(`viewact-a-${suffix}@teste.local`, 'senha-teste-123')
+    const identity = await takeIdentity()
+    ownerId = identity.id
+    clientA = identity.client
     const { data: orgA, error } = await clientA.rpc('create_organization', {
       org_name: 'ViewAct Org', org_slug: `viewact-org-${suffix}`,
     })

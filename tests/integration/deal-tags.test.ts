@@ -1,12 +1,11 @@
 // tests/integration/deal-tags.test.ts
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity, type TestIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('deal_tags: anexar/remover e isolamento entre organizações', () => {
-  let clientA: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
   let orgAId: string
   let orgBId: string
   let dealAId: string
@@ -14,8 +13,7 @@ describe('deal_tags: anexar/remover e isolamento entre organizações', () => {
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`dt-a-${suffix}@teste.local`, 'senha-teste-123')
-    clientA = await signIn(`dt-a-${suffix}@teste.local`, 'senha-teste-123')
+    ;({ client: clientA } = await takeIdentity())
 
     const { data: orgA, error: errA } = await clientA.rpc('create_organization', {
       org_name: 'DealTag A Org', org_slug: `dealtag-a-org-${suffix}`,

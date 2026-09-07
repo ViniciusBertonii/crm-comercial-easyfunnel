@@ -1,13 +1,11 @@
 import { describe, it, expect } from 'vitest'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
-const admin = adminClient()
+import { takeIdentity } from '../helpers/supabase'
 
 describe('conversations — schema e triggers', () => {
   it('exige exatamente um sujeito, deduplica por (sujeito, canal) e valida posse cross-org', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`conv-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`conv-a-${suffix}@teste.local`, 'senha-teste-123')
+    const { client } = await takeIdentity()
 
     const { data: orgA } = await client.rpc('create_organization', { org_name: 'Conv A', org_slug: `conv-a-${suffix}` })
     const { data: orgB } = await client.rpc('create_organization', { org_name: 'Conv B', org_slug: `conv-b-${suffix}` })

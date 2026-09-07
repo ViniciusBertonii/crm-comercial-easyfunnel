@@ -1,23 +1,22 @@
 // tests/integration/convert-lead.test.ts
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
-const admin = adminClient()
+import { takeIdentity, type TestIdentity } from '../helpers/supabase'
 
 describe('convert_lead_to_contact', () => {
-  let clientA: ReturnType<typeof createClient>
-  let clientB: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
+  let clientB: TestIdentity['client']
   let orgAId: string
   let companyAId: string
   let leadAId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`conv-a-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`conv-b-${suffix}@teste.local`, 'senha-teste-123')
-    clientA = await signIn(`conv-a-${suffix}@teste.local`, 'senha-teste-123')
-    clientB = await signIn(`conv-b-${suffix}@teste.local`, 'senha-teste-123')
+    const identityA = await takeIdentity()
+    const identityB = await takeIdentity()
+    expect(identityA.id).not.toBe(identityB.id)
+    clientA = identityA.client
+    clientB = identityB.client
 
     const { data: orgA, error: errA } = await clientA.rpc('create_organization', {
       org_name: 'Conv A Org', org_slug: `conv-a-org-${suffix}`,

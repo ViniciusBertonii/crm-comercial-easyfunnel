@@ -1,12 +1,11 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import { createDealWithClient, updateDealWithClient, deleteDealWithClient } from '@/server/deals'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity, type TestIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('deals: CRUD via funções puras', () => {
-  let client: ReturnType<typeof createClient>
+  let client: TestIdentity['client']
   let orgId: string
   let pipelineId: string
   let stageId: string
@@ -14,8 +13,7 @@ describe('deals: CRUD via funções puras', () => {
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`dealact-a-${suffix}@teste.local`, 'senha-teste-123')
-    client = await signIn(`dealact-a-${suffix}@teste.local`, 'senha-teste-123')
+    ;({ client } = await takeIdentity())
     const { data: org, error } = await client.rpc('create_organization', {
       org_name: 'DealAct Org', org_slug: `dealact-org-${suffix}`,
     })

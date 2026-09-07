@@ -1,12 +1,11 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity, type TestIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 describe('pipelines/pipeline_stages: update/delete e invariantes de stage_type', () => {
-  let clientA: ReturnType<typeof createClient>
-  let clientB: ReturnType<typeof createClient>
+  let clientA: TestIdentity['client']
+  let clientB: TestIdentity['client']
   let orgAId: string
   let pipelineAId: string
   let openStageId: string
@@ -15,10 +14,11 @@ describe('pipelines/pipeline_stages: update/delete e invariantes de stage_type',
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`pst-a-${suffix}@teste.local`, 'senha-teste-123')
-    await createConfirmedUser(`pst-b-${suffix}@teste.local`, 'senha-teste-123')
-    clientA = await signIn(`pst-a-${suffix}@teste.local`, 'senha-teste-123')
-    clientB = await signIn(`pst-b-${suffix}@teste.local`, 'senha-teste-123')
+    const identityA = await takeIdentity()
+    const identityB = await takeIdentity()
+    expect(identityA.id).not.toBe(identityB.id)
+    clientA = identityA.client
+    clientB = identityB.client
 
     const { data: orgA, error: errA } = await clientA.rpc('create_organization', {
       org_name: 'PST A Org', org_slug: `pst-a-org-${suffix}`,

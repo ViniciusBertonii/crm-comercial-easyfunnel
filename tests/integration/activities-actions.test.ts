@@ -1,19 +1,17 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
 import { createActivityWithClient } from '@/server/activities'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
-const admin = adminClient()
+import { takeIdentity, type TestIdentity } from '../helpers/supabase'
 
 describe('activities: criação via função pura', () => {
-  let client: ReturnType<typeof createClient>
+  let client: TestIdentity['client']
   let orgId: string
   let contactId: string
 
   beforeAll(async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`actact-a-${suffix}@teste.local`, 'senha-teste-123')
-    client = await signIn(`actact-a-${suffix}@teste.local`, 'senha-teste-123')
+    const identity = await takeIdentity()
+    client = identity.client
     const { data: org, error } = await client.rpc('create_organization', {
       org_name: 'ActAct Org', org_slug: `actact-org-${suffix}`,
     })

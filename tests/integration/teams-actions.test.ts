@@ -5,14 +5,11 @@ import {
   removeTeamMemberWithClient, deleteTeamWithClient, resolveTeamMemberIdsWithClient,
 } from '@/server/teams'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
-const admin = adminClient()
+import { takeIdentity } from '../helpers/supabase'
 
 describe('teams server layer', () => {
   it('cria time, adiciona/remove membros, lista com nomes, resolve memberIds', async () => {
-    const s = Date.now()
-    await createConfirmedUser(`tsl-admin-${s}@teste.local`)
-    const a = await signIn(`tsl-admin-${s}@teste.local`)
+    const a = (await takeIdentity()).client
     const org = await createOrganizationWithClient(a, 'TSL Org')
     const { data: m } = await a.from('memberships').select('user_id').eq('organization_id', org.id).single()
 

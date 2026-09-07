@@ -5,20 +5,19 @@ import { createOrganizationWithClient } from '@/server/organizations'
 import { resolveReportFilters } from '@/server/reports/filters'
 import { getPipelineReportWithClient } from '@/server/reports/pipeline'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 async function addMember(
   orgId: string,
-  email: string,
   role: Database['public']['Enums']['membership_role'],
 ) {
-  const user = await createConfirmedUser(email)
+  const identity = await takeIdentity()
   const { error } = await admin
     .from('memberships')
-    .insert({ organization_id: orgId, user_id: user.id, role })
+    .insert({ organization_id: orgId, user_id: identity.id, role })
   if (error) throw error
-  return { client: await signIn(email), userId: user.id }
+  return { client: identity.client, userId: identity.id, email: identity.email }
 }
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString()
@@ -28,19 +27,16 @@ describe('getPipelineReportWithClient — snapshot por etapa + escopo por papel 
     const suffix = Date.now()
 
     // --- Org A: gestor + vendedor ---
-    const gestorEmail = `pipe-gestor-${suffix}@teste.local`
-    const gestorUser = await createConfirmedUser(gestorEmail)
-    const gestorClient = await signIn(gestorEmail)
+    const { id: gestorUserId, client: gestorClient } = await takeIdentity()
     const orgA = await createOrganizationWithClient(gestorClient, 'Pipeline Org A')
     await admin
       .from('memberships')
       .update({ role: 'gestor' })
       .eq('organization_id', orgA.id)
-      .eq('user_id', gestorUser.id)
+      .eq('user_id', gestorUserId)
 
     const { client: vendedorClient, userId: vendedorId } = await addMember(
       orgA.id,
-      `pipe-vendedor-${suffix}@teste.local`,
       'vendedor',
     )
 
@@ -101,15 +97,15 @@ describe('getPipelineReportWithClient — snapshot por etapa + escopo por papel 
     }
 
     // Negócios abertos atuais (snapshot). "parado" = stage_entered_at > 14 dias atrás.
-    await mkDeal('G-s0', gestorUser.id, s0, 1000, daysAgo(20)) // parado
-    await mkDeal('G-s1', gestorUser.id, s1, 2000, daysAgo(2))
+    await mkDeal('G-s0', gestorUserId, s0, 1000, daysAgo(20)) // parado
+    await mkDeal('G-s1', gestorUserId, s1, 2000, daysAgo(2))
     await mkDeal('V-s0', vendedorId, s0, 500, daysAgo(30)) // parado
     await mkDeal('V-s1', vendedorId, s1, 3000, daysAgo(10))
     const dV_s2 = await mkDeal('V-s2', vendedorId, s2, 7000, daysAgo(20)) // parado
 
     // Deal do gestor que percorre s0 -> s1 -> s2: o trigger (Task 6) fecha os
     // intervalos anteriores com duração ~0 e mantém o aberto em s2.
-    const dMove = await mkDeal('G-move', gestorUser.id, s0, 1500)
+    const dMove = await mkDeal('G-move', gestorUserId, s0, 1500)
     const move = async (dealId: string, stageId: string) => {
       const { error } = await admin.from('deals').update({ stage_id: stageId }).eq('id', dealId)
       if (error) throw error
@@ -164,7 +160,7 @@ describe('getPipelineReportWithClient — snapshot por etapa + escopo por papel 
     const gestorFilters = await resolveReportFilters(
       gestorClient,
       { pipeline: pipeline!.id },
-      { viewerId: gestorUser.id, role: 'gestor' },
+      { viewerId: gestorUserId, role: 'gestor' },
     )
     const gestor = await getPipelineReportWithClient(gestorClient, gestorFilters, orgA.id)
 
@@ -210,15 +206,13 @@ describe('getPipelineReportWithClient — snapshot por etapa + escopo por papel 
   it('não trunca quando a etapa tem mais de 1000 negócios abertos nem mais de 1000 intervalos de histórico', async () => {
     const suffix = Date.now()
 
-    const gestorEmail = `pipe-volume-gestor-${suffix}@teste.local`
-    const gestorUser = await createConfirmedUser(gestorEmail)
-    const gestorClient = await signIn(gestorEmail)
+    const { id: gestorUserId, client: gestorClient } = await takeIdentity()
     const org = await createOrganizationWithClient(gestorClient, 'Pipeline Volume Org')
     await admin
       .from('memberships')
       .update({ role: 'gestor' })
       .eq('organization_id', org.id)
-      .eq('user_id', gestorUser.id)
+      .eq('user_id', gestorUserId)
 
     const { data: pipeline } = await gestorClient
       .from('pipelines')
@@ -243,7 +237,7 @@ describe('getPipelineReportWithClient — snapshot por etapa + escopo por papel 
       stage_id: stage!.id,
       title: `Deal ${i}`,
       contact_id: contact!.id,
-      owner_id: gestorUser.id,
+      owner_id: gestorUserId,
       value: 10,
     }))
     for (let i = 0; i < dealRows.length; i += 500) {
@@ -275,7 +269,7 @@ describe('getPipelineReportWithClient — snapshot por etapa + escopo por papel 
     const filters = await resolveReportFilters(
       gestorClient,
       { pipeline: pipeline!.id },
-      { viewerId: gestorUser.id, role: 'gestor' },
+      { viewerId: gestorUserId, role: 'gestor' },
     )
     const result = await getPipelineReportWithClient(gestorClient, filters, org.id)
 

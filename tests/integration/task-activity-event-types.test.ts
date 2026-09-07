@@ -1,19 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { createClient } from '@supabase/supabase-js'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
-const admin = createClient(url, serviceKey)
+const admin = adminClient()
 
 describe('extensão de activity_event_type para tarefas e atividades', () => {
   it('aceita task_created, task_completed e activity_logged em activity_log', async () => {
     const suffix = Date.now()
-    await admin.auth.admin.createUser({ email: `evt-task-${suffix}@teste.local`, password: 'senha-teste-123', email_confirm: true })
-    const client = createClient(url, anonKey, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    })
-    await client.auth.signInWithPassword({ email: `evt-task-${suffix}@teste.local`, password: 'senha-teste-123' })
+    const { client } = await takeIdentity()
     const { data: org, error: orgError } = await client.rpc('create_organization', {
       org_name: 'Evt Task Org', org_slug: `evt-task-org-${suffix}`,
     })

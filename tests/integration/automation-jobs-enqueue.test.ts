@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 const MINIMAL_GRAPH = { nodes: [{ id: 't1', type: 'trigger', position: { x: 0, y: 0 }, data: {} }], edges: [] }
@@ -8,8 +8,7 @@ const MINIMAL_GRAPH = { nodes: [{ id: 't1', type: 'trigger', position: { x: 0, y
 describe('enqueue_automation_jobs_from_activity', () => {
   it('lead criado enfileira job só para automação lead_created ativa da mesma org', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`enq-a-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`enq-a-${suffix}@teste.local`, 'senha-teste-123')
+    const { client } = await takeIdentity()
     const { data: org } = await client.rpc('create_organization', { org_name: 'ENQ A', org_slug: `enq-a-${suffix}` })
     const orgId = (org as { id: string }).id
 
@@ -32,8 +31,7 @@ describe('enqueue_automation_jobs_from_activity', () => {
 
   it('deal ganho deriva deal_won a partir de new_stage_type, não deal_stage_changed', async () => {
     const suffix = Date.now()
-    await createConfirmedUser(`enq-b-${suffix}@teste.local`, 'senha-teste-123')
-    const client = await signIn(`enq-b-${suffix}@teste.local`, 'senha-teste-123')
+    const { client } = await takeIdentity()
     const { data: org } = await client.rpc('create_organization', { org_name: 'ENQ B', org_slug: `enq-b-${suffix}` })
     const orgId = (org as { id: string }).id
 

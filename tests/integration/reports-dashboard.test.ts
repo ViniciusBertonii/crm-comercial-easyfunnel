@@ -5,20 +5,19 @@ import { createOrganizationWithClient } from '@/server/organizations'
 import { resolveReportFilters } from '@/server/reports/filters'
 import { getDashboardReportWithClient } from '@/server/reports/dashboard'
 
-import { adminClient, createConfirmedUser, signIn } from '../helpers/supabase'
+import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
 
 async function addMember(
   orgId: string,
-  email: string,
   role: Database['public']['Enums']['membership_role'],
 ) {
-  const user = await createConfirmedUser(email)
+  const identity = await takeIdentity()
   const { error } = await admin
     .from('memberships')
-    .insert({ organization_id: orgId, user_id: user.id, role })
+    .insert({ organization_id: orgId, user_id: identity.id, role })
   if (error) throw error
-  return { client: await signIn(email), userId: user.id }
+  return { client: identity.client, userId: identity.id }
 }
 
 describe('getDashboardReportWithClient — KPIs por escopo + isolamento cross-org', () => {
@@ -29,21 +28,20 @@ describe('getDashboardReportWithClient — KPIs por escopo + isolamento cross-or
     const sixtyDaysAgoISO = new Date(now.getTime() - 60 * 86_400_000).toISOString()
 
     // --- Org A: gestor + vendedor ---
-    const gestorEmail = `dash-gestor-${suffix}@teste.local`
-    const gestorUser = await createConfirmedUser(gestorEmail)
-    const gestorClient = await signIn(gestorEmail)
+    const gestorIdentity = await takeIdentity()
+    const gestorClient = gestorIdentity.client
     const orgA = await createOrganizationWithClient(gestorClient, 'Dashboard Org A')
     await admin
       .from('memberships')
       .update({ role: 'gestor' })
       .eq('organization_id', orgA.id)
-      .eq('user_id', gestorUser.id)
+      .eq('user_id', gestorIdentity.id)
 
     const { client: vendedorClient, userId: vendedorId } = await addMember(
       orgA.id,
-      `dash-vendedor-${suffix}@teste.local`,
       'vendedor',
     )
+    expect(gestorIdentity.id).not.toBe(vendedorId)
 
     const { data: pipeline } = await gestorClient
       .from('pipelines')
@@ -90,7 +88,7 @@ describe('getDashboardReportWithClient — KPIs por escopo + isolamento cross-or
 
     await insertDeal({ owner_id: vendedorId, value: 1000, stage_id: wonStage!.id, closed_at: nowISO, title: 'Ganho V1' })
     await insertDeal({ owner_id: vendedorId, value: 3000, stage_id: wonStage!.id, closed_at: nowISO, title: 'Ganho V2' })
-    await insertDeal({ owner_id: gestorUser.id, value: 5000, stage_id: wonStage!.id, closed_at: nowISO, title: 'Ganho G1' })
+    await insertDeal({ owner_id: gestorIdentity.id, value: 5000, stage_id: wonStage!.id, closed_at: nowISO, title: 'Ganho G1' })
     await insertDeal({ owner_id: vendedorId, value: 2000, stage_id: lostStage!.id, closed_at: nowISO, title: 'Perdido V1' })
     // Negócio aberto antigo (criado fora do período): entra só no snapshot de pipeline/forecast.
     await insertDeal({
@@ -116,7 +114,7 @@ describe('getDashboardReportWithClient — KPIs por escopo + isolamento cross-or
       const { error } = await gestorClient.from('activities').insert({
         organization_id: orgA.id,
         type: 'call',
-        owner_id: gestorUser.id,
+        owner_id: gestorIdentity.id,
         contact_id: contact!.id,
         occurred_at: nowISO,
       })
@@ -156,7 +154,7 @@ describe('getDashboardReportWithClient — KPIs por escopo + isolamento cross-or
     const gestorFilters = await resolveReportFilters(
       gestorClient,
       {},
-      { viewerId: gestorUser.id, role: 'gestor' },
+      { viewerId: gestorIdentity.id, role: 'gestor' },
     )
     const gestorResult = await getDashboardReportWithClient(gestorClient, gestorFilters, orgA.id)
 
