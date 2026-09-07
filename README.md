@@ -1,6 +1,6 @@
 # CRM Comercial EasyFunnel
 
-CRM SaaS multi-tenant (Next.js 15 App Router + TypeScript + Tailwind v4 + shadcn/ui + Supabase).
+CRM SaaS multi-tenant (Next.js 16 App Router + TypeScript + Tailwind v4 + shadcn/ui + Supabase).
 
 ## Pré-requisitos
 
@@ -36,30 +36,49 @@ CRM SaaS multi-tenant (Next.js 15 App Router + TypeScript + Tailwind v4 + shadcn
    - `NEXT_PUBLIC_SITE_URL` — URL base do app (ex.: `http://localhost:3000`), usada em links gerados
      pelo servidor (ex.: convites).
 
-### Convite por e-mail exige SMTP próprio (pendência conhecida)
+### Convite por e-mail: SMTP customizado (configurado em 2026-09-07)
 
-O convite de membro (`inviteMemberWithClient`) chama `auth.admin.inviteUserByEmail`, que usa o
-serviço de e-mail **embutido** do Supabase enquanto não houver SMTP customizado. Esse serviço
-**recusa entregar para qualquer endereço que não seja da equipe do projeto** e devolve
-`400: Email address "..." is invalid` — mensagem enganosa, porque o endereço não tem defeito
-nenhum. Além disso ele é limitado a 2 e-mails/hora e a própria documentação diz que não serve
-para produção.
+O convite de membro (`inviteMemberWithClient`) chama `auth.admin.inviteUserByEmail`. Sem SMTP
+customizado, isso usa o serviço de e-mail **embutido** do Supabase, que **recusa entregar para
+qualquer endereço que não seja da equipe do projeto** e devolve `400: Email address "..." is
+invalid` — mensagem enganosa, porque o endereço não tem defeito nenhum. Ele também é limitado a
+2 e-mails/hora e a própria documentação diz que não serve para produção.
 
-Consequência prática: **convidar alguém de fora não funciona no projeto da nuvem** — é
-pré-requisito do primeiro deploy real configurar um provedor de SMTP (Resend, por exemplo) em
-Authentication → Emails no dashboard.
+O projeto na nuvem já tem SMTP próprio configurado (Authentication → Emails → SMTP Settings):
+**Resend**, domínio de envio `crm.easyfunnel.com.br` (verificado, SPF e DKIM publicados via
+Cloudflare), host `smtp.resend.com:587`, usuário `resend`, senha = API key do Resend, remetente
+`no-reply@crm.easyfunnel.com.br`. Um projeto novo precisa refazer esse passo.
 
-Isso **não afeta a suíte de testes**: a stack local inclui o Mailpit
+**Gotcha que já custou um deploy quebrado — a allowlist de redirect.** `invitations.ts` passa
+`redirectTo: ${NEXT_PUBLIC_SITE_URL}/invite/<token>`, mas o Supabase **descarta silenciosamente**
+qualquer `redirectTo` que não case com a allowlist e substitui pelo **Site URL**, sem erro nem
+aviso em lugar nenhum. Enquanto o Site URL ficou em `http://localhost:3000`, todo convite enviado
+por produção levava o convidado para o localhost dele. Em Authentication → URL Configuration:
+
+- **Site URL** = `https://crm-easyfunnel.vercel.app`
+- **Redirect URLs** = `https://crm-easyfunnel.vercel.app/**` (o curinga é obrigatório: o token do
+  convite varia a cada convite e a comparação é feita sobre a URL inteira)
+
+Para conferir sem enviar e-mail, `POST /auth/v1/admin/generate_link` devolve a URL final: se o
+`redirect_to` que volta não é o que você mandou, é a allowlist recusando.
+
+Nada disso **afeta a suíte de testes**: a stack local inclui o Mailpit
 (`http://127.0.0.1:54324`), que aceita qualquer destinatário e captura o e-mail sem enviar nada
 para fora. `tests/integration/invitations.test.ts` passa localmente.
 
+**Débito conhecido:** os templates de e-mail ainda são os padrões do Supabase, em inglês
+("You've been invited"). Combinado com um subdomínio de envio recém-criado (reputação zero), o
+Gmail classifica como spam. Traduzir e aplicar a identidade EasyFunnel em Authentication →
+Emails → Templates está pendente.
+
 ### Aplicando migrations novas ao projeto na nuvem
 
-Migrations em `supabase/migrations/` continuam sendo a fonte da verdade do schema, mas não há mais
-`npx supabase db reset` local. Para aplicar uma migration nova ao projeto na nuvem, use a ferramenta
-`apply_migration` do MCP do Supabase (é como as migrations desta fase foram aplicadas), ou linke o
-projeto via CLI (`npx supabase link --project-ref <ref>` seguido de `npx supabase db push`) se
-preferir o fluxo de linha de comando. Depois de aplicar, regenere os tipos:
+Migrations em `supabase/migrations/` são a fonte da verdade do schema, e valem para os dois bancos:
+a stack local as aplica **do zero** a cada `supabase start`/`db reset` (é assim que se verifica que
+o conjunto de migrations constrói um banco íntegro sozinho, sem depender de estado acumulado). Para
+aplicar uma migration nova ao projeto na nuvem, use a ferramenta `apply_migration` do MCP do
+Supabase, ou linke o projeto via CLI (`npx supabase link --project-ref <ref>` seguido de
+`npx supabase db push`) se preferir a linha de comando. Depois de aplicar, regenere os tipos:
 ```
 npx supabase gen types typescript --project-id <ref> > src/types/database.types.ts
 ```
@@ -143,53 +162,78 @@ O seed é idempotente: se a organização demo já existir (mesmo `slug`), ele n
 
 A migration `20260901011500_automation_cron.sql` agenda um job `pg_cron`
 (`automation-tick`, a cada minuto) que chama `POST /api/automations/tick` via
-`pg_net`. A migration `20260902110500_automation_cron_vault_secret.sql`
-reponta esse job pra ler o secret do header `x-automation-secret` do
-**Supabase Vault** (`vault.decrypted_secrets`) em vez de um GUC de banco
-legível em texto plano — mas o job depende de duas configurações que só
-existem depois do primeiro deploy real em produção. Até lá, o job roda a
-cada minuto e falha silenciosamente (erro fica em `cron.job_run_details`,
-sem afetar o resto do app) — comportamento esperado, não um bug.
+`pg_net`. A migration corrente é
+`20260907050000_automation_cron_vault_secret_literal_url.sql`, que lê o
+secret do header `x-automation-secret` do **Supabase Vault**
+(`vault.decrypted_secrets`), nunca de um GUC legível em texto plano.
 
-Depois do primeiro deploy em produção, rode **uma vez** contra o projeto
-Supabase (via `execute_sql`/`apply_migration` do MCP ou pelo SQL Editor do
-dashboard):
+> **Não siga instruções antigas que mandem rodar `alter database postgres set
+> app.settings.automation_tick_url = ...`.** Isso exige superusuário e o
+> Supabase gerenciado responde `42501: permission denied to set parameter` —
+> não funciona nem pelo MCP nem pelo SQL Editor. A migration
+> `20260902110500_automation_cron_vault_secret.sql`, que dependia desse GUC,
+> nunca poderia ser completada como estava escrita, e foi substituída pela
+> `20260907050000`, que traz a URL literal no corpo do job. A URL não é
+> segredo: é um endpoint público protegido pelo header, que a própria rota
+> valida devolvendo 401.
+
+**Único passo manual por projeto**, rodado uma vez contra o Supabase de
+produção (via `execute_sql` do MCP ou pelo SQL Editor):
 
 ```sql
-alter database postgres set app.settings.automation_tick_url = 'https://<seu-dominio>/api/automations/tick';
 select vault.create_secret(
-  '<mesmo valor de AUTOMATION_CRON_SECRET no .env de produção>',
+  '<mesmo valor de AUTOMATION_CRON_SECRET no ambiente de produção>',
   'automation_tick_secret',
   'Secret do header x-automation-secret usado por pg_cron para chamar POST /api/automations/tick'
 );
 ```
 
-Depois, aplique `20260902110500_automation_cron_vault_secret.sql` (via MCP
-`apply_migration`), se ainda não tiver sido aplicada. O secret vive só no
-Vault — não existe (nem nunca precisa existir) um
-`app.settings.automation_tick_secret` legível em texto plano.
+A migration só agenda o job **onde esse secret existe**. É de propósito: sem
+essa guarda, toda stack local (`supabase start`) passaria a bater na URL de
+produção a cada minuto. Em dev o job simplesmente não é criado.
 
-### Antes do primeiro deploy em produção: revisar o rate limit de Auth
+Para trocar o domínio depois, reaplique a migration com a URL nova — o mesmo
+`jobname` atualiza o job existente em vez de duplicá-lo.
 
-Durante o desenvolvimento, o rate limit de autenticação do Supabase
-(`/auth/v1/token`, endpoint usado por `signInWithPassword`) precisou ser
-**elevado** no dashboard do projeto para viabilizar a suíte de testes de
-integração, que autentica dezenas de usuários reais a cada rodada. Esse
-limite elevado não deve chegar a produção — antes do primeiro deploy real:
+**Duas armadilhas que só apareceram no primeiro deploy real**, ambas já
+corrigidas mas que voltam a morder em qualquer ambiente novo:
 
-- **Baixe o rate limit de Auth de volta a um valor apertado** (o padrão do
-  Supabase, ou mais restritivo, conforme o volume de login esperado). Um
-  limite elevado em produção facilita força bruta contra credenciais de
-  clientes reais.
-- **Idealmente, use um projeto Supabase separado para os testes**, distinto
-  do projeto de produção — assim o limite de produção pode ficar restritivo
-  sem nunca voltar a estourar a suíte local/CI (ver seção de testes acima
-  para o contexto de por que a suíte atual roda contra o projeto na nuvem
-  em vez de um Postgres local).
-- **Ative a proteção contra senha vazada** (leaked password protection) nas
-  configurações de Auth do dashboard, que hoje pode estar desligada por não
-  ter sido necessária em desenvolvimento.
-- **Ative MFA** (multi-factor authentication) para os usuários da
-  organização, especialmente para papéis administrativos — não é algo que
-  o desenvolvimento local exercita, mas é esperado num SaaS multi-tenant em
-  produção.
+1. **O middleware interceptava a rota do cron.** `pg_net` não manda cookie de
+   sessão, então o middleware redirecionava com 307 para `/login` mesmo com o
+   secret correto, e as automações ficavam silenciosamente mortas. Por isso
+   `api/automations` está excluída no `matcher` do `middleware.ts` — e não
+   apenas em `PUBLIC_PATHS`.
+2. **Diagnóstico.** O resultado de cada tick fica em `net._http_response`
+   (status HTTP real) e em `cron.job_run_details`. Um tick saudável é ~1s;
+   se estiver em dezenas de segundos, quase sempre é volume de dados de teste
+   acumulado, não lentidão do motor.
+
+### Endurecimento de Auth antes de expor a usuários reais
+
+O primeiro deploy em produção foi feito em 2026-09-07
+(`https://crm-easyfunnel.vercel.app`). O que ainda depende de configuração no
+dashboard, e por quê:
+
+- **Rate limit de Auth.** Durante o desenvolvimento, o limite de
+  `/auth/v1/token` (endpoint de `signInWithPassword`) foi **elevado** para
+  viabilizar a suíte de integração, que autenticava dezenas de usuários reais
+  por rodada. A suíte hoje roda contra a stack local e não depende mais disso,
+  então o limite elevado só serve para facilitar força bruta contra
+  credenciais de cliente: **devolva ao padrão** (30 por 5 minutos por IP) em
+  Authentication → Rate Limits.
+- **Proteção contra senha vazada.** Ative "Prevent use of leaked passwords" no
+  provedor Email (Authentication → Sign In / Providers). Checa a senha
+  escolhida contra o HaveIBeenPwned no cadastro. Num SaaS multi-tenant o vetor
+  real quase nunca é o código — é o cliente reusando senha vazada em outro
+  serviço.
+- **MFA** para papéis administrativos. Esperado num SaaS multi-tenant, não
+  exercitado pelo desenvolvimento local.
+
+### Backup: o plano Free não tem nenhum
+
+O plano Free do Supabase **não faz backup automático**. Não existe
+point-in-time recovery, não existe snapshot diário, não existe desfazer. O
+risco não é indisponibilidade — é perda irreversível de dado de cliente. Antes
+de qualquer usuário real com dado que importe, ou o projeto sobe para o plano
+Pro, ou existe um `pg_dump` periódico rodando para fora do Supabase. Hoje não
+há nem um nem outro; é uma decisão consciente, não um esquecimento.
