@@ -8,6 +8,13 @@ describe('isPublicPath', () => {
     expect(isPublicPath('/invite/abc-123')).toBe(true)
   })
 
+  // Quem chega por link de convite ou de recuperação traz a sessão no fragmento da URL, que
+  // nunca chega ao servidor: sem estas duas públicas, o middleware devolve a pessoa ao login.
+  it('trata as telas de senha como públicas', () => {
+    expect(isPublicPath('/definir-senha')).toBe(true)
+    expect(isPublicPath('/recuperar-senha')).toBe(true)
+  })
+
   it('trata rotas do app como protegidas', () => {
     expect(isPublicPath('/')).toBe(false)
     expect(isPublicPath('/leads')).toBe(false)

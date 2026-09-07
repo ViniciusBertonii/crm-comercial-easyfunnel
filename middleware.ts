@@ -1,7 +1,11 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-const PUBLIC_PATHS = ['/login', '/signup', '/invite']
+// `/definir-senha` e `/recuperar-senha` precisam ser públicas: quem chega por um link de
+// recuperação ou de convite ainda não tem cookie de sessão (os tokens vêm no fragmento da
+// URL, que o servidor nem enxerga), então o middleware mandaria a pessoa para o login —
+// exatamente o beco sem saída que essas telas existem para resolver.
+const PUBLIC_PATHS = ['/login', '/signup', '/invite', '/definir-senha', '/recuperar-senha']
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((path) => pathname.startsWith(path))

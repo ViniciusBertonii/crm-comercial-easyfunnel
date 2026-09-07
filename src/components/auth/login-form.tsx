@@ -3,16 +3,7 @@
 import { useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-
-function safeRedirect(value: string | null): string {
-  if (!value) return '/'
-  // Navegadores removem tab/CR/LF antes de resolver a URL, então "/\t/evil.com"
-  // vira "//evil.com" (protocol-relative) depois da normalização — precisa
-  // ser removido antes da checagem, não depois.
-  const normalized = value.replace(/[\t\n\r]/g, '')
-  if (!/^\/(?!\/|\\)/.test(normalized)) return '/'
-  return normalized
-}
+import { safeRedirect } from '@/lib/auth/safe-redirect'
 
 export function LoginForm() {
   const [email, setEmail] = useState('')
@@ -58,7 +49,10 @@ export function LoginForm() {
       <label htmlFor="email" className="text-xs text-gray-500">E-mail</label>
       <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="rounded-md border border-gray-200 px-3 py-2 text-sm" />
 
-      <label htmlFor="password" className="text-xs text-gray-500">Senha</label>
+      <div className="flex items-baseline justify-between">
+        <label htmlFor="password" className="text-xs text-gray-500">Senha</label>
+        <a href="/recuperar-senha" className="text-xs text-gray-500 hover:text-gray-700">Esqueci minha senha</a>
+      </div>
       <input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="rounded-md border border-gray-200 px-3 py-2 text-sm" />
 
       {error && <p className="text-xs text-danger-600">{error}</p>}
