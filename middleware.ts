@@ -42,5 +42,13 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+  // `api/automations` fica FORA do middleware: essa rota é chamada pelo `pg_cron` via `pg_net`,
+  // que autentica pelo header `x-automation-secret` (a própria rota valida) e não tem cookie de
+  // sessão nenhum. Enquanto ela era interceptada, o middleware devolvia 307 para /login mesmo
+  // com o secret correto — descoberto no primeiro deploy real, com as automações silenciosamente
+  // mortas em produção. Excluir no matcher (e não só em PUBLIC_PATHS) também evita rodar
+  // `supabase.auth.getUser()` a cada minuto para uma requisição que nunca terá sessão.
+  matcher: [
+    '/((?!api/automations|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+  ],
 }
