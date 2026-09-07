@@ -4,7 +4,12 @@ import react from '@vitejs/plugin-react'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { config as loadEnv } from 'dotenv'
 
+// `.env.local` primeiro (nuvem, usado pelo `npm run dev`), depois `.env.test` com `override`:
+// a suíte SEMPRE roda contra a stack local do Supabase, nunca contra a nuvem. Antes desta
+// separação os testes escreviam no mesmo banco que vai receber usuários reais — foi assim que
+// ele acumulou 17 mil negócios de lixo, e é o tipo de acidente que só precisa acontecer uma vez.
 loadEnv({ path: '.env.local' })
+loadEnv({ path: '.env.test', override: true })
 
 export default defineConfig({
   plugins: [react(), tsconfigPaths()],

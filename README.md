@@ -5,13 +5,14 @@ CRM SaaS multi-tenant (Next.js 15 App Router + TypeScript + Tailwind v4 + shadcn
 ## Pré-requisitos
 
 - **Node.js** e **npm** (versão compatível com Next.js 16 / React 19).
-- **Um projeto Supabase na nuvem** (não há mais Docker/Postgres local — o projeto usa o Supabase
-  hospedado desde 2026-08-31, projeto `crm-comercial-easyfunnel`, região `sa-east-1`, organização
-  "EasyFunnel"). Acesso via [dashboard](https://supabase.com/dashboard) ou pelo MCP do Supabase já
-  conectado neste ambiente.
-- **Supabase CLI** — não precisa instalar globalmente, o projeto já usa `npx supabase`. Usado hoje só
-  para aplicar migrations novas (`npx supabase link` + `db push`) ou gerar tipos TypeScript. Para
-  conferir que está disponível:
+- **Um projeto Supabase na nuvem**, usado pelo `npm run dev` (projeto `crm-comercial-easyfunnel`,
+  região `sa-east-1`, organização "EasyFunnel"). Acesso via
+  [dashboard](https://supabase.com/dashboard) ou pelo MCP do Supabase.
+- **Um runtime de container** (Docker/Colima) para a **suíte de testes**, que roda contra uma stack
+  Supabase local — ver [Testes](#testes). Desenvolvimento usa a nuvem; teste usa o local. Os dois
+  não se misturam, de propósito.
+- **Supabase CLI** — não precisa instalar globalmente, o projeto já usa `npx supabase`. Usado para
+  subir a stack local (`supabase start`), aplicar migrations e gerar tipos. Para conferir:
   ```
   npx supabase --version
   ```
@@ -44,10 +45,13 @@ serviço de e-mail **embutido** do Supabase enquanto não houver SMTP customizad
 nenhum. Além disso ele é limitado a 2 e-mails/hora e a própria documentação diz que não serve
 para produção.
 
-Consequência prática: **convidar alguém de fora não funciona hoje**, e
-`tests/integration/invitations.test.ts` falha por isso — não por bug do produto. Configurar um
-provedor de SMTP (Resend, por exemplo) em Authentication → Emails no dashboard resolve o teste e
-é pré-requisito do primeiro deploy real.
+Consequência prática: **convidar alguém de fora não funciona no projeto da nuvem** — é
+pré-requisito do primeiro deploy real configurar um provedor de SMTP (Resend, por exemplo) em
+Authentication → Emails no dashboard.
+
+Isso **não afeta a suíte de testes**: a stack local inclui o Mailpit
+(`http://127.0.0.1:54324`), que aceita qualquer destinatário e captura o e-mail sem enviar nada
+para fora. `tests/integration/invitations.test.ts` passa localmente.
 
 ### Aplicando migrations novas ao projeto na nuvem
 
@@ -76,7 +80,25 @@ contrário a Home diverge de `/tasks`/`/calendar` perto da virada do dia em Bras
 
 ## Testes
 
-- **Unitários + integração** (Vitest — os testes de integração usam o Supabase da nuvem de verdade, definido em `.env.local`):
+A suíte roda contra uma **stack local do Supabase** (Docker), nunca contra a nuvem.
+
+**Pré-requisito:** um runtime de container. Nesta máquina usamos [Colima](https://github.com/abiosoft/colima)
+(mais leve que o Docker Desktop, sem app gráfico):
+
+```
+brew install colima docker
+colima start --cpu 4 --memory 8 --disk 40
+```
+
+**Subir a stack local** (a primeira vez baixa as imagens e demora alguns minutos):
+
+```
+npx supabase start     # sobe Postgres + Auth + PostgREST e aplica TODAS as migrations do zero
+npx supabase stop      # derruba
+npx supabase db reset  # zera o banco e reaplica as migrations
+```
+
+- **Unitários + integração** (Vitest):
   ```
   npm run test
   ```
@@ -85,16 +107,20 @@ contrário a Home diverge de `/tasks`/`/calendar` perto da virada do dia em Bras
   npm run test:e2e
   ```
 
-> **Importante — mudou com a migração pra nuvem:** os testes de integração criam organizações e
-> usuários reais no projeto Supabase configurado em `.env.local` e não são idempotentes (cada
-> execução deixa dados novos para trás — nada é limpo automaticamente, e não é seguro rodar
-> `npx supabase db reset` num projeto na nuvem com dados reais, porque apagaria tudo
-> permanentemente). Rodar a suíte completa repetidamente vai acumular organizações/usuários de teste
-> no projeto. Alternativas, do mais simples ao mais robusto:
-> - aceitar o acúmulo (tudo bem no dia a dia de dev, mas limpe periodicamente pelo dashboard se
->   incomodar);
-> - criar um **projeto Supabase separado só para testes** (via `create_project` no MCP ou pelo
->   dashboard) e apontar `.env.local` pra ele quando for rodar a suíte de integração.
+> **Por que local e não nuvem.** Até 2026-09-06 a suíte escrevia no mesmo projeto Supabase que vai
+> receber usuários reais. Consequências acumuladas: 17 mil negócios e 5 mil organizações de lixo no
+> banco, rate limit de auth estourando (a suíte fazia 121 logins por rodada contra um teto de 30 a
+> cada 5 minutos), convites impossíveis de testar (o serviço de e-mail embutido só entrega para a
+> equipe do projeto) e testes com timeout intermitente por latência de rede. Tudo isso desapareceu
+> com a stack local: banco descartável, sem rate limit, com Mailpit capturando os e-mails
+> (`http://127.0.0.1:54324`).
+>
+> `vitest.config.ts` carrega `.env.test` com `override`, então **a suíte sempre usa o banco local**,
+> mesmo que `.env.local` aponte para a nuvem. `.env.test` é versionado de propósito: as chaves que o
+> `supabase start` gera são fixas, idênticas em qualquer máquina, e só funcionam contra `127.0.0.1`.
+>
+> Os testes continuam **não sendo idempotentes** (cada rodada deixa dados para trás), mas isso deixou
+> de importar: `npx supabase db reset` zera tudo em segundos, o que nunca foi seguro fazer na nuvem.
 
 ## Seed de demonstração
 
