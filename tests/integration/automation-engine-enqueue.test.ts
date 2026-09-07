@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { enqueueDealIdleJobs, enqueueTaskDueNotifications } from '@/server/automation-engine'
+import { getLocalDateISO } from '@/lib/dates'
 
 import { adminClient, takeIdentity } from '../helpers/supabase'
 const admin = adminClient()
@@ -159,7 +160,7 @@ describe('enqueueTaskDueNotifications', () => {
     const { data: org } = await client.rpc('create_organization', { org_name: `Due A ${suffix}`, org_slug: `due-a-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
-    const today = new Date().toISOString().slice(0, 10) // UTC de proposito: espelha enqueueTaskDueNotifications (automation-engine.ts:135), que usa UTC. Ver debito registrado — a funcao diverge do resto do app, que usa America/Sao_Paulo.
+    const today = getLocalDateISO()
     const { data: task } = await client.from('tasks').insert({
       organization_id: orgId, title: 'Ligar', type: 'call', owner_id: owner.id, lead_id: lead!.id, due_date: today,
     }).select().single()
@@ -181,7 +182,7 @@ describe('enqueueTaskDueNotifications', () => {
     const { data: org } = await client.rpc('create_organization', { org_name: `Due B ${suffix}`, org_slug: `due-b-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
-    const today = new Date().toISOString().slice(0, 10) // UTC de proposito: espelha enqueueTaskDueNotifications (automation-engine.ts:135), que usa UTC. Ver debito registrado — a funcao diverge do resto do app, que usa America/Sao_Paulo.
+    const today = getLocalDateISO()
     await client.from('tasks').insert({ organization_id: orgId, title: 'Sem responsável', type: 'call', lead_id: lead!.id, due_date: today })
     await client.from('tasks').insert({
       organization_id: orgId, title: 'Concluída', type: 'call', owner_id: owner.id, lead_id: lead!.id, due_date: today, status: 'completed',
@@ -199,7 +200,7 @@ describe('enqueueTaskDueNotifications', () => {
     const { data: org } = await client.rpc('create_organization', { org_name: `Due C ${suffix}`, org_slug: `due-c-${suffix}` })
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'L' }).select().single()
-    const today = new Date().toISOString().slice(0, 10) // UTC de proposito: espelha enqueueTaskDueNotifications (automation-engine.ts:135), que usa UTC. Ver debito registrado — a funcao diverge do resto do app, que usa America/Sao_Paulo.
+    const today = getLocalDateISO()
     const { data: task } = await client.from('tasks').insert({
       organization_id: orgId, title: 'Ligar', type: 'call', owner_id: owner.id, lead_id: lead!.id, due_date: today,
     }).select().single()

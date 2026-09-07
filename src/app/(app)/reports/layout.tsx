@@ -4,6 +4,7 @@ import { listTeamsWithClient } from '@/server/teams'
 import { resolveViewerMembership, listOrgSellersWithClient } from '@/server/reports/viewer'
 import { listFavoriteEntityIdsWithClient } from '@/server/favorites'
 import { isOrgWideReportRole } from '@/lib/reports/shared'
+import { resolveViewerVisibilityScopeWithClient } from '@/server/permissions'
 import { ReportFilters } from '@/components/reports/report-filters'
 import { ReportTabs } from '@/components/reports/report-tabs'
 
@@ -16,7 +17,10 @@ export default async function ReportsLayout({ children }: { children: React.Reac
   } = await supabase.auth.getUser()
 
   const { organizationId, role } = await resolveViewerMembership(supabase, user!.id)
-  const orgWide = isOrgWideReportRole(role)
+  // Mesma composição de `resolveReportFilters`: teto por papel, que §39 só pode estreitar.
+  const orgWide =
+    isOrgWideReportRole(role) &&
+    (await resolveViewerVisibilityScopeWithClient(supabase, organizationId, role)) === 'all'
 
   let sellers: Option[] = []
   let teams: Option[] = []
@@ -44,7 +48,7 @@ export default async function ReportsLayout({ children }: { children: React.Reac
     <div className="space-y-4">
       <h1 className="text-lg font-semibold text-gray-900">Relatórios</h1>
       <Suspense fallback={null}>
-        <ReportFilters role={role} sellers={sellers} teams={teams} pipelines={pipelines} />
+        <ReportFilters orgWide={orgWide} sellers={sellers} teams={teams} pipelines={pipelines} />
         <ReportTabs organizationId={organizationId} userId={user!.id} favoriteHrefs={favoriteReportHrefs} />
       </Suspense>
       <div>{children}</div>

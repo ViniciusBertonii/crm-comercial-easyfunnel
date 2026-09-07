@@ -161,7 +161,7 @@ describe('getSellersReportWithClient — métricas por vendedor + escopo por pap
     const gestorFilters = await resolveReportFilters(
       gestorClient,
       { pipeline: pipeline!.id },
-      { viewerId: gestorIdentity.id, role: 'gestor' },
+      { viewerId: gestorIdentity.id, role: 'gestor', organizationId: orgA.id },
     )
     const gestor = await getSellersReportWithClient(gestorClient, gestorFilters, orgA.id)
 
@@ -189,7 +189,7 @@ describe('getSellersReportWithClient — métricas por vendedor + escopo por pap
     const vendedorFilters = await resolveReportFilters(
       vendedorAClient,
       { pipeline: pipeline!.id },
-      { viewerId: vendedorAId, role: 'vendedor' },
+      { viewerId: vendedorAId, role: 'vendedor', organizationId: orgA.id },
     )
     const vendedor = await getSellersReportWithClient(vendedorAClient, vendedorFilters, orgA.id)
 

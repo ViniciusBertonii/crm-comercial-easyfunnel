@@ -116,3 +116,34 @@ export async function resolveTeamMemberIdsWithClient(
 
   return batch ? map : (map.get(teamIds[0]) ?? [])
 }
+
+/**
+ * Ids que o escopo 'team' de §39 torna visíveis para `viewerId`: todo mundo que compartilha
+ * pelo menos uma equipe com ele, mais ele próprio. Espelha exatamente o ramo `= 'team'` de
+ * `record_visible_to_current_user` — se as duas definições divergirem, o relatório volta a
+ * mostrar um recorte diferente do que a RLS entrega.
+ *
+ * O viewer entra na lista mesmo sem equipe nenhuma, porque a função SQL também o libera
+ * incondicionalmente (`p_owner_id = auth.uid()`).
+ */
+export async function resolveTeammateIdsWithClient(
+  supabase: SupabaseClient<Database>,
+  viewerId: string,
+): Promise<string[]> {
+  let teamRows: { team_id: string }[]
+  try {
+    teamRows = await fetchAllRows(() =>
+      supabase.from('team_members').select('team_id').eq('user_id', viewerId).order('team_id', { ascending: true }),
+    )
+  } catch {
+    throw new Error('Não foi possível carregar as equipes do usuário.')
+  }
+
+  const teamIds = [...new Set(teamRows.map((r) => r.team_id))]
+  if (teamIds.length === 0) return [viewerId]
+
+  const byTeam = await resolveTeamMemberIdsWithClient(supabase, teamIds)
+  const ids = new Set<string>([viewerId])
+  for (const members of byTeam.values()) for (const id of members) ids.add(id)
+  return [...ids]
+}

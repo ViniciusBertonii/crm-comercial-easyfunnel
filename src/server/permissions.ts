@@ -21,6 +21,35 @@ export async function listRoleVisibilitySettingsWithClient(
   return NON_ADMIN_ROLES.map((role) => ({ role, scope: configured.get(role) ?? 'all' }))
 }
 
+/**
+ * Escopo de visibilidade efetivo de quem está olhando — a MESMA fonte que a função SQL
+ * `record_visible_to_current_user` (§39) consulta para decidir a RLS. Existe para que
+ * relatórios e metas parem de manter uma segunda lista de papéis no código: qualquer
+ * divergência entre as duas listas produzia número certo com rótulo errado (um gestor
+ * restrito a 'own' via só os próprios negócios, mas o relatório dizia "organização toda").
+ *
+ * `admin` é isento por definição, igual à função SQL. Papel sem linha configurada cai em
+ * 'all', também igual ao `coalesce(..., 'all')` da SQL — o padrão precisa ser o MESMO nos
+ * dois lados, senão a divergência volta pela porta dos fundos.
+ */
+export async function resolveViewerVisibilityScopeWithClient(
+  supabase: SupabaseClient<Database>,
+  organizationId: string,
+  role: 'admin' | NonAdminRole,
+): Promise<VisibilityScope> {
+  if (role === 'admin') return 'all'
+
+  const { data, error } = await supabase
+    .from('role_visibility_settings')
+    .select('scope')
+    .eq('organization_id', organizationId)
+    .eq('role', role)
+    .maybeSingle()
+  if (error) throw new Error('Não foi possível carregar a visibilidade do papel.')
+
+  return (data?.scope as VisibilityScope | undefined) ?? 'all'
+}
+
 export async function saveRoleVisibilitySettingWithClient(
   supabase: SupabaseClient<Database>,
   organizationId: string,

@@ -172,7 +172,7 @@ describe('getForecastReportWithClient — totais ponderados + escopo por papel +
     const gestorFilters = await resolveReportFilters(
       gestorClient,
       { pipeline: pipeline!.id },
-      { viewerId: gestorUser.id, role: 'gestor' },
+      { viewerId: gestorUser.id, role: 'gestor', organizationId: orgA.id },
     )
     const gestor = await getForecastReportWithClient(gestorClient, gestorFilters, orgA.id)
 
@@ -200,7 +200,7 @@ describe('getForecastReportWithClient — totais ponderados + escopo por papel +
     const vendedorFilters = await resolveReportFilters(
       vendedorClient,
       { pipeline: pipeline!.id },
-      { viewerId: vendedorId, role: 'vendedor' },
+      { viewerId: vendedorId, role: 'vendedor', organizationId: orgA.id },
     )
     const vendedor = await getForecastReportWithClient(vendedorClient, vendedorFilters, orgA.id)
 
@@ -238,7 +238,7 @@ describe('fetchOwnerNames (forecast) — restringe pelo filtro de dono quando pr
     const baseFilters = await resolveReportFilters(
       gestorClient,
       {},
-      { viewerId: gestorUser.id, role: 'gestor' },
+      { viewerId: gestorUser.id, role: 'gestor', organizationId: org.id },
     )
 
     const allNames = await fetchOwnerNames(gestorClient, baseFilters, org.id)

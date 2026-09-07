@@ -22,9 +22,13 @@ const SELLERS = [
 const TEAMS = [{ id: 't1', name: 'Closers' }]
 const PIPELINES = [{ id: 'p1', name: 'Vendas' }]
 
+// O componente deixou de derivar o escopo do papel: quem resolve é o servidor, lendo
+// `role_visibility_settings` (§39), e o resultado chega como prop. 'gestor'/'vendedor' aqui
+// viraram apenas rótulos do cenário org-wide e do cenário restrito.
 function renderFilters(role: 'gestor' | 'vendedor') {
+  const orgWide = role === 'gestor'
   return render(
-    <ReportFilters role={role} sellers={SELLERS} teams={TEAMS} pipelines={PIPELINES} />,
+    <ReportFilters orgWide={orgWide} sellers={SELLERS} teams={TEAMS} pipelines={PIPELINES} />,
   )
 }
 

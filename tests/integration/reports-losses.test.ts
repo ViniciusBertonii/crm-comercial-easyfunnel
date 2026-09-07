@@ -187,7 +187,7 @@ describe('getLossesReportWithClient — motivos de perda + etapa de origem + esc
     const gestorFilters = await resolveReportFilters(
       gestorClient,
       { pipeline: pipeline!.id },
-      { viewerId: gestorUser.id, role: 'gestor' },
+      { viewerId: gestorUser.id, role: 'gestor', organizationId: orgA.id },
     )
     const gestor = await getLossesReportWithClient(gestorClient, gestorFilters, orgA.id)
 
@@ -223,7 +223,7 @@ describe('getLossesReportWithClient — motivos de perda + etapa de origem + esc
     const vendedorFilters = await resolveReportFilters(
       vendedorClient,
       { pipeline: pipeline!.id },
-      { viewerId: vendedorId, role: 'vendedor' },
+      { viewerId: vendedorId, role: 'vendedor', organizationId: orgA.id },
     )
     const vendedor = await getLossesReportWithClient(vendedorClient, vendedorFilters, orgA.id)
     expect(vendedor.rows).toHaveLength(1)

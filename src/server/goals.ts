@@ -10,6 +10,7 @@ import {
   isOrgWideReportRole,
 } from '@/lib/reports/shared'
 import { resolveTeamMemberIdsWithClient } from '@/server/teams'
+import { resolveViewerVisibilityScopeWithClient } from '@/server/permissions'
 import { fetchAllRows } from '@/server/reports/pagination'
 
 /**
@@ -101,9 +102,10 @@ function mapGoalRow(row: {
 }
 
 /**
- * Metas visíveis para o viewer.
- * - `admin`/`gestor`/`visualizador` → todas as metas da organização.
- * - `vendedor`/`sdr` → metas `scope_type='organization'` ∪ `scope_type='user'` com
+ * Metas visíveis para o viewer, segundo o escopo configurado em `role_visibility_settings`
+ * (§39) — a mesma fonte da RLS e dos relatórios.
+ * - escopo `all` (sempre o caso de `admin`) → todas as metas da organização.
+ * - escopo `team`/`own` → metas `scope_type='organization'` ∪ `scope_type='user'` com
  *   `user_id = viewerId` ∪ `scope_type='team'` cujo time contém o viewer.
  *
  * A RLS de `goals` já libera SELECT de qualquer meta da org para qualquer membro —
@@ -122,7 +124,12 @@ export async function listGoalsForViewerWithClient(
 
   const rows = (data ?? []).map((r) => mapGoalRow(r as never))
 
-  if (isOrgWideReportRole(ctx.role)) return rows
+  // Teto por papel (vendedor/sdr nunca veem metas alheias) composto com §39, que pode
+  // estreitar — mesma composição de `resolveReportFilters`. §39 nunca amplia o teto.
+  if (isOrgWideReportRole(ctx.role)) {
+    const scope = await resolveViewerVisibilityScopeWithClient(supabase, ctx.organizationId, ctx.role)
+    if (scope === 'all') return rows
+  }
 
   const { data: teamRows, error: teamError } = await supabase
     .from('team_members')

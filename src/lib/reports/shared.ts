@@ -20,12 +20,19 @@ export type ReportFilters = {
 }
 
 /**
- * Papéis que enxergam a organização inteira nos relatórios/metas (§39).
- * Definição ÚNICA da fase — `filters.ts`, `reports/layout.tsx`, `report-filters.tsx` e
- * `goals.ts` consomem daqui. Antes cada um tinha sua cópia, e `filters.ts` usava a lista
- * complementar (deny-list de `vendedor`/`sdr`): um papel novo no union viraria org-wide por
- * omissão. Sendo allow-list em um lugar só, papel desconhecido falha FECHADO (só os próprios
- * dados), que é o lado seguro.
+ * TETO de visibilidade dos relatórios por papel. `vendedor`/`sdr` nunca veem além dos próprios
+ * dados num relatório, independentemente do que `role_visibility_settings` (§39) permita — é
+ * decisão de produto do CRM, mais restritiva de propósito do que a RLS.
+ *
+ * §39 entra por cima disto podendo apenas ESTREITAR, nunca ampliar (ver
+ * `resolveReportFilters`): um gestor configurado como `own`/`team` deixa de ser org-wide, mas um
+ * vendedor numa organização configurada como `all` continua restrito aos próprios números.
+ *
+ * Antes da Fase 8.4 esta lista era a ÚNICA regra, e por isso divergia da RLS na outra direção:
+ * um gestor restrito a `own` via 5 de 14 negócios enquanto o relatório rotulava os números como
+ * "organização toda". A composição das duas regras resolve isso sem afrouxar nada.
+ *
+ * Allow-list e não deny-list: papel novo/desconhecido falha FECHADO (só os próprios dados).
  */
 const ORG_WIDE_REPORT_ROLES: readonly ReportRole[] = ['admin', 'gestor', 'visualizador']
 

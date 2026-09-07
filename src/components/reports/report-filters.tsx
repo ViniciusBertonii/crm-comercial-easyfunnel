@@ -1,8 +1,6 @@
 'use client'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import type { ReportRole } from '@/lib/reports/shared'
-import { isOrgWideReportRole } from '@/lib/reports/shared'
 
 type Option = { id: string; name: string }
 
@@ -20,12 +18,12 @@ const SELECT_CLASS =
 const LABEL_CLASS = 'flex flex-col gap-1 text-xs font-medium text-gray-500'
 
 export function ReportFilters({
-  role,
+  orgWide,
   sellers,
   teams,
   pipelines,
 }: {
-  role: ReportRole
+  orgWide: boolean
   sellers: Option[]
   teams: Option[]
   pipelines: Option[]
@@ -35,7 +33,6 @@ export function ReportFilters({
   const searchParams = useSearchParams()
 
   const period = searchParams.get('period') ?? '30d'
-  const orgWide = isOrgWideReportRole(role)
 
   function apply(updates: Record<string, string | null>) {
     const params = new URLSearchParams(searchParams.toString())

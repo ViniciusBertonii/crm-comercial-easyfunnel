@@ -24,6 +24,9 @@ const DAY = 86_400_000
 function makeSupabase(
   rows: { team_id: string; user_id: string }[],
   validPipelineIds: string[] = ['p1', 'p2'],
+  // Escopo de §39 devolvido por `role_visibility_settings`. `null` = organização que nunca
+  // configurou, que a função SQL e o servidor tratam como 'all' (mesmo default dos dois lados).
+  visibilityScope: 'all' | 'team' | 'own' | null = null,
 ): SupabaseClient<Database> {
   const teamChain = {
     order: () => teamChain,
@@ -31,6 +34,21 @@ function makeSupabase(
   }
   return {
     from: (table: string) => {
+      if (table === 'role_visibility_settings') {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: () =>
+                  Promise.resolve({
+                    data: visibilityScope ? { scope: visibilityScope } : null,
+                    error: null,
+                  }),
+              }),
+            }),
+          }),
+        }
+      }
       if (table === 'pipelines') {
         return {
           select: () => ({
@@ -144,9 +162,14 @@ describe('resolveReportFilters — presets de período', () => {
 })
 
 describe('resolveReportFilters — trava por papel', () => {
-  it('vendedor é travado nos próprios dados, ignorando owner/team da URL', async () => {
+  // Fase 8.4 (pós-fase): o escopo passou a vir de `role_visibility_settings` (§39), a mesma fonte
+  // da RLS, em vez de uma lista de papéis fixa no código. Antes, `vendedor`/`sdr` eram travados nos
+  // próprios dados SEMPRE — inclusive numa organização cuja configuração de visibilidade dizia
+  // 'all', em que a RLS já os deixava ler tudo nas listas. Os relatórios eram, portanto, o único
+  // lugar do app com uma regra própria.
+  it('vendedor com scope "own" é travado nos próprios dados, ignorando owner/team da URL', async () => {
     const f = await resolveReportFilters(
-      fakeSupabaseWithTeam,
+      makeSupabase([{ team_id: 't1', user_id: 'u1' }], ['p1', 'p2'], 'own'),
       { owner: 'outro', team: 't1' },
       { viewerId: 'v1', role: 'vendedor', organizationId: 'org1' },
       NOW,
@@ -155,10 +178,37 @@ describe('resolveReportFilters — trava por papel', () => {
     expect(f.ownerIds).toEqual(['v1'])
   })
 
-  it('sdr também é travado nos próprios dados', async () => {
-    const f = await resolveReportFilters(fakeSupabase, { owner: 'outro' }, { viewerId: 's1', role: 'sdr', organizationId: 'org1' }, NOW)
+  it('sdr com scope "own" também é travado nos próprios dados', async () => {
+    const f = await resolveReportFilters(
+      makeSupabase([], ['p1', 'p2'], 'own'),
+      { owner: 'outro' },
+      { viewerId: 's1', role: 'sdr', organizationId: 'org1' },
+      NOW,
+    )
     expect(f.orgWide).toBe(false)
     expect(f.ownerIds).toEqual(['s1'])
+  })
+
+  it('vendedor com scope "all" continua pessoal — §39 só estreita o teto do papel, nunca amplia', async () => {
+    const f = await resolveReportFilters(
+      makeSupabase([], ['p1', 'p2'], 'all'),
+      {},
+      { viewerId: 'v1', role: 'vendedor', organizationId: 'org1' },
+      NOW,
+    )
+    expect(f.orgWide).toBe(false)
+    expect(f.ownerIds).toEqual(['v1'])
+  })
+
+  it('gestor com scope "own" deixa de ser org-wide — §39 estreita o teto', async () => {
+    const f = await resolveReportFilters(
+      makeSupabase([], ['p1', 'p2'], 'own'),
+      { owner: 'o9' },
+      { viewerId: 'g1', role: 'gestor', organizationId: 'org1' },
+      NOW,
+    )
+    expect(f.orgWide).toBe(false)
+    expect(f.ownerIds).toEqual(['g1'])
   })
 
   it('gestor com owner=<id> filtra por aquele dono', async () => {

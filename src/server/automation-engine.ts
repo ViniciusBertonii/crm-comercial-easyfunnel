@@ -3,6 +3,7 @@ import type { Database } from '@/types/database.types'
 import type { AutomationActionType, WalkStep } from '@/lib/automation-graph'
 import { walkGraph, type AutomationGraph } from '@/lib/automation-graph'
 import { resolveTeamMemberIdsWithClient } from '@/server/teams'
+import { getLocalDateISO } from '@/lib/dates'
 
 type AutomationRow = Database['public']['Tables']['automations']['Row']
 
@@ -132,7 +133,12 @@ export async function enqueueDealIdleJobs(
 }
 
 export async function enqueueTaskDueNotifications(supabase: SupabaseClient<Database>): Promise<number> {
-  const today = new Date().toISOString().slice(0, 10)
+  // `getLocalDateISO()` e não `new Date().toISOString()`: `toISOString` devolve UTC
+  // independente do `TZ=America/Sao_Paulo` fixado em next.config.ts, então das 21h à
+  // meia-noite o cron procurava tarefas que vencem AMANHÃ e ignorava as de hoje —
+  // enquanto `due_date` é gravado pela UI em data local. 5ª recorrência desta classe
+  // de bug no projeto (ver Fase 4, que fixou o TZ justamente por isso).
+  const today = getLocalDateISO()
   const { data: tasks, error } = await supabase
     .from('tasks')
     .select('id, organization_id, title, owner_id, updated_at')

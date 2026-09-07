@@ -160,7 +160,7 @@ describe('getPipelineReportWithClient — snapshot por etapa + escopo por papel 
     const gestorFilters = await resolveReportFilters(
       gestorClient,
       { pipeline: pipeline!.id },
-      { viewerId: gestorUserId, role: 'gestor' },
+      { viewerId: gestorUserId, role: 'gestor', organizationId: orgA.id },
     )
     const gestor = await getPipelineReportWithClient(gestorClient, gestorFilters, orgA.id)
 
@@ -192,7 +192,7 @@ describe('getPipelineReportWithClient — snapshot por etapa + escopo por papel 
     const vendedorFilters = await resolveReportFilters(
       vendedorClient,
       { pipeline: pipeline!.id },
-      { viewerId: vendedorId, role: 'vendedor' },
+      { viewerId: vendedorId, role: 'vendedor', organizationId: orgA.id },
     )
     const vendedor = await getPipelineReportWithClient(vendedorClient, vendedorFilters, orgA.id)
 
@@ -269,7 +269,7 @@ describe('getPipelineReportWithClient — snapshot por etapa + escopo por papel 
     const filters = await resolveReportFilters(
       gestorClient,
       { pipeline: pipeline!.id },
-      { viewerId: gestorUserId, role: 'gestor' },
+      { viewerId: gestorUserId, role: 'gestor', organizationId: org.id },
     )
     const result = await getPipelineReportWithClient(gestorClient, filters, org.id)
 

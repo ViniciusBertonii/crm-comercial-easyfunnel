@@ -2,7 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import type { ReportFilters, ReportPeriod, ReportRole } from '@/lib/reports/shared'
 import { isOrgWideReportRole } from '@/lib/reports/shared'
-import { resolveTeamMemberIdsWithClient } from '@/server/teams'
+import { resolveTeamMemberIdsWithClient, resolveTeammateIdsWithClient } from '@/server/teams'
+import { resolveViewerVisibilityScopeWithClient } from '@/server/permissions'
 
 /**
  * Resolve os filtros de um relatório a partir dos search params da URL.
@@ -135,17 +136,28 @@ export async function resolveReportFilters(
   const rawPipelineId = first(searchParams.pipeline) ?? null
   const pipelineId = await resolvePipelineId(supabase, rawPipelineId, ctx.organizationId)
 
-  // Allow-list (não deny-list): qualquer papel que não seja explicitamente org-wide fica
-  // travado nos próprios dados. Papel novo/desconhecido falha fechado.
-  const selfOnly = !isOrgWideReportRole(ctx.role)
-  if (selfOnly) {
-    return {
-      period,
-      previousPeriod,
-      ownerIds: [ctx.viewerId],
-      pipelineId,
-      orgWide: false,
-    }
+  // Duas regras COMPOSTAS, nunca uma só:
+  //
+  // 1. `isOrgWideReportRole` é o teto por papel — `vendedor`/`sdr` jamais veem além dos próprios
+  //    números num relatório, mesmo que a RLS permita. Decisão de produto, deliberadamente mais
+  //    restritiva que §39, e codificada em 7 arquivos de teste desde a Fase 7.
+  // 2. `role_visibility_settings` (§39) — a mesma fonte da RLS — pode ESTREITAR esse teto.
+  //
+  // Só a regra 1 existia até aqui, e por isso um gestor restrito a 'own' via 5 de 14 negócios
+  // enquanto o relatório rotulava os números como "organização toda": número certo (a RLS já
+  // filtrava), rótulo e filtros errados. Compor as duas corrige o rótulo sem afrouxar nada —
+  // §39 nunca promove ninguém acima do teto do papel.
+  if (!isOrgWideReportRole(ctx.role)) {
+    return { period, previousPeriod, ownerIds: [ctx.viewerId], pipelineId, orgWide: false }
+  }
+
+  const scope = await resolveViewerVisibilityScopeWithClient(supabase, ctx.organizationId, ctx.role)
+  if (scope === 'own') {
+    return { period, previousPeriod, ownerIds: [ctx.viewerId], pipelineId, orgWide: false }
+  }
+  if (scope === 'team') {
+    const teammateIds = await resolveTeammateIdsWithClient(supabase, ctx.viewerId)
+    return { period, previousPeriod, ownerIds: teammateIds, pipelineId, orgWide: false }
   }
 
   const ownerParam = first(searchParams.owner)

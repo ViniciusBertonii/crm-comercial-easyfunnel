@@ -154,7 +154,7 @@ describe('getDashboardReportWithClient — KPIs por escopo + isolamento cross-or
     const gestorFilters = await resolveReportFilters(
       gestorClient,
       {},
-      { viewerId: gestorIdentity.id, role: 'gestor' },
+      { viewerId: gestorIdentity.id, role: 'gestor', organizationId: orgA.id },
     )
     const gestorResult = await getDashboardReportWithClient(gestorClient, gestorFilters, orgA.id)
 
@@ -171,7 +171,7 @@ describe('getDashboardReportWithClient — KPIs por escopo + isolamento cross-or
     const vendedorFilters = await resolveReportFilters(
       vendedorClient,
       {},
-      { viewerId: vendedorId, role: 'vendedor' },
+      { viewerId: vendedorId, role: 'vendedor', organizationId: orgA.id },
     )
     const vendedorResult = await getDashboardReportWithClient(vendedorClient, vendedorFilters, orgA.id)
 

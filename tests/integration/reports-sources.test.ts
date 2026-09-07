@@ -156,7 +156,7 @@ describe('getSourcesReportWithClient — origens + campanhas + escopo por papel 
     const gestorFilters = await resolveReportFilters(
       gestorClient,
       { pipeline: pipeline!.id },
-      { viewerId: gestorIdentity.id, role: 'gestor' },
+      { viewerId: gestorIdentity.id, role: 'gestor', organizationId: orgA.id },
     )
     const gestor = await getSourcesReportWithClient(gestorClient, gestorFilters, orgA.id)
 
@@ -179,7 +179,7 @@ describe('getSourcesReportWithClient — origens + campanhas + escopo por papel 
     const vendedorFilters = await resolveReportFilters(
       vendedorClient,
       { pipeline: pipeline!.id },
-      { viewerId: vendedorId, role: 'vendedor' },
+      { viewerId: vendedorId, role: 'vendedor', organizationId: orgA.id },
     )
     const vendedor = await getSourcesReportWithClient(vendedorClient, vendedorFilters, orgA.id)
     const vendInstagram = vendedor.rows.find((r) => r.source === 'Instagram')!

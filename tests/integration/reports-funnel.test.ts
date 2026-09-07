@@ -144,7 +144,7 @@ describe('getFunnelReportWithClient — contagem por etapa + escopo por papel + 
     const gestorFilters = await resolveReportFilters(
       gestorClient,
       { pipeline: pipeline!.id },
-      { viewerId: gestorUserId, role: 'gestor' },
+      { viewerId: gestorUserId, role: 'gestor', organizationId: orgA.id },
       now,
     )
     const gestorResult = await getFunnelReportWithClient(gestorClient, gestorFilters, orgA.id)
@@ -166,7 +166,7 @@ describe('getFunnelReportWithClient — contagem por etapa + escopo por papel + 
     const vendedorFilters = await resolveReportFilters(
       vendedorClient,
       { pipeline: pipeline!.id },
-      { viewerId: vendedorId, role: 'vendedor' },
+      { viewerId: vendedorId, role: 'vendedor', organizationId: orgA.id },
       now,
     )
     const vendedorResult = await getFunnelReportWithClient(vendedorClient, vendedorFilters, orgA.id)
@@ -259,7 +259,7 @@ describe('getFunnelReportWithClient — contagem por etapa + escopo por papel + 
     const filters = await resolveReportFilters(
       gestorClient,
       { pipeline: pipeline!.id },
-      { viewerId: gestorUserId, role: 'gestor' },
+      { viewerId: gestorUserId, role: 'gestor', organizationId: org.id },
       now,
     )
     const result = await getFunnelReportWithClient(gestorClient, filters, org.id)
