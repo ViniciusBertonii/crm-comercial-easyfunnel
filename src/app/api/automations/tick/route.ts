@@ -3,12 +3,17 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { processAutomationTickWithClient } from '@/server/automation-engine'
 import { processDueEnrollments, type ProcessDueEnrollmentsResult } from '@/server/automation-enrollments'
 
-// Declarado explicitamente em vez de herdar o default da plataforma: o lease
-// do claim de inscrições (`p_lease_seconds`, 900s) tem que ficar folgadamente
-// ACIMA deste teto. Se os dois fossem iguais, a rodada terminaria exatamente
-// quando o lease dela vence e o tick seguinte reivindicaria a cauda do lote
-// que esta rodada ainda está processando.
-export const maxDuration = 300
+// 60 é o TETO DE DURAÇÃO DE FUNÇÃO DO PLANO HOBBY DA VERCEL, que é o plano
+// deste projeto (verificado na API da Vercel) — não um número escolhido por
+// gosto. Declarar acima disso faz o deploy de produção FALHAR. Se o projeto
+// um dia subir para o plano Pro, é aqui que este número aumenta.
+//
+// Declarado explicitamente em vez de herdar o default da plataforma porque o
+// lease do claim de inscrições (`p_lease_seconds`, 900s) tem que ficar
+// folgadamente ACIMA deste teto. Se os dois fossem iguais, a rodada
+// terminaria exatamente quando o lease dela vence e o tick seguinte
+// reivindicaria a cauda do lote que esta rodada ainda está processando.
+export const maxDuration = 60
 
 export async function POST(request: Request) {
   const secret = request.headers.get('x-automation-secret')

@@ -37,9 +37,10 @@ create function public.automation_claim_enrollments(
   p_limit integer,
   p_now timestamptz default null,
   p_organization_id uuid default null,
-  -- 900s: folgadamente acima do `maxDuration` declarado na rota do tick (300s).
-  -- Lease e teto de duração iguais seriam margem zero — a rodada terminaria
-  -- exatamente quando o lease dela vence.
+  -- 900s: folgadamente acima do `maxDuration` declarado na rota do tick (60s,
+  -- que é o teto de duração de função do plano hobby da Vercel). Lease e teto
+  -- de duração próximos seriam margem zero — a rodada terminaria mais ou
+  -- menos quando o lease dela vence.
   p_lease_seconds integer default 900
 )
 returns setof automation_enrollments
