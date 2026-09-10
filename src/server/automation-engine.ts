@@ -458,7 +458,12 @@ export async function processAutomationTickWithClient(
   supabase: SupabaseClient<Database>,
   // `organizationId` opcional: ver comentário em `enqueueDealIdleJobs`. Sem ele o tick é global,
   // que é como o cron de produção roda.
-  options: { batchSize?: number; organizationId?: string } = {},
+  // `deadline`: instante ABSOLUTO (`Date.now()` + margem) em que esta fila
+  // tem que parar. Quem o calcula é a rota do tick, porque as DUAS filas
+  // (jobs e inscrições) rodam na MESMA requisição e dividem o mesmo teto de
+  // 60s da Vercel — cada uma com seu orçamento próprio, somadas, estouram o
+  // teto e a plataforma mata a função no meio do trabalho.
+  options: { batchSize?: number; organizationId?: string; deadline?: number } = {},
 ): Promise<{ processed: number }> {
   const batchSize = options.batchSize ?? 15
   const scope = options.organizationId ? { organizationId: options.organizationId } : {}
@@ -481,7 +486,25 @@ export async function processAutomationTickWithClient(
   if (claimError) throw new Error(`Não foi possível reivindicar jobs pendentes: ${claimError.message}`)
 
   let processed = 0
-  for (const job of jobs ?? []) {
+  const lote = jobs ?? []
+  for (let i = 0; i < lote.length; i++) {
+    const job = lote[i]
+
+    // Orçamento conferido ANTES de começar cada job, nunca no meio de um.
+    if (options.deadline !== undefined && Date.now() >= options.deadline) {
+      // Os que nem começaram voltam para `pending` AGORA: o claim os deixou
+      // em `running` e não existe lease em `automation_jobs` — sem esta
+      // devolução eles ficariam presos em `running` para sempre.
+      const pendentes = lote.slice(i).map((restante) => restante.id)
+      const { error: erroDeDevolucao } = await supabase
+        .from('automation_jobs').update({ status: 'pending' }).in('id', pendentes).eq('status', 'running')
+      if (erroDeDevolucao) {
+        console.error('Falha ao devolver jobs não processados para pending:', erroDeDevolucao)
+      }
+      console.warn(`[processAutomationTickWithClient] orçamento de tempo esgotado com ${pendentes.length} job(s) do lote ainda por processar; eles voltam no próximo tick.`)
+      break
+    }
+
     try {
       const result = await processAutomationJob(supabase, job)
       const terminalStatus = result.status === 'success' || result.status === 'error' ? 'done' : result.status

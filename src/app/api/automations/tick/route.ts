@@ -23,10 +23,22 @@ export async function POST(request: Request) {
 
   const supabase = createAdminClient()
 
+  // ORÇAMENTO ÚNICO DAS DUAS FILAS. `maxDuration` é 60s e as duas filas rodam
+  // NESTA mesma requisição: se cada uma contar o próprio tempo do zero, a
+  // soma passa do teto, a Vercel mata a função no meio e as inscrições em voo
+  // ficam com o lease carimbado (15 minutos sem avançar). O deadline é
+  // absoluto, calculado uma vez aqui, e as duas filas param nele.
+  //
+  // 50s (e não 60) deixa margem para o que acontece fora das filas: a
+  // devolução dos itens não processados, a serialização da resposta e a
+  // latência de rede das últimas chamadas ao Supabase.
+  const ORCAMENTO_DO_TICK_MS = 50_000
+  const deadline = Date.now() + ORCAMENTO_DO_TICK_MS
+
   // Duas filas convivem: os `automation_jobs` (motor antigo, em produção) e as
   // `automation_enrollments` (motor da Fase 9.1). As duas são drenadas no
   // mesmo tick, um lote de cada.
-  const jobs = await processAutomationTickWithClient(supabase)
+  const jobs = await processAutomationTickWithClient(supabase, { deadline })
 
   // O lote de inscrições é guardado: se ele explodir, os jobs já processados
   // acima ainda são reportados em vez de virarem um 500 que perde o número.
@@ -35,7 +47,7 @@ export async function POST(request: Request) {
   let enrollments: ProcessDueEnrollmentsResult & { error?: string } =
     { processed: 0, completed: 0, waiting: 0, failed: 0 }
   try {
-    enrollments = await processDueEnrollments(supabase, { now: new Date().toISOString() })
+    enrollments = await processDueEnrollments(supabase, { now: new Date().toISOString(), deadline })
   } catch (err) {
     // O erro vai no payload, e não só no log: sem isto, "não havia nada a
     // fazer" e "a fila explodiu" são o mesmo 200 com zeros, e o cron fica
