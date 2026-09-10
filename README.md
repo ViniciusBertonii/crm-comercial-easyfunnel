@@ -217,7 +217,12 @@ processo de sempre, ver "Aplicando migrations novas ao projeto na nuvem") é pr�
 rodar `npm run migrate:steps:prod` — sem `steps`/`automation_enrollments` no schema, o script não
 tem onde escrever.
 
-#### Ordem OBRIGATÓRIA de deploy da Fase 9.1 (não há backup — o plano é o Free)
+#### Ordem OBRIGATÓRIA de deploy da Fase 9.1 — JÁ EXECUTADA em 2026-09-10
+
+> **Este deploy já foi feito.** As 3 migrations estão aplicadas na nuvem, o código está em
+> produção (`crm.easyfunnel.com.br`) e as 3 automações reais foram convertidas para `steps`
+> (0 recusadas), com `graph_legacy` intacto. O roteiro abaixo fica como registro do que foi
+> feito e como modelo para deploys futuros que misturem migration e código.
 
 A ordem não é preferência: inverter os passos 1 e 3 derruba as automações em produção. O código
 novo grava a coluna `steps` em todo salvamento; num banco que ainda não tem a coluna, TODO
@@ -238,11 +243,16 @@ salvamento de automação falha com `column "steps" does not exist`.
 5. **`npm run migrate:steps:prod`** (exige `CONFIRMO_PRODUCAO=1`), que converte as automações
    antigas — idempotente, só toca quem ainda tem `steps is null`.
 
-**Ensaio já feito contra os grafos reais de produção (2026-09-10):** as **3 automações reais
-convertem com todas as ações preservadas**. As 2 chamadas "teste" (só gatilho, sem nenhuma ação)
-resultam em lista vazia e são **RECUSADAS** pelo script — comportamento correto e esperado, não
-falha: numa operação sem volta, gravar uma automação vazia é pior do que recusá-la. **Nenhuma
-automação de produção é rejeitada por estrutura** (aninhamento, saída múltipla etc.).
+**Resultado real (2026-09-10):** as **3 automações reais converteram com todas as ações
+preservadas** — conferido comparando o conjunto de ações do grafo com o da lista, uma a uma.
+As 2 automações chamadas "teste" (só gatilho, sem nenhuma ação) foram apagadas antes do deploy,
+com consentimento: em lista vazia o script recusa a conversão, comportamento correto e esperado,
+não falha — numa operação sem volta, gravar uma automação vazia é pior do que recusá-la.
+**Nenhuma automação de produção foi rejeitada por estrutura** (aninhamento, saída múltipla etc.).
+
+**Pegadinha do deploy do código:** `npx vercel --prod --yes` sozinho falha com `Not authorized`
+neste projeto, mesmo com a CLI autenticada e o `.vercel/project.json` correto. O comando que
+funciona é `npx vercel --prod --yes --scope vinibertoni`.
 
 ## Deploy
 
