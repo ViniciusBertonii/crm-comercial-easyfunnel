@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import type { ConditionNodeData } from '@/lib/automation-graph'
@@ -290,7 +291,7 @@ export async function advanceEnrollmentWithClient(
   let agendamento: string | null | undefined
   const carregarAgendamento = async () => {
     if (agendamento === undefined) {
-      agendamento = await buscarProximoAgendamento(supabase, inscricao.organization_id, inscricao.record_type, inscricao.record_id, agora)
+      agendamento = await buscarProximoAgendamento(supabase, inscricao.organization_id, inscricao.record_type, inscricao.record_id, agora, automacao.timezone)
     }
     return agendamento
   }
@@ -500,11 +501,31 @@ async function encerrarInscricao(
  * Início do próximo compromisso do registro, para as esperas do modo
  * `appointment`. `calendar_events` liga-se ao registro pela tarefa, então a
  * busca é em dois passos — ambos filtrados por organização.
+ *
+ * FUSO (5ª recorrência deste bug no projeto — leia antes de mexer):
+ * `calendar_events.starts_at` é `timestamp` SEM fuso, hora de PAREDE,
+ * materializada pela trigger `sync_task_calendar_event` como
+ * `due_date + due_time`. `agora` chega aqui como ISO em UTC
+ * (`2026-09-10T11:00:00.000Z`). Comparar os dois direto faz o Postgres
+ * coagir o literal descartando o `Z` EM SILÊNCIO — a reunião das 10:00 de
+ * parede fica "antes" das 11:00 naive, a consulta não devolve nada,
+ * `resolveWaitUntil` cai no `exit` e a inscrição sai da automação marcada
+ * como concluída. A janela cega seriam exatamente as horas antes de cada
+ * compromisso, que é onde o caso de uso mora.
+ *
+ * Por isso `agora` é convertido para hora de parede no fuso da automação
+ * antes de virar filtro. O valor devolvido continua sendo a string naive do
+ * banco — `resolveWaitUntil` a interpreta com `{ zone: timezone }`, que é a
+ * leitura correta.
  */
 async function buscarProximoAgendamento(
   supabase: SupabaseClient<Database>, organizationId: string,
-  recordType: TipoDeRegistro, recordId: string, agora: string,
+  recordType: TipoDeRegistro, recordId: string, agora: string, timezone: string,
 ): Promise<string | null> {
+  const agoraNoFuso = DateTime.fromISO(agora, { zone: timezone })
+  if (!agoraNoFuso.isValid) throw new Error(`Não foi possível interpretar "${agora}" no fuso "${timezone}".`)
+  const agoraHoraDeParede = agoraNoFuso.toFormat("yyyy-MM-dd'T'HH:mm:ss")
+
   const { data: tarefas } = await supabase
     .from('tasks')
     .select('id')
@@ -517,8 +538,14 @@ async function buscarProximoAgendamento(
     .select('starts_at')
     .eq('organization_id', organizationId)
     .in('task_id', tarefas.map((t) => t.id))
+    // ATENÇÃO — FILTRO INERTE HOJE (estado em 2026-09-10, fim da Fase 9.1):
+    // `calendar_event_status` foi criado com default `agendado` e NENHUM
+    // ponto do produto escreve `status` — não há UI nem RPC que marque um
+    // compromisso como cancelado. O filtro fica porque é a semântica
+    // correta assim que a escrita existir, mas não conte com ele para nada
+    // hoje.
     .neq('status', 'cancelado')
-    .gte('starts_at', agora)
+    .gte('starts_at', agoraHoraDeParede)
     .order('starts_at', { ascending: true })
     .limit(1)
     .maybeSingle()
@@ -545,8 +572,10 @@ const LOTE_PADRAO_DE_INSCRICOES = 25
 // protege o pior caso sem punir o comum, porque se adapta ao custo real das
 // inscrições em vez de chutar uma média.
 //
-// 45s deixa margem dentro dos 60s para o que a rota faz antes e depois — em
-// especial a drenagem dos `automation_jobs`, que acontece na MESMA requisição.
+// 45s é o teto de quem chama esta função DIRETO (testes, scripts). Na rota do
+// tick quem manda é o `deadline` absoluto que ela passa — compartilhado com a
+// drenagem dos `automation_jobs`, que acontece na MESMA requisição —, porque
+// dois orçamentos independentes somados estouram os 60s da plataforma.
 const ORCAMENTO_DE_TEMPO_MS = 45_000
 
 export type ProcessDueEnrollmentsResult = {
@@ -569,11 +598,20 @@ export type ProcessDueEnrollmentsResult = {
  */
 export async function processDueEnrollments(
   supabase: SupabaseClient<Database>,
-  options: { now: string; batchLimit?: number; organizationId?: string; timeBudgetMs?: number },
+  // `deadline`: instante ABSOLUTO em que esta fila tem que parar, calculado
+  // pela rota do tick e COMPARTILHADO com a fila de `automation_jobs`. As
+  // duas rodam na mesma requisição e dividem o teto de 60s da Vercel; com um
+  // orçamento próprio cada, somadas passam do teto, a plataforma mata a
+  // função no meio e as inscrições em voo ficam com `claimed_at` carimbado —
+  // 15 minutos de lease sem ninguém avançá-las.
+  options: { now: string; batchLimit?: number; organizationId?: string; timeBudgetMs?: number; deadline?: number },
 ): Promise<ProcessDueEnrollmentsResult> {
   const limite = options.batchLimit ?? LOTE_PADRAO_DE_INSCRICOES
   const orcamentoMs = options.timeBudgetMs ?? ORCAMENTO_DE_TEMPO_MS
   const inicio = Date.now()
+  // O mais apertado dos dois vence: o orçamento próprio protege quem chama a
+  // função direto (testes, scripts), o `deadline` protege a requisição.
+  const limiteDeTempo = Math.min(inicio + orcamentoMs, options.deadline ?? Number.POSITIVE_INFINITY)
 
   const { data, error } = await supabase.rpc('automation_claim_enrollments', {
     p_limit: limite,
@@ -590,12 +628,12 @@ export async function processDueEnrollments(
     // Orçamento conferido ANTES de começar cada avanço, nunca no meio de um:
     // interromper no meio deixaria uma inscrição parcialmente avançada, que é
     // exatamente o que o lease existe para não precisar acontecer.
-    if (Date.now() - inicio >= orcamentoMs) {
+    if (Date.now() >= limiteDeTempo) {
       // As que nem começaram têm o lease devolvido AGORA. Sem isto elas
       // esperariam os 15 minutos do lease sem motivo nenhum — o tick seguinte
       // vem em um minuto e pode pegá-las.
       await Promise.all(inscricoes.slice(i).map((restante) => devolverLease(supabase, restante, restante.claimed_at)))
-      console.warn(`[processDueEnrollments] orçamento de ${orcamentoMs}ms esgotado com ${inscricoes.length - i} inscrição(ões) do lote ainda por avançar; elas voltam no próximo tick.`)
+      console.warn(`[processDueEnrollments] orçamento de tempo esgotado com ${inscricoes.length - i} inscrição(ões) do lote ainda por avançar; elas voltam no próximo tick.`)
       break
     }
 
