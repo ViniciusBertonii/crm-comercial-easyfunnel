@@ -136,4 +136,53 @@ describe('processDueEnrollments', () => {
     expect(segunda.error).toBeNull()
     expect(segunda.data).toHaveLength(0)
   })
+
+  it('interrompe o lote quando o orçamento de tempo acaba, sem perder nem repetir trabalho', async () => {
+    const cenario = await criarCenarioDeAutomacao()
+    const ids: string[] = []
+    for (let i = 0; i < 3; i++) {
+      const automationId = await cenario.criarAutomacao([
+        { id: `s${i}`, order: 0, type: 'add_tag', name: 'Etiquetar', attributes: { tagId: cenario.tagId } },
+      ])
+      const { enrollmentId } = await createEnrollmentWithClient(cenario.supabase, {
+        organizationId: cenario.organizationId, automationId, recordType: 'deal', recordId: cenario.dealsExtras[i],
+        rootEventId: crypto.randomUUID(), depth: 0, triggerPayload: {},
+      })
+      ids.push(enrollmentId!)
+    }
+
+    // Orçamento zero é o único valor DETERMINÍSTICO: qualquer valor no meio
+    // dependeria de a primeira inscrição demorar mais ou menos que ele. Com
+    // zero, o laço para antes da primeira — que é o caminho onde as três
+    // ficariam com o lease preso se a devolução não cobrisse as ainda não
+    // iniciadas.
+    const interrompido = await processDueEnrollments(motor, {
+      now: new Date().toISOString(), organizationId: cenario.organizationId, timeBudgetMs: 0,
+    })
+    expect(interrompido.processed).toBe(0)
+
+    // Nenhuma pode ter ficado com o lease preso: sem isto elas esperariam os
+    // 15 minutos do lease em vez do próximo tick, um minuto depois.
+    const { data: apos } = await motor
+      .from('automation_enrollments').select('id, claimed_at, status').in('id', ids)
+    expect(apos).toHaveLength(3)
+    for (const linha of apos!) {
+      expect(linha.claimed_at).toBeNull()
+      expect(linha.status).toBe('active')
+    }
+
+    // O trabalho sobrou inteiro para o tick seguinte.
+    const seguinte = await processDueEnrollments(motor, {
+      now: new Date().toISOString(), organizationId: cenario.organizationId,
+    })
+    expect(seguinte.processed).toBe(3)
+    expect(seguinte.completed).toBe(3)
+
+    // E nada rodou duas vezes: um passo executado por inscrição.
+    for (const id of ids) {
+      const { count } = await motor
+        .from('automation_step_runs').select('id', { count: 'exact', head: true }).eq('enrollment_id', id)
+      expect(count).toBe(1)
+    }
+  })
 })

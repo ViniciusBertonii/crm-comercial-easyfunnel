@@ -529,12 +529,25 @@ async function buscarProximoAgendamento(
 // Tick das inscrições (Task 11)
 // ---------------------------------------------------------------------------
 
-// Lote pequeno de propósito: a rota roda como função serverless com teto de
-// duração (`maxDuration`), e cada inscrição pode gastar até
-// MAX_PASSOS_POR_RODADA passos. 100 × 50 ações numa requisição é bem mais do
-// que a fila antiga de jobs jamais fez. Como o cron dispara a cada minuto, a
-// fila drena sozinha — o que estoura o tempo é tentar esvaziá-la de uma vez.
+// Teto SECUNDÁRIO do lote. O teto principal é o orçamento de tempo abaixo.
+// Como o cron dispara a cada minuto, a fila drena sozinha — o que estoura o
+// tempo é tentar esvaziá-la de uma vez.
 const LOTE_PADRAO_DE_INSCRICOES = 25
+
+// Teto PRINCIPAL: quanto tempo o laço pode gastar antes de devolver o que
+// sobrou para o próximo tick.
+//
+// Por que orçamento de tempo e não simplesmente um lote menor: o teto da
+// função é 60s (`maxDuration` na rota — limite do plano hobby da Vercel), mas
+// o caso comum é de 1 a 3 passos por inscrição, e uma inscrição pode chegar a
+// MAX_PASSOS_POR_RODADA. Um lote fixo pequeno o bastante para o pior caso
+// raro faria a fila crescer EM SILÊNCIO no dia normal; um orçamento de tempo
+// protege o pior caso sem punir o comum, porque se adapta ao custo real das
+// inscrições em vez de chutar uma média.
+//
+// 45s deixa margem dentro dos 60s para o que a rota faz antes e depois — em
+// especial a drenagem dos `automation_jobs`, que acontece na MESMA requisição.
+const ORCAMENTO_DE_TEMPO_MS = 45_000
 
 export type ProcessDueEnrollmentsResult = {
   processed: number
@@ -556,9 +569,11 @@ export type ProcessDueEnrollmentsResult = {
  */
 export async function processDueEnrollments(
   supabase: SupabaseClient<Database>,
-  options: { now: string; batchLimit?: number; organizationId?: string },
+  options: { now: string; batchLimit?: number; organizationId?: string; timeBudgetMs?: number },
 ): Promise<ProcessDueEnrollmentsResult> {
   const limite = options.batchLimit ?? LOTE_PADRAO_DE_INSCRICOES
+  const orcamentoMs = options.timeBudgetMs ?? ORCAMENTO_DE_TEMPO_MS
+  const inicio = Date.now()
 
   const { data, error } = await supabase.rpc('automation_claim_enrollments', {
     p_limit: limite,
@@ -568,7 +583,22 @@ export async function processDueEnrollments(
   if (error) throw new Error(`Não foi possível reivindicar inscrições vencidas: ${error.message}`)
 
   const contagem: ProcessDueEnrollmentsResult = { processed: 0, completed: 0, waiting: 0, failed: 0 }
-  for (const inscricao of data ?? []) {
+  const inscricoes = data ?? []
+  for (let i = 0; i < inscricoes.length; i++) {
+    const inscricao = inscricoes[i]
+
+    // Orçamento conferido ANTES de começar cada avanço, nunca no meio de um:
+    // interromper no meio deixaria uma inscrição parcialmente avançada, que é
+    // exatamente o que o lease existe para não precisar acontecer.
+    if (Date.now() - inicio >= orcamentoMs) {
+      // As que nem começaram têm o lease devolvido AGORA. Sem isto elas
+      // esperariam os 15 minutos do lease sem motivo nenhum — o tick seguinte
+      // vem em um minuto e pode pegá-las.
+      await Promise.all(inscricoes.slice(i).map((restante) => devolverLease(supabase, restante, restante.claimed_at)))
+      console.warn(`[processDueEnrollments] orçamento de ${orcamentoMs}ms esgotado com ${inscricoes.length - i} inscrição(ões) do lote ainda por avançar; elas voltam no próximo tick.`)
+      break
+    }
+
     // Renova o lease imediatamente antes de avançar ESTA inscrição. O claim
     // carimbou o lote inteiro de uma vez, mas o avanço é em série: sem
     // renovar, a última do lote carrega um lease que começou a contar antes
@@ -607,23 +637,35 @@ export async function processDueEnrollments(
     } finally {
       // Devolve o lease SEMPRE — inclusive quando o avanço explodiu. Sem isto,
       // a inscrição só voltaria a andar quando o lease expirasse.
-      //
-      // Mas devolve só se ele ainda for NOSSO: se o lease venceu no meio do
-      // avanço e outro tick já reclamou, um `update` incondicional zeraria o
-      // `claimed_at` do novo dono e abriria a inscrição para um terceiro —
-      // transformando "duas execuções" em N.
-      const { error: erroDeLiberacao } = await supabase
-        .from('automation_enrollments')
-        .update({ claimed_at: null })
-        .eq('id', inscricao.id)
-        .eq('organization_id', inscricao.organization_id)
-        .eq('claimed_at', leaseRenovado)
-      if (erroDeLiberacao) {
-        console.error(`[processDueEnrollments] falha ao devolver o lease da inscrição ${inscricao.id} (ela volta quando o lease expirar):`, erroDeLiberacao)
-      }
+      await devolverLease(supabase, inscricao, leaseRenovado)
     }
     contagem.processed++
   }
 
   return contagem
+}
+
+/**
+ * Devolve o lease de uma inscrição — mas SÓ se ele ainda for nosso.
+ *
+ * `valorEsperado` é o `claimed_at` que este processo detém. Um `update`
+ * incondicional zeraria o `claimed_at` de outro tick que já tivesse
+ * reclamado a inscrição depois da expiração, abrindo-a para um terceiro —
+ * transformando "duas execuções" em N.
+ */
+async function devolverLease(
+  supabase: SupabaseClient<Database>,
+  inscricao: { id: string; organization_id: string },
+  valorEsperado: string | null,
+) {
+  if (!valorEsperado) return
+  const { error } = await supabase
+    .from('automation_enrollments')
+    .update({ claimed_at: null })
+    .eq('id', inscricao.id)
+    .eq('organization_id', inscricao.organization_id)
+    .eq('claimed_at', valorEsperado)
+  if (error) {
+    console.error(`[processDueEnrollments] falha ao devolver o lease da inscrição ${inscricao.id} (ela volta quando o lease expirar):`, error)
+  }
 }
