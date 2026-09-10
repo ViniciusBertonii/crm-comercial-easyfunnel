@@ -1,5 +1,5 @@
 import { AUTOMATION_ACTION_LABELS, type AutomationGraph, type AutomationNode } from '@/lib/automation-graph'
-import type { AutomationStep, AutomationStepList, IfElsePath } from '@/lib/automations/steps'
+import { validateSteps, type AutomationStep, type AutomationStepList, type IfElsePath } from '@/lib/automations/steps'
 
 type Resultado = { ok: true; steps: AutomationStepList } | { ok: false; reason: string }
 
@@ -19,6 +19,37 @@ export function graphToSteps(graph: AutomationGraph): Resultado {
   if (!gatilho) return { ok: false, reason: 'Grafo sem nó de gatilho.' }
 
   const porId = new Map(graph.nodes.map((n) => [n.id, n]))
+
+  const resultado = converterAPartirDoGatilho(graph, gatilho.id, porId)
+  if (!resultado.ok) return resultado
+
+  // A análise estrutural acima (ciclo, convergência, aresta órfã) garante que
+  // a conversão não perde nem duplica passo — mas não garante profundidade
+  // dentro do limite: validateAutomationGraph (grafo antigo) não impõe
+  // MAX_NESTING_DEPTH, então uma cadeia de condições em série (topologia
+  // comum em automação legada real) é um grafo perfeitamente válido que gera
+  // uma lista rejeitada por validateSteps. Fechar essa garantia "por
+  // construção" seria replicar a regra de profundidade aqui, duplicando a
+  // fonte da verdade que já existe em steps.ts; em vez disso, validamos o
+  // resultado contra o próprio validador antes de devolver ok:true — assim
+  // qualquer regra futura de validateSteps (não só profundidade) também fica
+  // coberta automaticamente, sem precisar lembrar de replicá-la aqui.
+  const validado = validateSteps(resultado.steps)
+  if (!validado.valid) {
+    return {
+      ok: false,
+      reason: `Grafo convertido não passa na validação da lista de passos: ${validado.errors.join('; ')}`,
+    }
+  }
+
+  return { ok: true, steps: validado.steps }
+}
+
+function converterAPartirDoGatilho(
+  graph: AutomationGraph,
+  gatilhoId: string,
+  porId: Map<string, AutomationNode>,
+): Resultado {
 
   // Compartilhado por toda a conversão (não recriado por ramo/ chamada
   // recursiva de `seguir`). Num grafo válido isso nunca dispara, porque cada
@@ -60,7 +91,7 @@ export function graphToSteps(graph: AutomationGraph): Resultado {
     return { ok: true, steps: lista }
   }
 
-  return seguir(gatilho.id)
+  return seguir(gatilhoId)
 }
 
 function converterNo(

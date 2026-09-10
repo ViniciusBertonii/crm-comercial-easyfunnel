@@ -116,4 +116,35 @@ describe('graphToSteps', () => {
     const r = graphToSteps(grafo)
     expect(r.ok).toBe(false)
   })
+
+  it('recusa em vez de devolver ok:true quando 5+ condições em série ultrapassam MAX_NESTING_DEPTH', () => {
+    // validateAutomationGraph (grafo antigo) não impõe limite de profundidade,
+    // e condições em série é topologia plausível numa automação legada real:
+    // c1 -> (false) c2 -> (false) c3 -> (false) c4 -> (false) c5, cada uma com
+    // uma ação distinta no ramo "true". Convertido, c5 cai no 6º nível de
+    // aninhamento — acima do MAX_NESTING_DEPTH (5) que validateSteps aplica.
+    const nodes: AutomationGraph['nodes'] = [no('t', 'trigger')]
+    const edges: AutomationGraph['edges'] = [{ id: 'e-t', source: 't', target: 'c1' }]
+    for (let i = 1; i <= 5; i++) {
+      const condId = `c${i}`
+      const actionId = `a${i}`
+      nodes.push(no(condId, 'condition', { field: 'record.value', operator: 'gt', value: i }))
+      nodes.push(no(actionId, 'action', { actionType: 'add_tag', params: {} }))
+      edges.push({ id: `e-${condId}-true`, source: condId, target: actionId, sourceHandle: 'true' })
+      if (i < 5) {
+        edges.push({ id: `e-${condId}-false`, source: condId, target: `c${i + 1}`, sourceHandle: 'false' })
+      } else {
+        nodes.push(no('a-last', 'action', { actionType: 'remove_tag', params: {} }))
+        edges.push({ id: `e-${condId}-false`, source: condId, target: 'a-last', sourceHandle: 'false' })
+      }
+    }
+    const grafo: AutomationGraph = { nodes, edges }
+
+    // A garantia central: se validateSteps rejeitaria o resultado, graphToSteps
+    // nunca pode devolver ok:true — mesmo que a análise estrutural (ciclo,
+    // convergência, aresta órfã) não tenha achado problema nenhum.
+    const r = graphToSteps(grafo)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.reason).toMatch(/[Aa]ninhamento/)
+  })
 })
