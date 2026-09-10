@@ -23,6 +23,11 @@
 -- real do banco (`now()`): ele protege contra processos concorrentes de
 -- verdade, que vivem no tempo real, não no tempo simulado do teste.
 --
+-- O lease é RENOVADO pelo chamador imediatamente antes de cada avanço: aqui
+-- ele é carimbado para o lote inteiro de uma vez, mas as inscrições são
+-- avançadas em série, então a última do lote carregaria um lease que começou
+-- a contar antes de qualquer trabalho nela.
+--
 -- `p_organization_id null` (o default) é o comportamento de produção: o cron
 -- reivindica de todas as organizações numa passada só. O parâmetro existe
 -- pelo mesmo motivo de `automation_claim_jobs`: arquivos de teste rodando em
@@ -32,7 +37,10 @@ create function public.automation_claim_enrollments(
   p_limit integer,
   p_now timestamptz default null,
   p_organization_id uuid default null,
-  p_lease_seconds integer default 300
+  -- 900s: folgadamente acima do `maxDuration` declarado na rota do tick (300s).
+  -- Lease e teto de duração iguais seriam margem zero — a rodada terminaria
+  -- exatamente quando o lease dela vence.
+  p_lease_seconds integer default 900
 )
 returns setof automation_enrollments
 language sql

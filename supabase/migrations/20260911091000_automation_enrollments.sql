@@ -38,6 +38,15 @@ create index automation_enrollments_resume_idx
   on automation_enrollments (resume_at)
   where status = 'waiting';
 
+-- Índice do CLAIM do tick, que é outra consulta: ele filtra
+-- `status in ('active','waiting')` mais `resume_at` mais `claimed_at`. O
+-- índice acima é parcial `where status = 'waiting'` e não serve — sem este, o
+-- planner varre a tabela inteira uma vez por minuto, incluindo as inscrições
+-- já encerradas, que só crescem.
+create index automation_enrollments_claim_idx
+  on automation_enrollments (resume_at, claimed_at)
+  where status in ('active', 'waiting');
+
 -- Como um evento (mensagem recebida, clique) acha quem ele destrava — usado a
 -- partir da Fase 9.4, criado agora para não exigir migration depois.
 create index automation_enrollments_wait_idx

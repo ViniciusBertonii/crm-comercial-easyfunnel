@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { processDueEnrollments } from '@/server/automation-engine'
-import { createEnrollmentWithClient } from '@/server/automation-enrollments'
+import { createEnrollmentWithClient, processDueEnrollments } from '@/server/automation-enrollments'
 import { criarCenarioDeAutomacao } from '../helpers/automation-scenario'
 import { adminClient } from '../helpers/supabase'
 
@@ -107,5 +106,34 @@ describe('processDueEnrollments', () => {
       .select('id', { count: 'exact', head: true })
       .eq('enrollment_id', enrollmentId!)
     expect(count).toBe(1)
+  })
+
+  it('o claim é atômico: a segunda chamada seguida não devolve a mesma inscrição', async () => {
+    // Complemento determinístico do teste de concorrência acima, que é real
+    // mas probabilístico: se a primeira passada concluir a inscrição antes de
+    // a segunda chegar ao claim, a segunda devolve 0 por já estar
+    // `completed` — e passaria até com o `select` ingênuo. Aqui nada avança
+    // entre as duas chamadas, então a única coisa que pode zerar a segunda é
+    // o claim ter marcado o lease na primeira.
+    const cenario = await criarCenarioDeAutomacao()
+    const automationId = await cenario.criarAutomacao([
+      { id: 's1', order: 0, type: 'add_tag', name: 'Etiquetar', attributes: { tagId: cenario.tagId } },
+    ])
+    await createEnrollmentWithClient(cenario.supabase, {
+      organizationId: cenario.organizationId, automationId, recordType: 'deal', recordId: cenario.dealId,
+      rootEventId: crypto.randomUUID(), depth: 0, triggerPayload: {},
+    })
+
+    const argumentos = {
+      p_limit: 10, p_now: new Date().toISOString(), p_organization_id: cenario.organizationId,
+    }
+    const primeira = await motor.rpc('automation_claim_enrollments', argumentos)
+    expect(primeira.error).toBeNull()
+    expect(primeira.data).toHaveLength(1)
+    expect(primeira.data![0].claimed_at).toBeTruthy()
+
+    const segunda = await motor.rpc('automation_claim_enrollments', argumentos)
+    expect(segunda.error).toBeNull()
+    expect(segunda.data).toHaveLength(0)
   })
 })

@@ -524,3 +524,106 @@ async function buscarProximoAgendamento(
     .maybeSingle()
   return evento?.starts_at ?? null
 }
+
+// ---------------------------------------------------------------------------
+// Tick das inscrições (Task 11)
+// ---------------------------------------------------------------------------
+
+// Lote pequeno de propósito: a rota roda como função serverless com teto de
+// duração (`maxDuration`), e cada inscrição pode gastar até
+// MAX_PASSOS_POR_RODADA passos. 100 × 50 ações numa requisição é bem mais do
+// que a fila antiga de jobs jamais fez. Como o cron dispara a cada minuto, a
+// fila drena sozinha — o que estoura o tempo é tentar esvaziá-la de uma vez.
+const LOTE_PADRAO_DE_INSCRICOES = 25
+
+export type ProcessDueEnrollmentsResult = {
+  processed: number
+  completed: number
+  waiting: number
+  failed: number
+}
+
+/**
+ * Pega um lote de inscrições vencidas e avança cada uma.
+ *
+ * A seleção é um claim atômico com lease (`automation_claim_enrollments`), não
+ * um `select`: duas invocações sobrepostas do `pg_cron` pegariam a mesma
+ * inscrição e rodariam os mesmos passos duas vezes — e as ações são inserts
+ * puros, sem dedupe (tarefa, negócio e alerta duplicados na tela do cliente).
+ *
+ * `organizationId` opcional segue o padrão de `enqueueDealIdleJobs`: sem ele o
+ * tick é global, que é como o cron de produção roda.
+ */
+export async function processDueEnrollments(
+  supabase: SupabaseClient<Database>,
+  options: { now: string; batchLimit?: number; organizationId?: string },
+): Promise<ProcessDueEnrollmentsResult> {
+  const limite = options.batchLimit ?? LOTE_PADRAO_DE_INSCRICOES
+
+  const { data, error } = await supabase.rpc('automation_claim_enrollments', {
+    p_limit: limite,
+    p_now: options.now,
+    p_organization_id: options.organizationId ?? undefined,
+  })
+  if (error) throw new Error(`Não foi possível reivindicar inscrições vencidas: ${error.message}`)
+
+  const contagem: ProcessDueEnrollmentsResult = { processed: 0, completed: 0, waiting: 0, failed: 0 }
+  for (const inscricao of data ?? []) {
+    // Renova o lease imediatamente antes de avançar ESTA inscrição. O claim
+    // carimbou o lote inteiro de uma vez, mas o avanço é em série: sem
+    // renovar, a última do lote carrega um lease que começou a contar antes
+    // de qualquer trabalho nela e pode vencer no meio do próprio avanço — e
+    // aí o tick seguinte a reivindica legitimamente e duplica os efeitos.
+    //
+    // A renovação é condicionada ao lease que ESTE processo reclamou, então
+    // ela também é a checagem de posse: se não casar, o lease já venceu e
+    // outro tick é o dono — desistimos desta inscrição em vez de rodar em
+    // paralelo com ele.
+    const leaseRenovado = new Date().toISOString()
+    const { data: renovadas, error: erroDeRenovacao } = await supabase
+      .from('automation_enrollments')
+      .update({ claimed_at: leaseRenovado })
+      .eq('id', inscricao.id)
+      .eq('organization_id', inscricao.organization_id)
+      .eq('claimed_at', inscricao.claimed_at!)
+      .select('id')
+    if (erroDeRenovacao || !renovadas || renovadas.length === 0) {
+      console.warn(`[processDueEnrollments] lease da inscrição ${inscricao.id} não é mais nosso; pulando para não processá-la em dobro.`)
+      continue
+    }
+
+    try {
+      const r = await advanceEnrollmentWithClient(supabase, inscricao.id, { now: options.now })
+      if (r.status === 'completed') contagem.completed++
+      else if (r.status === 'waiting') contagem.waiting++
+      else if (r.status === 'failed') contagem.failed++
+    } catch (err) {
+      // Uma inscrição que explode não pode derrubar o lote inteiro: as outras
+      // do lote já não seriam processadas e ficariam presas até o lease vencer.
+      // Conta como falha da rodada; a inscrição em si continua no estado que
+      // estava e volta no próximo tick.
+      contagem.failed++
+      console.error(`[processDueEnrollments] falha inesperada ao avançar a inscrição ${inscricao.id}:`, err)
+    } finally {
+      // Devolve o lease SEMPRE — inclusive quando o avanço explodiu. Sem isto,
+      // a inscrição só voltaria a andar quando o lease expirasse.
+      //
+      // Mas devolve só se ele ainda for NOSSO: se o lease venceu no meio do
+      // avanço e outro tick já reclamou, um `update` incondicional zeraria o
+      // `claimed_at` do novo dono e abriria a inscrição para um terceiro —
+      // transformando "duas execuções" em N.
+      const { error: erroDeLiberacao } = await supabase
+        .from('automation_enrollments')
+        .update({ claimed_at: null })
+        .eq('id', inscricao.id)
+        .eq('organization_id', inscricao.organization_id)
+        .eq('claimed_at', leaseRenovado)
+      if (erroDeLiberacao) {
+        console.error(`[processDueEnrollments] falha ao devolver o lease da inscrição ${inscricao.id} (ela volta quando o lease expirar):`, erroDeLiberacao)
+      }
+    }
+    contagem.processed++
+  }
+
+  return contagem
+}
