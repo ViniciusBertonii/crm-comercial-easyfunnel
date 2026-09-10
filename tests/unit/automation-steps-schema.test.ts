@@ -39,6 +39,43 @@ describe('validateSteps', () => {
     if (!r.valid) expect(r.errors.join(' ')).toContain('repetido')
   })
 
+  // O cursor de execução guarda a posição como `{ stepId, pathId }` e resolve
+  // a retomada procurando o caminho pelo id: dois caminhos com o mesmo id
+  // fariam uma inscrição retomar dentro do caminho errado, em silêncio.
+  it('recusa dois caminhos com o mesmo id no mesmo se/então', () => {
+    const r = validateSteps([
+      {
+        id: 'c1', order: 0, type: 'if_else', name: 'Valor',
+        paths: [
+          { id: 'mesmo', label: 'A', conditions: [], steps: [acao('a1')] },
+          { id: 'mesmo', label: 'B', conditions: [], steps: [acao('a2')] },
+        ],
+      },
+    ])
+    expect(r.valid).toBe(false)
+    if (!r.valid) expect(r.errors.join(' ')).toContain('Caminho com id repetido')
+  })
+
+  it('aceita o mesmo id de caminho em se/então DIFERENTES', () => {
+    const r = validateSteps([
+      {
+        id: 'c1', order: 0, type: 'if_else', name: 'Primeiro',
+        paths: [
+          { id: 'sim', label: 'A', conditions: [], steps: [acao('a1')] },
+          { id: 'nao', label: 'B', conditions: [], steps: [] },
+        ],
+      },
+      {
+        id: 'c2', order: 1, type: 'if_else', name: 'Segundo',
+        paths: [
+          { id: 'sim', label: 'A', conditions: [], steps: [acao('a2')] },
+          { id: 'nao', label: 'B', conditions: [], steps: [] },
+        ],
+      },
+    ])
+    expect(r.valid).toBe(true)
+  })
+
   it('recusa aninhamento acima do limite', () => {
     let atual: unknown = [acao('folha')]
     for (let i = 0; i < 6; i++) {

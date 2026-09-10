@@ -13,6 +13,10 @@ export type CenarioDeAutomacao = {
   dealsExtras: string[] // ao menos 3 ids, para testes de lote
   tagId: string
   criarAutomacao: (steps: unknown[]) => Promise<string> // devolve o id
+  // Negócio novo sob demanda: testes que inscrevem o MESMO registro em várias
+  // automações esbarram no índice único de inscrição ativa, então cada caso
+  // que precisa de um alvo limpo cria o seu.
+  criarNegocio: (titulo?: string) => Promise<string>
 }
 
 /**
@@ -50,7 +54,7 @@ export async function criarCenarioDeAutomacao(): Promise<CenarioDeAutomacao> {
     .single()
   if (erroContato) throw erroContato
 
-  async function criarNegocio(titulo: string) {
+  async function criarNegocio(titulo: string = `Negócio ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`) {
     const { data, error } = await admin
       .from('deals')
       .insert({
@@ -112,5 +116,6 @@ export async function criarCenarioDeAutomacao(): Promise<CenarioDeAutomacao> {
     dealsExtras,
     tagId,
     criarAutomacao,
+    criarNegocio,
   }
 }

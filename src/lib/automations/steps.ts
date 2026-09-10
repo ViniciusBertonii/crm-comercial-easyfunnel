@@ -111,6 +111,17 @@ function coletarProblemas(steps: AutomationStepList, profundidade: number, visto
     if (vistos.has(passo.id)) erros.push(`Passo com id repetido: "${passo.id}".`)
     vistos.add(passo.id)
     if (passo.type === 'if_else') {
+      // Unicidade do id do CAMINHO dentro do se/então: o cursor de execução
+      // guarda a posição como `{ stepId, pathId }` e resolve a retomada
+      // procurando o caminho pelo id. Dois caminhos com o mesmo id fariam uma
+      // inscrição retomar dentro do caminho errado — silenciosamente.
+      const idsDeCaminho = new Set<string>()
+      for (const caminho of passo.paths) {
+        if (idsDeCaminho.has(caminho.id)) {
+          erros.push(`Caminho com id repetido no se/então "${passo.id}": "${caminho.id}".`)
+        }
+        idsDeCaminho.add(caminho.id)
+      }
       for (const caminho of passo.paths) coletarProblemas(caminho.steps, profundidade + 1, vistos, erros)
     }
   }

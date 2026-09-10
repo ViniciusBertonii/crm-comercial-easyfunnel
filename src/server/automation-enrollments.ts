@@ -225,7 +225,7 @@ export async function advanceEnrollmentWithClient(
   // que ignora RLS — o `.eq('organization_id', ...)` aqui é a única barreira.
   const { data: automacao } = await supabase
     .from('automations')
-    .select('id, steps, timezone, organization_id')
+    .select('id, steps, timezone, organization_id, is_active')
     .eq('id', inscricao.automation_id)
     .eq('organization_id', inscricao.organization_id)
     .maybeSingle()
@@ -249,6 +249,14 @@ export async function advanceEnrollmentWithClient(
     return { status: 'failed', stepsExecuted: 0 }
   }
 
+  // Automação desligada não age sobre quem já está dentro: a inscrição fica
+  // parada onde está (sem mexer em `resume_at`, sem executar passo nenhum) e
+  // volta a andar se o usuário reativar a automação. Decisão de produto da
+  // Fase 9.1 — desligar é "parar de agir", não "cancelar quem já entrou".
+  if (!automacao.is_active) {
+    return { status: 'waiting', stepsExecuted: 0 }
+  }
+
   // Valida na leitura, não só na gravação: o motor não confia em jsonb que
   // veio do banco — pode ter sido alterado por fora.
   const validacao = validateSteps(automacao.steps)
@@ -257,6 +265,11 @@ export async function advanceEnrollmentWithClient(
     return { status: 'failed', stepsExecuted: 0 }
   }
   const raiz = ordenarArvore(validacao.steps)
+
+  // Todo `update` terminal desta rodada é condicionado a este valor: se
+  // alguém cancelar a inscrição enquanto ela roda, o `update` não casa e o
+  // `cancelled` sobrevive em vez de virar `completed`.
+  const statusInicial = inscricao.status
 
   const contexto: ActionContext = {
     organizationId: inscricao.organization_id,
@@ -294,7 +307,10 @@ export async function advanceEnrollmentWithClient(
     // cumprido, não se reavalia (reavaliar uma espera de duração agendaria
     // outra igual, para sempre). `wait_kind` distingue a parada por espera da
     // parada por teto de passos, que retoma no próprio passo gravado.
-    if (inscricao.status === 'waiting' && inscricao.wait_kind) {
+    // Comparado com `=== 'time'`, e não com "tem algum valor": a partir da
+    // 9.4 existirão esperas por evento (`wait_kind = 'event'`, sem
+    // `resume_at`), e um guard genérico as trataria como já cumpridas.
+    if (inscricao.status === 'waiting' && inscricao.wait_kind === 'time') {
       const passoDeEspera = passoEm(raiz, posicao)
       if (passoDeEspera?.type === 'wait') {
         await registrarPasso(supabase, inscricao.organization_id, enrollmentId, passoDeEspera.id, 'wait', 'ok', null)
@@ -320,10 +336,11 @@ export async function advanceEnrollmentWithClient(
       await supabase.from('automation_enrollments')
         .update({
           status: 'waiting', current_step_id: passo.id, current_path: posicao.caminho as never,
-          resume_at: agora, wait_kind: null,
+          resume_at: agora, wait_kind: null, wait_payload: {} as never,
         })
         .eq('id', enrollmentId)
         .eq('organization_id', inscricao.organization_id)
+        .eq('status', statusInicial)
       return { status: 'waiting', stepsExecuted: executados }
     }
     visitados++
@@ -339,13 +356,13 @@ export async function advanceEnrollmentWithClient(
       } catch (err) {
         const mensagem = err instanceof Error ? err.message : 'Erro desconhecido ao resolver a espera.'
         await registrarPasso(supabase, inscricao.organization_id, enrollmentId, passo.id, 'wait', 'erro', mensagem)
-        await falharInscricao(supabase, enrollmentId, inscricao.organization_id, passo.id, mensagem)
+        await falharInscricao(supabase, enrollmentId, inscricao.organization_id, statusInicial, passo.id, mensagem)
         return { status: 'failed', stepsExecuted: executados }
       }
 
       if (resolucao.kind === 'exit') {
         await registrarPasso(supabase, inscricao.organization_id, enrollmentId, passo.id, 'wait', 'ok', null)
-        await encerrarInscricao(supabase, enrollmentId, inscricao.organization_id, 'completed', null, 'A espera mandou sair da automação.')
+        await encerrarInscricao(supabase, enrollmentId, inscricao.organization_id, 'completed', null, { motivo: 'A espera mandou sair da automação.', statusEsperado: statusInicial })
         return { status: 'completed', stepsExecuted: executados }
       }
       if (resolucao.kind === 'time') {
@@ -357,6 +374,7 @@ export async function advanceEnrollmentWithClient(
           })
           .eq('id', enrollmentId)
           .eq('organization_id', inscricao.organization_id)
+          .eq('status', statusInicial)
         return { status: 'waiting', stepsExecuted: executados }
       }
       // 'continue': a espera já venceu no papel, segue direto.
@@ -370,17 +388,17 @@ export async function advanceEnrollmentWithClient(
       if (!dados) {
         const mensagem = 'O registro alvo não existe mais — não é possível avaliar o se/então.'
         await registrarPasso(supabase, inscricao.organization_id, enrollmentId, passo.id, 'if_else', 'erro', mensagem)
-        await falharInscricao(supabase, enrollmentId, inscricao.organization_id, passo.id, mensagem)
+        await falharInscricao(supabase, enrollmentId, inscricao.organization_id, statusInicial, passo.id, mensagem)
         return { status: 'failed', stepsExecuted: executados }
       }
       // Primeiro caminho cujas condições TODAS batem. Um caminho sem condições
       // é o "senão" — bate sempre, por isso a ordem importa.
       const escolhido = passo.paths.find((caminho) =>
         caminho.conditions.every((condicao) => evaluateCondition(condicao as ConditionNodeData, dados)))
-      // O `error` do histórico guarda qual caminho foi tomado: é a resposta
-      // para "por que este registro parou aqui?", que hoje ninguém consegue dar.
+      // Qual caminho foi tomado vai em `detail`, não em `error`: é a resposta
+      // para "por que este registro parou aqui?", e não é uma falha.
       await registrarPasso(
-        supabase, inscricao.organization_id, enrollmentId, passo.id, 'if_else', 'ok',
+        supabase, inscricao.organization_id, enrollmentId, passo.id, 'if_else', 'ok', null,
         escolhido ? `Caminho escolhido: ${escolhido.label}` : 'Nenhum caminho bateu — se/então pulado.',
       )
       if (!escolhido || escolhido.steps.length === 0) {
@@ -407,56 +425,75 @@ export async function advanceEnrollmentWithClient(
     )
 
     if (resultado.status === 'error') {
-      await falharInscricao(supabase, enrollmentId, inscricao.organization_id, passo.id, resultado.message)
+      await falharInscricao(supabase, enrollmentId, inscricao.organization_id, statusInicial, passo.id, resultado.message)
       return { status: 'failed', stepsExecuted: executados }
     }
+
+    // A ação acabou de mudar o registro: o retrato memoizado está velho. Sem
+    // isto, um `if_else` depois de um `add_tag` avalia o registro ANTERIOR à
+    // etiqueta que o próprio fluxo aplicou e desce pelo caminho errado, em
+    // silêncio. A releitura só acontece se vier outro `if_else` pela frente.
+    registro = undefined
 
     posicao = proxima(raiz, posicao)
   }
 
-  await encerrarInscricao(supabase, enrollmentId, inscricao.organization_id, 'completed', null)
+  await encerrarInscricao(supabase, enrollmentId, inscricao.organization_id, 'completed', null, { statusEsperado: statusInicial })
   return { status: 'completed', stepsExecuted: executados }
 }
 
 async function registrarPasso(
   supabase: SupabaseClient<Database>, organizationId: string, enrollmentId: string,
   stepId: string, stepType: string, status: 'ok' | 'erro', erro: string | null,
+  detalhe: string | null = null,
 ) {
-  await supabase.from('automation_step_runs').insert({
+  const { error } = await supabase.from('automation_step_runs').insert({
     organization_id: organizationId,
     enrollment_id: enrollmentId,
     step_id: stepId,
     step_type: stepType,
     status,
     error: erro,
+    detail: detalhe,
     finished_at: new Date().toISOString(),
   })
+  // O histórico não é motivo para abortar a rodada (o efeito do passo já
+  // aconteceu), mas perder a gravação em silêncio deixaria o diagnóstico
+  // mentindo — e é justamente o que esta tabela existe para evitar.
+  if (error) {
+    console.error(`[advanceEnrollment] falha ao gravar o histórico do passo ${stepId} da inscrição ${enrollmentId}:`, error)
+  }
 }
 
 async function falharInscricao(
   supabase: SupabaseClient<Database>, enrollmentId: string, organizationId: string,
+  statusEsperado: Database['public']['Enums']['automation_enrollment_status'],
   stepId: string, mensagem: string,
 ) {
   await supabase.from('automation_enrollments')
     .update({
       status: 'failed', failed_step_id: stepId, last_error: mensagem,
-      resume_at: null, wait_kind: null, finished_at: new Date().toISOString(),
+      resume_at: null, wait_kind: null, wait_payload: {} as never, finished_at: new Date().toISOString(),
     })
     .eq('id', enrollmentId)
     .eq('organization_id', organizationId)
+    .eq('status', statusEsperado)
 }
 
 async function encerrarInscricao(
   supabase: SupabaseClient<Database>, enrollmentId: string, organizationId: string,
-  status: 'completed' | 'failed' | 'cancelled', erro: string | null, motivo?: string,
+  status: 'completed' | 'failed' | 'cancelled', erro: string | null,
+  opcoes: { motivo?: string; statusEsperado?: Database['public']['Enums']['automation_enrollment_status'] } = {},
 ) {
-  await supabase.from('automation_enrollments')
+  let consulta = supabase.from('automation_enrollments')
     .update({
-      status, last_error: erro, exit_reason: motivo ?? null,
-      resume_at: null, wait_kind: null, finished_at: new Date().toISOString(),
+      status, last_error: erro, exit_reason: opcoes.motivo ?? null,
+      resume_at: null, wait_kind: null, wait_payload: {} as never, finished_at: new Date().toISOString(),
     })
     .eq('id', enrollmentId)
     .eq('organization_id', organizationId)
+  if (opcoes.statusEsperado) consulta = consulta.eq('status', opcoes.statusEsperado)
+  await consulta
 }
 
 /**

@@ -70,6 +70,11 @@ create table automation_step_runs (
   step_type text not null,
   status text not null,
   error text,
+  -- Diagnóstico de passo que NÃO falhou (ex.: qual caminho do se/então foi
+  -- tomado). Separado de `error` de propósito: com os dois na mesma coluna,
+  -- um `where error is not null` passa a devolver roteamento normal como se
+  -- fosse falha.
+  detail text,
   started_at timestamptz not null default now(),
   finished_at timestamptz
 );

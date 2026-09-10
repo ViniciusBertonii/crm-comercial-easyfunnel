@@ -403,6 +403,7 @@ export type Database = {
       }
       automation_step_runs: {
         Row: {
+          detail: string | null
           enrollment_id: string
           error: string | null
           finished_at: string | null
@@ -414,6 +415,7 @@ export type Database = {
           step_type: string
         }
         Insert: {
+          detail?: string | null
           enrollment_id: string
           error?: string | null
           finished_at?: string | null
@@ -425,6 +427,7 @@ export type Database = {
           step_type: string
         }
         Update: {
+          detail?: string | null
           enrollment_id?: string
           error?: string | null
           finished_at?: string | null
