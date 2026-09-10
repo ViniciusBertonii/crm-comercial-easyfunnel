@@ -110,6 +110,40 @@ describe('automations CRUD', () => {
     expect(list.find((a) => a.id === created.id)).toBeUndefined()
   })
 
+  // Regressão (revisão final da Fase 9.1): um grafo SÓ-GATILHO é válido para
+  // `validateAutomationGraph` e converte para lista VAZIA. Sem guarda, abrir e
+  // salvar no editor uma automação que já tem passos APAGA os passos, sem
+  // erro nenhum. É o caso da 4ª automação do seed hoje, e de qualquer
+  // automação autorada direto em `steps` a partir da 9.2.
+  it('não apaga os passos existentes quando a conversão do grafo resulta em lista vazia', async () => {
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    const user = await takeIdentity()
+    const client = user.client
+    const { data: org } = await client.rpc('create_organization', { org_name: `CRUD D ${suffix}`, org_slug: `crud-d-${suffix}` })
+    const orgId = (org as { id: string }).id
+
+    const created = await createAutomationWithClient(client as never, orgId, {
+      name: 'Com passos escritos à mão', triggerType: 'lead_created', triggerConfig: {}, graph: VALID_GRAPH, createdBy: user.id,
+    })
+    // Passos escritos direto na coluna (é o que o seed faz, e o que a UI da
+    // 9.2 vai fazer): o grafo continua só-gatilho.
+    const passos = [
+      { id: 'p1', order: 0, type: 'add_tag', name: 'Etiquetar', attributes: { tagId: crypto.randomUUID() } },
+      { id: 'p2', order: 1, type: 'wait', name: 'Esperar', attributes: { mode: 'duration', value: 1, unit: 'hours' } },
+    ]
+    const { error: erroDeEscrita } = await admin
+      .from('automations').update({ steps: passos as never }).eq('id', created.id)
+    expect(erroDeEscrita).toBeNull()
+
+    // Salvar no editor: o grafo só-gatilho volta como está.
+    const salvo = await updateAutomationWithClient(client as never, created.id, {
+      name: 'Renomeada no editor', graph: VALID_GRAPH as never,
+    })
+    expect(salvo.name).toBe('Renomeada no editor')
+    expect((salvo.steps as unknown[]).length).toBe(2)
+    expect(salvo.steps).toEqual(passos)
+  })
+
   it('listAutomationsForOrgWithClient e getAutomationWithClient respeitam RLS cross-org', async () => {
     const suffix = Date.now()
     const user1 = await takeIdentity()

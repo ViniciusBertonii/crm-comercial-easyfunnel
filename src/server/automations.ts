@@ -68,7 +68,24 @@ export async function updateAutomationWithClient(
   input: Partial<{ name: string; description: string | null; graph: AutomationGraph }>,
 ): Promise<AutomationRow> {
   if (input.graph) assertValidGraph(input.graph)
-  const steps = input.graph ? convertGraphToSteps(input.graph) : undefined
+  let steps = input.graph ? convertGraphToSteps(input.graph) : undefined
+
+  // Guarda contra APAGAR passos em silêncio: um grafo só-gatilho é válido
+  // para `validateAutomationGraph` e converte para lista vazia. Sem isto,
+  // abrir e salvar no editor uma automação cujos passos foram escritos fora
+  // do canvas (o seed hoje; a UI da Fase 9.2 amanhã) zera a coluna `steps`
+  // sem erro nenhum, e a automação para de fazer qualquer coisa.
+  //
+  // Mesma postura de `scripts/migrate-graph-to-steps.ts`, que recusa lista
+  // vazia: preservar o que já existe é sempre mais barato do que descobrir
+  // depois que a automação foi esvaziada. Só ignoramos a conversão vazia — o
+  // resto do update (nome, descrição, grafo) segue normalmente.
+  if (steps && steps.length === 0) {
+    const { data: atual } = await supabase
+      .from('automations').select('steps').eq('id', automationId).maybeSingle()
+    const passosAtuais = atual?.steps
+    if (Array.isArray(passosAtuais) && passosAtuais.length > 0) steps = undefined
+  }
 
   const { data, error } = await supabase
     .from('automations')
