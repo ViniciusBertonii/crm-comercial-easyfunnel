@@ -196,23 +196,40 @@ const TAG_JOIN_BY_RECORD_TYPE: Record<AutomationRecordType, { table: 'lead_tags'
   deal: { table: 'deal_tags', column: 'deal_id' },
 }
 
+/**
+ * Retrato do registro alvo para as condições do motor.
+ *
+ * `organizationId` é OBRIGATÓRIO e filtra as TRÊS consultas. Antes ele não
+ * existia e a busca era só por `id`/`record_id` — a forma exata dos dois
+ * furos cross-org que este projeto já teve (Fases 2 e 3). O motor roda com
+ * service role, que ignora RLS: aqui o `.eq('organization_id', ...)` é a
+ * única barreira, e deixá-la a cargo de quem chama significa que um chamador
+ * futuro que esquecer lê dados da outra organização em silêncio.
+ */
 export async function loadAutomationRecord(
-  supabase: SupabaseClient<Database>, recordType: AutomationRecordType, recordId: string,
+  supabase: SupabaseClient<Database>, organizationId: string,
+  recordType: AutomationRecordType, recordId: string,
 ): Promise<Record<string, unknown> | null> {
   const table = TABLE_BY_RECORD_TYPE[recordType]
-  const { data: row } = await supabase.from(table).select('*').eq('id', recordId).maybeSingle()
+  const { data: row } = await supabase
+    .from(table).select('*').eq('id', recordId).eq('organization_id', organizationId).maybeSingle()
   if (!row) return null
 
   const { data: customValues } = await supabase
     .from('custom_field_values')
     .select('definition_id, value')
     .eq('record_id', recordId)
+    .eq('organization_id', organizationId)
 
+  // As tabelas de junção de etiqueta não têm `organization_id` (a chave é só
+  // registro × etiqueta), então o filtro vai na `tags` embutida, com `!inner`
+  // para que ele elimine a linha de junção em vez de só zerar o embutido.
   const tagJoin = TAG_JOIN_BY_RECORD_TYPE[recordType]
   const { data: tagRows } = await supabase
     .from(tagJoin.table)
-    .select('tags(name)')
+    .select('tags!inner(name)')
     .eq(tagJoin.column as never, recordId)
+    .eq('tags.organization_id', organizationId)
 
   const merged: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(row)) {
@@ -378,13 +395,23 @@ export async function processAutomationJob(
     return { status: 'skipped_duplicate' }
   }
 
-  const { data: automation } = await supabase.from('automations').select('*').eq('id', job.automation_id).maybeSingle()
+  // Filtro de organização no motor ANTIGO também: ele roda com service role
+  // e até aqui carregava a automação só por id. Não era explorável (a tabela
+  // `automation_jobs` tem RLS sem policy alguma, então só triggers
+  // `security definer` a alimentam, sempre derivando a organização da
+  // própria linha) — mas isso é um invariante de três arquivos, e o filtro
+  // custa uma linha.
+  const { data: automation } = await supabase
+    .from('automations').select('*')
+    .eq('id', job.automation_id)
+    .eq('organization_id', job.organization_id)
+    .maybeSingle()
   if (!automation || !automation.is_active) {
     await recordRun(supabase, job, 'error', [], 'Automação não existe mais ou está inativa.')
     return { status: 'error' }
   }
 
-  const record = await loadAutomationRecord(supabase, job.record_type, job.record_id)
+  const record = await loadAutomationRecord(supabase, job.organization_id, job.record_type, job.record_id)
   if (!record) {
     await recordRun(supabase, job, 'error', [], 'Registro alvo não existe mais.')
     return { status: 'error' }
@@ -431,7 +458,12 @@ export async function processAutomationTickWithClient(
   supabase: SupabaseClient<Database>,
   // `organizationId` opcional: ver comentário em `enqueueDealIdleJobs`. Sem ele o tick é global,
   // que é como o cron de produção roda.
-  options: { batchSize?: number; organizationId?: string } = {},
+  // `deadline`: instante ABSOLUTO (`Date.now()` + margem) em que esta fila
+  // tem que parar. Quem o calcula é a rota do tick, porque as DUAS filas
+  // (jobs e inscrições) rodam na MESMA requisição e dividem o mesmo teto de
+  // 60s da Vercel — cada uma com seu orçamento próprio, somadas, estouram o
+  // teto e a plataforma mata a função no meio do trabalho.
+  options: { batchSize?: number; organizationId?: string; deadline?: number } = {},
 ): Promise<{ processed: number }> {
   const batchSize = options.batchSize ?? 15
   const scope = options.organizationId ? { organizationId: options.organizationId } : {}
@@ -454,7 +486,25 @@ export async function processAutomationTickWithClient(
   if (claimError) throw new Error(`Não foi possível reivindicar jobs pendentes: ${claimError.message}`)
 
   let processed = 0
-  for (const job of jobs ?? []) {
+  const lote = jobs ?? []
+  for (let i = 0; i < lote.length; i++) {
+    const job = lote[i]
+
+    // Orçamento conferido ANTES de começar cada job, nunca no meio de um.
+    if (options.deadline !== undefined && Date.now() >= options.deadline) {
+      // Os que nem começaram voltam para `pending` AGORA: o claim os deixou
+      // em `running` e não existe lease em `automation_jobs` — sem esta
+      // devolução eles ficariam presos em `running` para sempre.
+      const pendentes = lote.slice(i).map((restante) => restante.id)
+      const { error: erroDeDevolucao } = await supabase
+        .from('automation_jobs').update({ status: 'pending' }).in('id', pendentes).eq('status', 'running')
+      if (erroDeDevolucao) {
+        console.error('Falha ao devolver jobs não processados para pending:', erroDeDevolucao)
+      }
+      console.warn(`[processAutomationTickWithClient] orçamento de tempo esgotado com ${pendentes.length} job(s) do lote ainda por processar; eles voltam no próximo tick.`)
+      break
+    }
+
     try {
       const result = await processAutomationJob(supabase, job)
       const terminalStatus = result.status === 'success' || result.status === 'error' ? 'done' : result.status
@@ -481,3 +531,4 @@ export async function processAutomationTickWithClient(
 
   return { processed }
 }
+

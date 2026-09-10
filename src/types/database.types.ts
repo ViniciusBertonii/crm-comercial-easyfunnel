@@ -7,10 +7,30 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
   public: {
     Tables: {
@@ -143,6 +163,90 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "activity_log_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      automation_enrollments: {
+        Row: {
+          automation_id: string
+          claimed_at: string | null
+          current_path: Json
+          current_step_id: string | null
+          depth: number
+          exit_reason: string | null
+          failed_step_id: string | null
+          finished_at: string | null
+          id: string
+          last_error: string | null
+          organization_id: string
+          record_id: string
+          record_type: Database["public"]["Enums"]["custom_field_entity"]
+          resume_at: string | null
+          root_event_id: string
+          started_at: string
+          status: Database["public"]["Enums"]["automation_enrollment_status"]
+          trigger_payload: Json
+          wait_kind: string | null
+          wait_payload: Json
+        }
+        Insert: {
+          automation_id: string
+          claimed_at?: string | null
+          current_path?: Json
+          current_step_id?: string | null
+          depth?: number
+          exit_reason?: string | null
+          failed_step_id?: string | null
+          finished_at?: string | null
+          id?: string
+          last_error?: string | null
+          organization_id: string
+          record_id: string
+          record_type: Database["public"]["Enums"]["custom_field_entity"]
+          resume_at?: string | null
+          root_event_id: string
+          started_at?: string
+          status?: Database["public"]["Enums"]["automation_enrollment_status"]
+          trigger_payload?: Json
+          wait_kind?: string | null
+          wait_payload?: Json
+        }
+        Update: {
+          automation_id?: string
+          claimed_at?: string | null
+          current_path?: Json
+          current_step_id?: string | null
+          depth?: number
+          exit_reason?: string | null
+          failed_step_id?: string | null
+          finished_at?: string | null
+          id?: string
+          last_error?: string | null
+          organization_id?: string
+          record_id?: string
+          record_type?: Database["public"]["Enums"]["custom_field_entity"]
+          resume_at?: string | null
+          root_event_id?: string
+          started_at?: string
+          status?: Database["public"]["Enums"]["automation_enrollment_status"]
+          trigger_payload?: Json
+          wait_kind?: string | null
+          wait_payload?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_enrollments_automation_id_fkey"
+            columns: ["automation_id"]
+            isOneToOne: false
+            referencedRelation: "automations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "automation_enrollments_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
@@ -300,12 +404,68 @@ export type Database = {
           },
         ]
       }
+      automation_step_runs: {
+        Row: {
+          detail: string | null
+          enrollment_id: string
+          error: string | null
+          finished_at: string | null
+          id: string
+          organization_id: string
+          started_at: string
+          status: string
+          step_id: string
+          step_type: string
+        }
+        Insert: {
+          detail?: string | null
+          enrollment_id: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          organization_id: string
+          started_at?: string
+          status: string
+          step_id: string
+          step_type: string
+        }
+        Update: {
+          detail?: string | null
+          enrollment_id?: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          organization_id?: string
+          started_at?: string
+          status?: string
+          step_id?: string
+          step_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_step_runs_enrollment_id_fkey"
+            columns: ["enrollment_id"]
+            isOneToOne: false
+            referencedRelation: "automation_enrollments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "automation_step_runs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       automations: {
         Row: {
           created_at: string
           created_by: string | null
           description: string | null
+          enrollment_rules: Json
           graph: Json
+          graph_legacy: Json | null
           id: string
           is_active: boolean
           last_error: string | null
@@ -313,6 +473,8 @@ export type Database = {
           name: string
           organization_id: string
           run_count: number
+          steps: Json | null
+          timezone: string
           trigger_config: Json
           trigger_type: Database["public"]["Enums"]["automation_trigger_type"]
           updated_at: string
@@ -321,7 +483,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string | null
+          enrollment_rules?: Json
           graph: Json
+          graph_legacy?: Json | null
           id?: string
           is_active?: boolean
           last_error?: string | null
@@ -329,6 +493,8 @@ export type Database = {
           name: string
           organization_id: string
           run_count?: number
+          steps?: Json | null
+          timezone?: string
           trigger_config?: Json
           trigger_type: Database["public"]["Enums"]["automation_trigger_type"]
           updated_at?: string
@@ -337,7 +503,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string | null
+          enrollment_rules?: Json
           graph?: Json
+          graph_legacy?: Json | null
           id?: string
           is_active?: boolean
           last_error?: string | null
@@ -345,6 +513,8 @@ export type Database = {
           name?: string
           organization_id?: string
           run_count?: number
+          steps?: Json | null
+          timezone?: string
           trigger_config?: Json
           trigger_type?: Database["public"]["Enums"]["automation_trigger_type"]
           updated_at?: string
@@ -373,6 +543,7 @@ export type Database = {
           organization_id: string
           owner_id: string | null
           starts_at: string
+          status: Database["public"]["Enums"]["calendar_event_status"]
           task_id: string
           title: string
           type: Database["public"]["Enums"]["task_type"]
@@ -383,6 +554,7 @@ export type Database = {
           organization_id: string
           owner_id?: string | null
           starts_at: string
+          status?: Database["public"]["Enums"]["calendar_event_status"]
           task_id: string
           title: string
           type: Database["public"]["Enums"]["task_type"]
@@ -393,6 +565,7 @@ export type Database = {
           organization_id?: string
           owner_id?: string | null
           starts_at?: string
+          status?: Database["public"]["Enums"]["calendar_event_status"]
           task_id?: string
           title?: string
           type?: Database["public"]["Enums"]["task_type"]
@@ -1965,6 +2138,42 @@ export type Database = {
         }
         Returns: undefined
       }
+      automation_claim_enrollments: {
+        Args: {
+          p_lease_seconds?: number
+          p_limit: number
+          p_now?: string
+          p_organization_id?: string
+        }
+        Returns: {
+          automation_id: string
+          claimed_at: string | null
+          current_path: Json
+          current_step_id: string | null
+          depth: number
+          exit_reason: string | null
+          failed_step_id: string | null
+          finished_at: string | null
+          id: string
+          last_error: string | null
+          organization_id: string
+          record_id: string
+          record_type: Database["public"]["Enums"]["custom_field_entity"]
+          resume_at: string | null
+          root_event_id: string
+          started_at: string
+          status: Database["public"]["Enums"]["automation_enrollment_status"]
+          trigger_payload: Json
+          wait_kind: string | null
+          wait_payload: Json
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "automation_enrollments"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       automation_claim_jobs: {
         Args: { p_limit: number; p_organization_id?: string }
         Returns: {
@@ -2176,6 +2385,14 @@ export type Database = {
           p_user_id?: string
         }
         Returns: undefined
+      }
+      automation_record_in_organization: {
+        Args: {
+          p_organization_id: string
+          p_record_id: string
+          p_record_type: Database["public"]["Enums"]["custom_field_entity"]
+        }
+        Returns: boolean
       }
       automation_remove_tag: {
         Args: {
@@ -2395,6 +2612,12 @@ export type Database = {
         | "note"
         | "follow_up"
         | "custom"
+      automation_enrollment_status:
+        | "active"
+        | "waiting"
+        | "completed"
+        | "failed"
+        | "cancelled"
       automation_job_status:
         | "pending"
         | "running"
@@ -2417,6 +2640,12 @@ export type Database = {
         | "field_changed"
         | "task_completed"
         | "deal_idle"
+      calendar_event_status:
+        | "agendado"
+        | "confirmado"
+        | "realizado"
+        | "cancelado"
+        | "nao_compareceu"
       conversation_channel:
         | "whatsapp"
         | "email"
@@ -2598,6 +2827,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       activity_event_type: [
@@ -2621,6 +2853,13 @@ export const Constants = {
         "note",
         "follow_up",
         "custom",
+      ],
+      automation_enrollment_status: [
+        "active",
+        "waiting",
+        "completed",
+        "failed",
+        "cancelled",
       ],
       automation_job_status: [
         "pending",
@@ -2646,6 +2885,13 @@ export const Constants = {
         "field_changed",
         "task_completed",
         "deal_idle",
+      ],
+      calendar_event_status: [
+        "agendado",
+        "confirmado",
+        "realizado",
+        "cancelado",
+        "nao_compareceu",
       ],
       conversation_channel: [
         "whatsapp",
@@ -2712,3 +2958,4 @@ export const Constants = {
     },
   },
 } as const
+

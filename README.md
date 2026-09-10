@@ -159,9 +159,90 @@ Popula (via `scripts/seed.ts` + `.env.local`, usando a service role key):
 - 5 usuários demo com papéis distintos (`admin`, `gestor`, `vendedor`) e memberships correspondentes;
 - um pipeline de vendas ("Vendas") com 8 etapas padrão (Novo Lead → Fechado ganho/perdido);
 - 3 contatos e 2 leads demo, e 4 conversas (canais `whatsapp`, `email`, `instagram_dm`) com histórico
-  de mensagens realista trocado entre o time demo e esses contatos/leads.
+  de mensagens realista trocado entre o time demo e esses contatos/leads;
+- 4 automações, gravadas no formato de lista de passos (`automations.steps`, Fase 9.1) — uma delas
+  ("Lead sem resposta → espera 2 dias e cobra retorno") usa um passo `wait`, para o ambiente de
+  demonstração exercitar a retomada do motor (ver seção "Automações: formato de passos" abaixo).
 
 O seed é idempotente: se a organização demo já existir (mesmo `slug`), ele não duplica dados — só retorna o `id` existente.
+
+**`npm run seed` escreve na NUVEM** (mesmo motivo do aviso em "Aplicando migrations novas ao
+projeto na nuvem" acima: `.env.local` aponta para produção). Para rodar/validar o seed contra a
+stack local, use:
+```
+npm run seed:local
+```
+Igual ao `migrate:steps:local`/`migrate:steps:prod` abaixo, o script imprime a URL alvo antes de
+escrever e recusa rodar contra uma URL que não seja `localhost`/`127.0.0.1` a menos que
+`CONFIRMO_PRODUCAO=1` esteja definido no ambiente — proteção contra rodar sem querer contra
+produção, não uma trava contra rodar de propósito (o seed é idempotente, então recriar a org demo
+em produção continua sendo uma operação legítima quando intencional).
+
+### Automações: formato de passos (`steps`), `automation_enrollments` e o que ainda existe do grafo
+
+Desde a Fase 9.1 a automação é gravada em duas colunas na tabela `automations`:
+- **`steps`** (`jsonb`) — lista ordenada de passos (ações, `if_else`, e o novo `wait`) que o motor
+  (`src/server/automation-enrollments.ts`) de fato executa. É a fonte da verdade.
+- **`graph`** (`jsonb`, ainda `not null`) — o formato em grafo da Fase 6, que o editor visual atual
+  (`/automations/new`, `@xyflow/react`) ainda lê e grava. **Continua existindo** e não é removido
+  nesta fase — só sai do schema numa fase futura, quando o editor for trocado (Fase 9.2). Toda
+  escrita de automação pela UI (`createAutomationWithClient`/`updateAutomationWithClient` em
+  `src/server/automations.ts`) converte `graph` → `steps` automaticamente via `graphToSteps`
+  (`src/lib/automations/graph-to-steps.ts`), então as duas colunas nunca ficam fora de sincronia
+  para automações criadas pela UI.
+- `graph_legacy` guarda uma cópia do `graph` original no momento em que a coluna `steps` nasceu —
+  backup manual, já que o plano Supabase é o Free (sem PITR/snapshot).
+
+O motor de execução por passos introduz `automation_enrollments` (uma linha por registro inscrito
+numa automação — sabe em que passo está e, se estiver esperando, quando retomar via `resume_at`) e
+`automation_step_runs` (histórico por passo de cada inscrição). Antes desta fase, o motor rodava o
+fluxo inteiro de uma vez; agora ele pode parar numa espera (`status = 'waiting'`) e retomar depois,
+via o mesmo cron/tick que já existia.
+
+**Automações já existentes** (criadas antes da Fase 9.1, só com `graph` preenchido e `steps` nulo)
+são convertidas com:
+```
+npm run migrate:steps:local   # contra a stack local
+npm run migrate:steps:prod    # contra a nuvem (.env.local) — exige CONFIRMO_PRODUCAO=1
+```
+(`scripts/migrate-graph-to-steps.ts`; idempotente — só converte quem ainda tem `steps is null`).
+
+**Nada disso está em produção ainda.** Nem as 3 migrations de schema desta fase
+(`20260911090000_automations_steps_e_calendar_status.sql`,
+`20260911091000_automation_enrollments.sql`, `20260911092000_automation_claim_enrollments.sql`)
+nem o script de migração de dados foram aplicados ao projeto na nuvem — conferido via
+`list_migrations` do MCP do Supabase, cuja última migration aplicada é
+`20260910145630_automation_cron_custom_domain`. Aplicar as três migrations de schema (mesmo
+processo de sempre, ver "Aplicando migrations novas ao projeto na nuvem") é pré-requisito para
+rodar `npm run migrate:steps:prod` — sem `steps`/`automation_enrollments` no schema, o script não
+tem onde escrever.
+
+#### Ordem OBRIGATÓRIA de deploy da Fase 9.1 (não há backup — o plano é o Free)
+
+A ordem não é preferência: inverter os passos 1 e 3 derruba as automações em produção. O código
+novo grava a coluna `steps` em todo salvamento; num banco que ainda não tem a coluna, TODO
+salvamento de automação falha com `column "steps" does not exist`.
+
+1. **Aplicar as 3 migrations na nuvem, nesta ordem:**
+   `20260911090000_automations_steps_e_calendar_status.sql` →
+   `20260911091000_automation_enrollments.sql` →
+   `20260911092000_automation_claim_enrollments.sql`
+   (processo de sempre, ver "Aplicando migrations novas ao projeto na nuvem").
+2. **Conferir que `graph_legacy` ficou preenchido em TODAS as linhas** antes de seguir — é o
+   único backup do formato antigo:
+   `select count(*) from automations where graph_legacy is null;` tem que devolver `0`.
+   Se não devolver, PARE: o backfill da migration não alcançou alguma linha.
+3. **Só então o deploy do código.** Nunca antes do passo 1.
+4. **Ensaio do conversor** (sem `CONFIRMO_PRODUCAO`, que é o modo que só imprime o que faria):
+   confere automação por automação antes de qualquer escrita.
+5. **`npm run migrate:steps:prod`** (exige `CONFIRMO_PRODUCAO=1`), que converte as automações
+   antigas — idempotente, só toca quem ainda tem `steps is null`.
+
+**Ensaio já feito contra os grafos reais de produção (2026-09-10):** as **3 automações reais
+convertem com todas as ações preservadas**. As 2 chamadas "teste" (só gatilho, sem nenhuma ação)
+resultam em lista vazia e são **RECUSADAS** pelo script — comportamento correto e esperado, não
+falha: numa operação sem volta, gravar uma automação vazia é pior do que recusá-la. **Nenhuma
+automação de produção é rejeitada por estrutura** (aninhamento, saída múltipla etc.).
 
 ## Deploy
 
