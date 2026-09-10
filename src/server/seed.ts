@@ -1,5 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
+import type { AutomationGraph, AutomationTriggerType } from '@/lib/automation-graph'
+import { graphToSteps } from '@/lib/automations/graph-to-steps'
+import { validateSteps, type AutomationStepList } from '@/lib/automations/steps'
 
 const DEMO_ORG_NAME = 'Steel Fit Academias'
 const DEMO_ORG_SLUG = 'steel-fit-academias'
@@ -135,7 +138,28 @@ export async function runSeed(admin: SupabaseClient<Database>) {
   const carla = userIdsByEmail['carla.mendes@steelfit.demo']
   const rafael = userIdsByEmail['rafael.souza@steelfit.demo']
 
-  const AUTOMATIONS_PLAN = [
+  // Cada automação do seed grava `graph` (formato antigo, Fase 6) e `steps`
+  // (formato novo da Fase 9.1 — a lista que o motor de fato executa). Para as
+  // automações que cabem no grafo, `steps` é derivado de `graph` via
+  // `graphToSteps`, o mesmo conversor usado pela migração de dados real — não
+  // duplicamos a lógica de conversão aqui.
+  //
+  // A 4ª automação ("Lead sem resposta") usa `wait`, um tipo de passo que só
+  // existe no formato novo (o editor de grafo da Fase 6 não tem nó de
+  // espera). Para ela, `steps` é escrito à mão e `graph` é um grafo só-gatilho
+  // — inválido como representação fiel do fluxo, mas suficiente para
+  // satisfazer a coluna `graph` (ainda `not null`) até ela sair do schema
+  // numa fase futura. `steps`, não `graph`, é a fonte da verdade que o motor
+  // lê; ver README.
+  type AutomationPlanItem = {
+    name: string
+    triggerType: AutomationTriggerType
+    triggerConfig: Record<string, unknown>
+    graph: AutomationGraph
+    steps?: AutomationStepList
+  }
+
+  const AUTOMATIONS_PLAN: AutomationPlanItem[] = [
     {
       name: 'Lead novo → tarefa de contato + alerta',
       triggerType: 'lead_created' as const,
@@ -180,13 +204,45 @@ export async function runSeed(admin: SupabaseClient<Database>) {
         edges: [{ id: 'e1', source: 't', target: 'a1' }, { id: 'e2', source: 't', target: 'a2' }],
       },
     },
+    {
+      name: 'Lead sem resposta → espera 2 dias e cobra retorno',
+      triggerType: 'lead_created' as const,
+      triggerConfig: {},
+      // Só-gatilho de propósito — ver comentário acima de AUTOMATIONS_PLAN.
+      graph: { nodes: [{ id: 't', type: 'trigger', position: { x: 250, y: 0 }, data: {} }], edges: [] },
+      steps: [
+        {
+          id: 'w1', order: 0, name: 'Aguardar 2 dias', type: 'wait',
+          attributes: { mode: 'duration', value: 2, unit: 'days' },
+        },
+        {
+          id: 'a1', order: 1, name: 'Cobrar retorno do lead', type: 'create_task',
+          attributes: { title: 'Lead não respondeu em 2 dias — cobrar retorno', type: 'call', dueInDays: 0 },
+        },
+      ] as AutomationStepList,
+    },
   ]
 
   const automations: { id: string; name: string }[] = []
   for (const a of AUTOMATIONS_PLAN) {
+    // `steps` é sempre derivado por (ou validado contra, quando escrito à mão)
+    // o mesmo `validateSteps` que o motor usa para ler — cinto e suspensório,
+    // igual ao script de migração (`scripts/migrate-graph-to-steps.ts`).
+    const stepsCandidatos = a.steps ?? (() => {
+      const convertido = graphToSteps(a.graph)
+      if (!convertido.ok) {
+        throw new Error(`Seed: falha ao converter automação "${a.name}" para steps: ${convertido.reason}`)
+      }
+      return convertido.steps
+    })()
+    const validado = validateSteps(stepsCandidatos)
+    if (!validado.valid) {
+      throw new Error(`Seed: steps inválidos para automação "${a.name}": ${validado.errors.join('; ')}`)
+    }
+
     const { data: automation, error: automationError } = await admin.from('automations').insert({
       organization_id: organization.id, name: a.name, trigger_type: a.triggerType,
-      trigger_config: a.triggerConfig, graph: a.graph, created_by: carla,
+      trigger_config: a.triggerConfig as never, graph: a.graph as never, steps: validado.steps as never, created_by: carla,
     }).select().single()
     if (automationError) throw automationError
     automations.push(automation!)

@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "seed": "dotenv -e .env.local -- tsx scripts/seed.ts",
+    "seed:local": "dotenv -e .env.test -- tsx scripts/seed.ts",
     "migrate:steps:local": "dotenv -e .env.test -- tsx scripts/migrate-graph-to-steps.ts",
     "migrate:steps:prod": "dotenv -e .env.local -- tsx scripts/migrate-graph-to-steps.ts"
   },
