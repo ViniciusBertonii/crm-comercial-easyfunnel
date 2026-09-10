@@ -1,5 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
+import type { ConditionNodeData } from '@/lib/automation-graph'
+import { evaluateCondition } from '@/lib/automation-graph'
+import { validateSteps, type AutomationStep, type AutomationStepList } from '@/lib/automations/steps'
+import { resolveWaitUntil } from '@/lib/automations/wait-schedule'
+import { executeAction, loadAutomationRecord, type ActionContext } from '@/server/automation-engine'
 
 export type CreateEnrollmentParams = {
   organizationId: string
@@ -50,4 +55,435 @@ export async function createEnrollmentWithClient(
     return { created: false, enrollmentId: null, reason: error.message }
   }
   return { created: true, enrollmentId: data.id }
+}
+
+// ---------------------------------------------------------------------------
+// Avanço de uma inscrição (Task 10)
+// ---------------------------------------------------------------------------
+
+const MAX_PASSOS_POR_RODADA = 50
+
+type TipoDeRegistro = Database['public']['Enums']['custom_field_entity']
+
+// Cópia local do mapa de `automation-engine.ts` (que não o exporta). Duplicar
+// três linhas é mais barato do que refatorar o caminho antigo do motor, que
+// está em produção e testado.
+const TABELA_POR_TIPO: Record<TipoDeRegistro, 'leads' | 'contacts' | 'companies' | 'deals'> = {
+  lead: 'leads', contact: 'contacts', company: 'companies', deal: 'deals',
+}
+
+const COLUNA_DE_TAREFA_POR_TIPO: Record<TipoDeRegistro, 'lead_id' | 'contact_id' | 'company_id' | 'deal_id'> = {
+  lead: 'lead_id', contact: 'contact_id', company: 'company_id', deal: 'deal_id',
+}
+
+export type AdvanceEnrollmentResult = {
+  status: 'completed' | 'waiting' | 'failed' | 'cancelled'
+  stepsExecuted: number
+}
+
+/**
+ * Um quadro da pilha de navegação: "estou dentro do caminho `pathId` do
+ * se/então `stepId`". É exatamente o que fica gravado em
+ * `automation_enrollments.current_path`, e é o que permite retomar de uma
+ * espera aninhada sem nenhum estado em memória entre ticks.
+ */
+type QuadroDeCaminho = { stepId: string; pathId: string }
+
+/**
+ * Posição do cursor: a pilha de quadros (onde estou na árvore) e o índice
+ * dentro da lista daquele nível. Escolhi pilha + índice em vez de um objeto
+ * com métodos porque é serializável tal e qual para o banco — o cursor
+ * gravado É a pilha, sem tradução.
+ */
+type Posicao = { caminho: QuadroDeCaminho[]; index: number }
+
+/**
+ * Ordena cada lista de passos por `order` (recursivamente). A ordem do array
+ * jsonb não é garantida por nada; `order` é o campo autoritativo.
+ */
+function ordenarArvore(steps: AutomationStepList): AutomationStepList {
+  return [...steps]
+    .sort((a, b) => a.order - b.order)
+    .map((passo) =>
+      passo.type === 'if_else'
+        ? { ...passo, paths: passo.paths.map((c) => ({ ...c, steps: ordenarArvore(c.steps) })) }
+        : passo,
+    )
+}
+
+/** Resolve a lista de passos apontada por uma pilha de quadros. */
+function listaEm(raiz: AutomationStepList, caminho: QuadroDeCaminho[]): AutomationStepList | null {
+  let lista = raiz
+  for (const quadro of caminho) {
+    const passo = lista.find((p) => p.id === quadro.stepId)
+    if (!passo || passo.type !== 'if_else') return null
+    const escolhido = passo.paths.find((c) => c.id === quadro.pathId)
+    if (!escolhido) return null
+    lista = escolhido.steps
+  }
+  return lista
+}
+
+function passoEm(raiz: AutomationStepList, posicao: Posicao): AutomationStep | null {
+  const lista = listaEm(raiz, posicao.caminho)
+  return lista?.[posicao.index] ?? null
+}
+
+/**
+ * Próximo passo depois de `posicao`: o irmão seguinte; se a sublista acabou,
+ * sobe um nível e continua a partir do irmão do se/então que a continha —
+ * repetindo até achar alguém ou chegar ao fim da lista raiz (`null`).
+ */
+function proxima(raiz: AutomationStepList, posicao: Posicao): Posicao | null {
+  let caminho = posicao.caminho
+  let index = posicao.index + 1
+
+  // Cada volta consome um nível da pilha, que é finita (MAX_NESTING_DEPTH) —
+  // não há como laçar aqui.
+  for (;;) {
+    const lista = listaEm(raiz, caminho)
+    if (!lista) return null
+    if (index < lista.length) return { caminho, index }
+    if (caminho.length === 0) return null
+
+    const quadro = caminho[caminho.length - 1]
+    const acima = caminho.slice(0, -1)
+    const listaAcima = listaEm(raiz, acima)
+    if (!listaAcima) return null
+    const indiceDoSeSenao = listaAcima.findIndex((p) => p.id === quadro.stepId)
+    if (indiceDoSeSenao < 0) return null
+    caminho = acima
+    index = indiceDoSeSenao + 1
+  }
+}
+
+/**
+ * Localiza um passo pelo id em qualquer nível da árvore, restringindo a busca
+ * à pilha gravada na inscrição. A pilha é a fonte da verdade: dois passos em
+ * caminhos diferentes podem ter ids únicos (validateSteps garante), mas
+ * procurar pela pilha é O(profundidade) em vez de varrer a árvore.
+ */
+function localizar(
+  raiz: AutomationStepList, caminhoGravado: QuadroDeCaminho[], stepId: string,
+): Posicao | null {
+  const lista = listaEm(raiz, caminhoGravado)
+  if (!lista) return null
+  const index = lista.findIndex((p) => p.id === stepId)
+  if (index < 0) return null
+  return { caminho: caminhoGravado, index }
+}
+
+/** Lê a pilha gravada em `current_path`, tolerando jsonb malformado. */
+function lerCaminhoGravado(valor: unknown): QuadroDeCaminho[] {
+  if (!Array.isArray(valor)) return []
+  const quadros: QuadroDeCaminho[] = []
+  for (const item of valor) {
+    if (item && typeof item === 'object' && typeof (item as QuadroDeCaminho).stepId === 'string'
+      && typeof (item as QuadroDeCaminho).pathId === 'string') {
+      quadros.push({ stepId: (item as QuadroDeCaminho).stepId, pathId: (item as QuadroDeCaminho).pathId })
+    }
+  }
+  return quadros
+}
+
+/**
+ * Faz uma inscrição andar: executa passo a passo até a lista acabar, um passo
+ * falhar, ou aparecer uma espera — e nesse caso grava onde parou
+ * (`current_step_id` + `current_path`) e quando retomar (`resume_at`), e
+ * devolve o processo. Nenhum estado sobrevive em memória entre chamadas.
+ *
+ * Roda com service role (RLS ignorado): por isso a organização da automação e
+ * a do registro alvo são conferidas explicitamente antes de qualquer ação.
+ */
+export async function advanceEnrollmentWithClient(
+  supabase: SupabaseClient<Database>,
+  enrollmentId: string,
+  options: { now: string; maxStepsPerRun?: number },
+): Promise<AdvanceEnrollmentResult> {
+  const teto = options.maxStepsPerRun ?? MAX_PASSOS_POR_RODADA
+  const agora = options.now
+
+  const { data: inscricao, error } = await supabase
+    .from('automation_enrollments')
+    .select('*')
+    .eq('id', enrollmentId)
+    .maybeSingle()
+  if (error || !inscricao) return { status: 'failed', stepsExecuted: 0 }
+
+  // Já encerrada (ou cancelada por fora): nada a fazer, e nada a sobrescrever.
+  if (inscricao.status === 'completed' || inscricao.status === 'failed' || inscricao.status === 'cancelled') {
+    return { status: inscricao.status, stepsExecuted: 0 }
+  }
+
+  // Espera ainda não venceu: devolve sem tocar em nada. O tick (Task 11) já
+  // filtra por `resume_at`, mas uma chamada direta não pode encurtar a espera.
+  if (inscricao.status === 'waiting' && inscricao.resume_at && new Date(inscricao.resume_at) > new Date(agora)) {
+    return { status: 'waiting', stepsExecuted: 0 }
+  }
+
+  // Checagem de organização nº 1: a automação. O motor roda com service role,
+  // que ignora RLS — o `.eq('organization_id', ...)` aqui é a única barreira.
+  const { data: automacao } = await supabase
+    .from('automations')
+    .select('id, steps, timezone, organization_id')
+    .eq('id', inscricao.automation_id)
+    .eq('organization_id', inscricao.organization_id)
+    .maybeSingle()
+  if (!automacao) {
+    await encerrarInscricao(supabase, enrollmentId, inscricao.organization_id, 'failed', 'A automação não pertence à organização da inscrição (ou não existe mais).')
+    return { status: 'failed', stepsExecuted: 0 }
+  }
+
+  // Checagem de organização nº 2: o registro alvo. `loadAutomationRecord` do
+  // motor antigo busca só por id, sem filtrar organização — este projeto já
+  // teve dois furos cross-org exatamente nessa forma, então aqui o registro é
+  // conferido antes de qualquer passo rodar.
+  const { data: registroDono } = await supabase
+    .from(TABELA_POR_TIPO[inscricao.record_type])
+    .select('id')
+    .eq('id', inscricao.record_id)
+    .eq('organization_id', inscricao.organization_id)
+    .maybeSingle()
+  if (!registroDono) {
+    await encerrarInscricao(supabase, enrollmentId, inscricao.organization_id, 'failed', 'O registro alvo não pertence à organização da inscrição (ou não existe mais).')
+    return { status: 'failed', stepsExecuted: 0 }
+  }
+
+  // Valida na leitura, não só na gravação: o motor não confia em jsonb que
+  // veio do banco — pode ter sido alterado por fora.
+  const validacao = validateSteps(automacao.steps)
+  if (!validacao.valid) {
+    await encerrarInscricao(supabase, enrollmentId, inscricao.organization_id, 'failed', `Passos inválidos: ${validacao.errors.join('; ')}`)
+    return { status: 'failed', stepsExecuted: 0 }
+  }
+  const raiz = ordenarArvore(validacao.steps)
+
+  const contexto: ActionContext = {
+    organizationId: inscricao.organization_id,
+    automationId: inscricao.automation_id,
+    recordType: inscricao.record_type,
+    recordId: inscricao.record_id,
+    rootEventId: inscricao.root_event_id,
+    depth: inscricao.depth,
+  }
+
+  // O registro (para condições) e o compromisso (para esperas do modo
+  // `appointment`) só são lidos se algum passo precisar deles.
+  let registro: Record<string, unknown> | null | undefined
+  const carregarRegistro = async () => {
+    if (registro === undefined) registro = await loadAutomationRecord(supabase, inscricao.record_type, inscricao.record_id)
+    return registro
+  }
+  let agendamento: string | null | undefined
+  const carregarAgendamento = async () => {
+    if (agendamento === undefined) {
+      agendamento = await buscarProximoAgendamento(supabase, inscricao.organization_id, inscricao.record_type, inscricao.record_id, agora)
+    }
+    return agendamento
+  }
+
+  // Onde retomar. `current_step_id` nulo = começar do primeiro passo.
+  let posicao: Posicao | null
+  if (inscricao.current_step_id) {
+    posicao = localizar(raiz, lerCaminhoGravado(inscricao.current_path), inscricao.current_step_id)
+    if (!posicao) {
+      await encerrarInscricao(supabase, enrollmentId, inscricao.organization_id, 'failed', `O passo "${inscricao.current_step_id}" não existe mais na automação.`)
+      return { status: 'failed', stepsExecuted: 0 }
+    }
+    // Estava parada NUMA espera e a espera venceu: o passo de espera está
+    // cumprido, não se reavalia (reavaliar uma espera de duração agendaria
+    // outra igual, para sempre). `wait_kind` distingue a parada por espera da
+    // parada por teto de passos, que retoma no próprio passo gravado.
+    if (inscricao.status === 'waiting' && inscricao.wait_kind) {
+      const passoDeEspera = passoEm(raiz, posicao)
+      if (passoDeEspera?.type === 'wait') {
+        await registrarPasso(supabase, inscricao.organization_id, enrollmentId, passoDeEspera.id, 'wait', 'ok', null)
+        posicao = proxima(raiz, posicao)
+      }
+    }
+  } else {
+    posicao = raiz.length > 0 ? { caminho: [], index: 0 } : null
+  }
+
+  let executados = 0
+  let visitados = 0
+
+  while (posicao) {
+    const passo = passoEm(raiz, posicao)
+    if (!passo) break
+
+    if (visitados >= teto) {
+      // Teto por rodada: uma automação enorme não pode consumir o tick inteiro
+      // de uma organização e travar as demais. Volta já no próximo minuto —
+      // `wait_kind` fica nulo de propósito, para que a retomada reexecute
+      // ESTE passo em vez de pulá-lo como se fosse espera cumprida.
+      await supabase.from('automation_enrollments')
+        .update({
+          status: 'waiting', current_step_id: passo.id, current_path: posicao.caminho as never,
+          resume_at: agora, wait_kind: null,
+        })
+        .eq('id', enrollmentId)
+        .eq('organization_id', inscricao.organization_id)
+      return { status: 'waiting', stepsExecuted: executados }
+    }
+    visitados++
+
+    if (passo.type === 'wait') {
+      let resolucao
+      try {
+        resolucao = resolveWaitUntil(passo.attributes as Record<string, unknown>, {
+          now: agora,
+          timezone: automacao.timezone,
+          appointmentStartsAt: passo.attributes.mode === 'appointment' ? await carregarAgendamento() : null,
+        })
+      } catch (err) {
+        const mensagem = err instanceof Error ? err.message : 'Erro desconhecido ao resolver a espera.'
+        await registrarPasso(supabase, inscricao.organization_id, enrollmentId, passo.id, 'wait', 'erro', mensagem)
+        await falharInscricao(supabase, enrollmentId, inscricao.organization_id, passo.id, mensagem)
+        return { status: 'failed', stepsExecuted: executados }
+      }
+
+      if (resolucao.kind === 'exit') {
+        await registrarPasso(supabase, inscricao.organization_id, enrollmentId, passo.id, 'wait', 'ok', null)
+        await encerrarInscricao(supabase, enrollmentId, inscricao.organization_id, 'completed', null, 'A espera mandou sair da automação.')
+        return { status: 'completed', stepsExecuted: executados }
+      }
+      if (resolucao.kind === 'time') {
+        await supabase.from('automation_enrollments')
+          .update({
+            status: 'waiting', current_step_id: passo.id, current_path: posicao.caminho as never,
+            resume_at: resolucao.resumeAt, wait_kind: 'time',
+            wait_payload: { stepId: passo.id, mode: passo.attributes.mode } as never,
+          })
+          .eq('id', enrollmentId)
+          .eq('organization_id', inscricao.organization_id)
+        return { status: 'waiting', stepsExecuted: executados }
+      }
+      // 'continue': a espera já venceu no papel, segue direto.
+      await registrarPasso(supabase, inscricao.organization_id, enrollmentId, passo.id, 'wait', 'ok', null)
+      posicao = proxima(raiz, posicao)
+      continue
+    }
+
+    if (passo.type === 'if_else') {
+      const dados = await carregarRegistro()
+      if (!dados) {
+        const mensagem = 'O registro alvo não existe mais — não é possível avaliar o se/então.'
+        await registrarPasso(supabase, inscricao.organization_id, enrollmentId, passo.id, 'if_else', 'erro', mensagem)
+        await falharInscricao(supabase, enrollmentId, inscricao.organization_id, passo.id, mensagem)
+        return { status: 'failed', stepsExecuted: executados }
+      }
+      // Primeiro caminho cujas condições TODAS batem. Um caminho sem condições
+      // é o "senão" — bate sempre, por isso a ordem importa.
+      const escolhido = passo.paths.find((caminho) =>
+        caminho.conditions.every((condicao) => evaluateCondition(condicao as ConditionNodeData, dados)))
+      // O `error` do histórico guarda qual caminho foi tomado: é a resposta
+      // para "por que este registro parou aqui?", que hoje ninguém consegue dar.
+      await registrarPasso(
+        supabase, inscricao.organization_id, enrollmentId, passo.id, 'if_else', 'ok',
+        escolhido ? `Caminho escolhido: ${escolhido.label}` : 'Nenhum caminho bateu — se/então pulado.',
+      )
+      if (!escolhido || escolhido.steps.length === 0) {
+        // Nenhum caminho bate (ou o escolhido é vazio): pula o se/então inteiro.
+        posicao = proxima(raiz, posicao)
+        continue
+      }
+      posicao = { caminho: [...posicao.caminho, { stepId: passo.id, pathId: escolhido.id }], index: 0 }
+      continue
+    }
+
+    const resultado = await executeAction(supabase, contexto, {
+      nodeId: passo.id,
+      parentNodeId: null,
+      actionType: passo.type,
+      params: passo.attributes,
+    })
+    executados++
+
+    await registrarPasso(
+      supabase, inscricao.organization_id, enrollmentId, passo.id, passo.type,
+      resultado.status === 'success' ? 'ok' : 'erro',
+      resultado.status === 'success' ? null : resultado.message,
+    )
+
+    if (resultado.status === 'error') {
+      await falharInscricao(supabase, enrollmentId, inscricao.organization_id, passo.id, resultado.message)
+      return { status: 'failed', stepsExecuted: executados }
+    }
+
+    posicao = proxima(raiz, posicao)
+  }
+
+  await encerrarInscricao(supabase, enrollmentId, inscricao.organization_id, 'completed', null)
+  return { status: 'completed', stepsExecuted: executados }
+}
+
+async function registrarPasso(
+  supabase: SupabaseClient<Database>, organizationId: string, enrollmentId: string,
+  stepId: string, stepType: string, status: 'ok' | 'erro', erro: string | null,
+) {
+  await supabase.from('automation_step_runs').insert({
+    organization_id: organizationId,
+    enrollment_id: enrollmentId,
+    step_id: stepId,
+    step_type: stepType,
+    status,
+    error: erro,
+    finished_at: new Date().toISOString(),
+  })
+}
+
+async function falharInscricao(
+  supabase: SupabaseClient<Database>, enrollmentId: string, organizationId: string,
+  stepId: string, mensagem: string,
+) {
+  await supabase.from('automation_enrollments')
+    .update({
+      status: 'failed', failed_step_id: stepId, last_error: mensagem,
+      resume_at: null, wait_kind: null, finished_at: new Date().toISOString(),
+    })
+    .eq('id', enrollmentId)
+    .eq('organization_id', organizationId)
+}
+
+async function encerrarInscricao(
+  supabase: SupabaseClient<Database>, enrollmentId: string, organizationId: string,
+  status: 'completed' | 'failed' | 'cancelled', erro: string | null, motivo?: string,
+) {
+  await supabase.from('automation_enrollments')
+    .update({
+      status, last_error: erro, exit_reason: motivo ?? null,
+      resume_at: null, wait_kind: null, finished_at: new Date().toISOString(),
+    })
+    .eq('id', enrollmentId)
+    .eq('organization_id', organizationId)
+}
+
+/**
+ * Início do próximo compromisso do registro, para as esperas do modo
+ * `appointment`. `calendar_events` liga-se ao registro pela tarefa, então a
+ * busca é em dois passos — ambos filtrados por organização.
+ */
+async function buscarProximoAgendamento(
+  supabase: SupabaseClient<Database>, organizationId: string,
+  recordType: TipoDeRegistro, recordId: string, agora: string,
+): Promise<string | null> {
+  const { data: tarefas } = await supabase
+    .from('tasks')
+    .select('id')
+    .eq('organization_id', organizationId)
+    .eq(COLUNA_DE_TAREFA_POR_TIPO[recordType], recordId)
+  if (!tarefas || tarefas.length === 0) return null
+
+  const { data: evento } = await supabase
+    .from('calendar_events')
+    .select('starts_at')
+    .eq('organization_id', organizationId)
+    .in('task_id', tarefas.map((t) => t.id))
+    .neq('status', 'cancelado')
+    .gte('starts_at', agora)
+    .order('starts_at', { ascending: true })
+    .limit(1)
+    .maybeSingle()
+  return evento?.starts_at ?? null
 }
