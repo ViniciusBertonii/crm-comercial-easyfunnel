@@ -9,6 +9,35 @@ import { adminClient } from '../helpers/supabase'
 // RLS) sempre que o ponto é provar o efeito visível para a organização.
 const motor = adminClient()
 
+// Relógio deste arquivo, bem no futuro — mesma técnica de
+// `automation-enrollments-cross-org.test.ts`.
+//
+// Não é enfeite: `automations-tick-route.test.ts` roda em paralelo e chama a
+// rota de verdade, que executa `processDueEnrollments` SEM `organizationId`
+// (tick GLOBAL, como em produção). Uma inscrição deste arquivo vencida no
+// TEMPO REAL pode ser reivindicada e avançada por aquele tick entre duas
+// linhas daqui — e aí `processed`, `claimed_at` e `status` viram loteria.
+// Era o flake de 1 em 6 rodadas registrado na revisão da fase.
+//
+// Por isso `inscrever()` empurra `resume_at` para este instante: para
+// qualquer tick que use o relógio real a inscrição ainda não venceu; só as
+// chamadas daqui, que passam este mesmo `now`, a enxergam vencida.
+const RELOGIO = '2027-06-01T12:00:00.000Z'
+const emMinutos = (minutos: number) => new Date(Date.parse(RELOGIO) + minutos * 60_000).toISOString()
+
+async function inscrever(
+  cenario: Awaited<ReturnType<typeof criarCenarioDeAutomacao>>, automationId: string, dealId: string,
+): Promise<string> {
+  const { enrollmentId } = await createEnrollmentWithClient(cenario.supabase, {
+    organizationId: cenario.organizationId, automationId, recordType: 'deal', recordId: dealId,
+    rootEventId: crypto.randomUUID(), depth: 0, triggerPayload: {},
+  })
+  const { error } = await motor
+    .from('automation_enrollments').update({ resume_at: RELOGIO }).eq('id', enrollmentId!)
+  if (error) throw error
+  return enrollmentId!
+}
+
 describe('processDueEnrollments', () => {
   let org: Awaited<ReturnType<typeof criarCenarioDeAutomacao>>
   beforeAll(async () => { org = await criarCenarioDeAutomacao() })
@@ -18,22 +47,19 @@ describe('processDueEnrollments', () => {
       { id: 'w1', order: 0, type: 'wait', name: 'Esperar', attributes: { mode: 'duration', value: 1, unit: 'hours' } },
       { id: 's2', order: 1, type: 'add_tag', name: 'Etiquetar', attributes: { tagId: org.tagId } },
     ])
-    const { enrollmentId } = await createEnrollmentWithClient(org.supabase, {
-      organizationId: org.organizationId, automationId, recordType: 'deal', recordId: org.dealId,
-      rootEventId: crypto.randomUUID(), depth: 0, triggerPayload: {},
-    })
+    const enrollmentId = await inscrever(org, automationId, org.dealId)
 
     // Primeira passada: para na espera.
-    await processDueEnrollments(motor, { now: '2026-09-10T12:00:00.000Z', organizationId: org.organizationId })
-    const antes = await org.supabase.from('automation_enrollments').select('status').eq('id', enrollmentId!).single()
+    await processDueEnrollments(motor, { now: RELOGIO, organizationId: org.organizationId })
+    const antes = await org.supabase.from('automation_enrollments').select('status').eq('id', enrollmentId).single()
     expect(antes.data?.status).toBe('waiting')
 
     // Antes do vencimento: nada acontece.
-    const semVencer = await processDueEnrollments(motor, { now: '2026-09-10T12:30:00.000Z', organizationId: org.organizationId })
+    const semVencer = await processDueEnrollments(motor, { now: emMinutos(30), organizationId: org.organizationId })
     expect(semVencer.processed).toBe(0)
 
     // Depois do vencimento: retoma e conclui.
-    const depois = await processDueEnrollments(motor, { now: '2026-09-10T13:30:00.000Z', organizationId: org.organizationId })
+    const depois = await processDueEnrollments(motor, { now: emMinutos(90), organizationId: org.organizationId })
     expect(depois.processed).toBe(1)
     expect(depois.completed).toBe(1)
   })
@@ -44,13 +70,10 @@ describe('processDueEnrollments', () => {
       const automationId = await cenario.criarAutomacao([
         { id: `s${i}`, order: 0, type: 'add_tag', name: 'Etiquetar', attributes: { tagId: cenario.tagId } },
       ])
-      await createEnrollmentWithClient(cenario.supabase, {
-        organizationId: cenario.organizationId, automationId, recordType: 'deal', recordId: cenario.dealsExtras[i],
-        rootEventId: crypto.randomUUID(), depth: 0, triggerPayload: {},
-      })
+      await inscrever(cenario, automationId, cenario.dealsExtras[i])
     }
     const r = await processDueEnrollments(motor, {
-      now: new Date().toISOString(), batchLimit: 2, organizationId: cenario.organizationId,
+      now: RELOGIO, batchLimit: 2, organizationId: cenario.organizationId,
     })
     expect(r.processed).toBe(2)
   })
@@ -60,22 +83,19 @@ describe('processDueEnrollments', () => {
     const automationId = await cenario.criarAutomacao([
       { id: 's1', order: 0, type: 'add_tag', name: 'Etiquetar', attributes: { tagId: cenario.tagId } },
     ])
-    const { enrollmentId } = await createEnrollmentWithClient(cenario.supabase, {
-      organizationId: cenario.organizationId, automationId, recordType: 'deal', recordId: cenario.dealId,
-      rootEventId: crypto.randomUUID(), depth: 0, triggerPayload: {},
-    })
+    const enrollmentId = await inscrever(cenario, automationId, cenario.dealId)
     await motor.from('automations').update({ is_active: false }).eq('id', automationId)
 
     // Sem o filtro por `is_active` no claim, esta inscrição voltaria a cada
     // minuto para sempre (o avanço devolve `waiting` sem mexer em `resume_at`)
     // e comeria o orçamento do lote.
     const r = await processDueEnrollments(motor, {
-      now: new Date().toISOString(), organizationId: cenario.organizationId,
+      now: RELOGIO, organizationId: cenario.organizationId,
     })
     expect(r.processed).toBe(0)
 
     const { data } = await cenario.supabase
-      .from('automation_enrollments').select('status').eq('id', enrollmentId!).single()
+      .from('automation_enrollments').select('status').eq('id', enrollmentId).single()
     expect(data?.status).toBe('active')
   })
 
@@ -84,12 +104,9 @@ describe('processDueEnrollments', () => {
     const automationId = await cenario.criarAutomacao([
       { id: 's1', order: 0, type: 'add_tag', name: 'Etiquetar', attributes: { tagId: cenario.tagId } },
     ])
-    const { enrollmentId } = await createEnrollmentWithClient(cenario.supabase, {
-      organizationId: cenario.organizationId, automationId, recordType: 'deal', recordId: cenario.dealId,
-      rootEventId: crypto.randomUUID(), depth: 0, triggerPayload: {},
-    })
+    const enrollmentId = await inscrever(cenario, automationId, cenario.dealId)
 
-    const agora = new Date().toISOString()
+    const agora = RELOGIO
     const [a, b] = await Promise.all([
       processDueEnrollments(motor, { now: agora, organizationId: cenario.organizationId }),
       processDueEnrollments(motor, { now: agora, organizationId: cenario.organizationId }),
@@ -104,7 +121,7 @@ describe('processDueEnrollments', () => {
     const { count } = await motor
       .from('automation_step_runs')
       .select('id', { count: 'exact', head: true })
-      .eq('enrollment_id', enrollmentId!)
+      .eq('enrollment_id', enrollmentId)
     expect(count).toBe(1)
   })
 
@@ -119,13 +136,10 @@ describe('processDueEnrollments', () => {
     const automationId = await cenario.criarAutomacao([
       { id: 's1', order: 0, type: 'add_tag', name: 'Etiquetar', attributes: { tagId: cenario.tagId } },
     ])
-    await createEnrollmentWithClient(cenario.supabase, {
-      organizationId: cenario.organizationId, automationId, recordType: 'deal', recordId: cenario.dealId,
-      rootEventId: crypto.randomUUID(), depth: 0, triggerPayload: {},
-    })
+    await inscrever(cenario, automationId, cenario.dealId)
 
     const argumentos = {
-      p_limit: 10, p_now: new Date().toISOString(), p_organization_id: cenario.organizationId,
+      p_limit: 10, p_now: RELOGIO, p_organization_id: cenario.organizationId,
     }
     const primeira = await motor.rpc('automation_claim_enrollments', argumentos)
     expect(primeira.error).toBeNull()
@@ -137,6 +151,31 @@ describe('processDueEnrollments', () => {
     expect(segunda.data).toHaveLength(0)
   })
 
+  it('respeita o deadline ABSOLUTO da rota, mesmo com orçamento próprio de sobra', async () => {
+    // O `deadline` é o orçamento COMPARTILHADO pelas duas filas do tick
+    // (jobs e inscrições), que rodam na mesma requisição de 60s. Sem ele,
+    // cada fila conta o próprio tempo do zero, a soma passa do teto da
+    // Vercel, a função morre no meio e as inscrições em voo ficam com o
+    // lease carimbado por 15 minutos sem ninguém avançá-las.
+    const cenario = await criarCenarioDeAutomacao()
+    const automationId = await cenario.criarAutomacao([
+      { id: 's1', order: 0, type: 'add_tag', name: 'Etiquetar', attributes: { tagId: cenario.tagId } },
+    ])
+    const enrollmentId = await inscrever(cenario, automationId, cenario.dealId)
+
+    // Orçamento próprio inteiro (45s), deadline já vencido: quem manda é o
+    // mais apertado dos dois.
+    const r = await processDueEnrollments(motor, {
+      now: RELOGIO, organizationId: cenario.organizationId, deadline: Date.now() - 1,
+    })
+    expect(r.processed).toBe(0)
+
+    const { data } = await motor
+      .from('automation_enrollments').select('status, claimed_at').eq('id', enrollmentId).single()
+    expect(data?.status).toBe('active')
+    expect(data?.claimed_at).toBeNull()
+  })
+
   it('interrompe o lote quando o orçamento de tempo acaba, sem perder nem repetir trabalho', async () => {
     const cenario = await criarCenarioDeAutomacao()
     const ids: string[] = []
@@ -144,11 +183,7 @@ describe('processDueEnrollments', () => {
       const automationId = await cenario.criarAutomacao([
         { id: `s${i}`, order: 0, type: 'add_tag', name: 'Etiquetar', attributes: { tagId: cenario.tagId } },
       ])
-      const { enrollmentId } = await createEnrollmentWithClient(cenario.supabase, {
-        organizationId: cenario.organizationId, automationId, recordType: 'deal', recordId: cenario.dealsExtras[i],
-        rootEventId: crypto.randomUUID(), depth: 0, triggerPayload: {},
-      })
-      ids.push(enrollmentId!)
+      ids.push(await inscrever(cenario, automationId, cenario.dealsExtras[i]))
     }
 
     // Orçamento zero é o único valor DETERMINÍSTICO: qualquer valor no meio
@@ -157,7 +192,7 @@ describe('processDueEnrollments', () => {
     // ficariam com o lease preso se a devolução não cobrisse as ainda não
     // iniciadas.
     const interrompido = await processDueEnrollments(motor, {
-      now: new Date().toISOString(), organizationId: cenario.organizationId, timeBudgetMs: 0,
+      now: RELOGIO, organizationId: cenario.organizationId, timeBudgetMs: 0,
     })
     expect(interrompido.processed).toBe(0)
 
@@ -173,7 +208,7 @@ describe('processDueEnrollments', () => {
 
     // O trabalho sobrou inteiro para o tick seguinte.
     const seguinte = await processDueEnrollments(motor, {
-      now: new Date().toISOString(), organizationId: cenario.organizationId,
+      now: RELOGIO, organizationId: cenario.organizationId,
     })
     expect(seguinte.processed).toBe(3)
     expect(seguinte.completed).toBe(3)
