@@ -13,6 +13,34 @@ const VALID_GRAPH = {
 }
 const INVALID_GRAPH = { nodes: [], edges: [] } // sem nó de gatilho
 
+// Cadeia de 5 condições em série, cada uma com ação distinta no ramo "true" e
+// uma ação final no ramo "false" da última: válida para validateAutomationGraph
+// (sem ciclo, sem convergência, cada condição com "Sim"/"Não" conectados), mas
+// convertida em passos ultrapassa MAX_NESTING_DEPTH (5) — ver graph-to-steps.ts.
+function buildDeeplyNestedGraph() {
+  const nodes: { id: string; type: string; position: { x: number; y: number }; data: unknown }[] = [
+    { id: 't', type: 'trigger', position: { x: 0, y: 0 }, data: {} },
+  ]
+  const edges: { id: string; source: string; target: string; sourceHandle?: 'true' | 'false' }[] = [
+    { id: 'e-t', source: 't', target: 'c1' },
+  ]
+  for (let i = 1; i <= 5; i++) {
+    const condId = `c${i}`
+    const actionId = `a${i}`
+    nodes.push({ id: condId, type: 'condition', position: { x: 0, y: 0 }, data: { field: 'record.value', operator: 'gt', value: i } })
+    nodes.push({ id: actionId, type: 'action', position: { x: 0, y: 0 }, data: { actionType: 'add_tag', params: {} } })
+    edges.push({ id: `e-${condId}-true`, source: condId, target: actionId, sourceHandle: 'true' })
+    if (i < 5) {
+      edges.push({ id: `e-${condId}-false`, source: condId, target: `c${i + 1}`, sourceHandle: 'false' })
+    } else {
+      nodes.push({ id: 'a-last', type: 'action', position: { x: 0, y: 0 }, data: { actionType: 'remove_tag', params: {} } })
+      edges.push({ id: `e-${condId}-false`, source: condId, target: 'a-last', sourceHandle: 'false' })
+    }
+  }
+  return { nodes, edges }
+}
+const DEEPLY_NESTED_GRAPH = buildDeeplyNestedGraph()
+
 describe('automations CRUD', () => {
   it('cria com grafo válido e rejeita grafo inválido com mensagem legível', async () => {
     const suffix = Date.now()
@@ -26,12 +54,26 @@ describe('automations CRUD', () => {
     })
     expect(created.name).toBe('Minha automação')
     expect(created.is_active).toBe(true)
+    // Ponte da Fase 9.1 (Task 13): grava também `steps`, convertido do grafo,
+    // para o motor novo (`automation-enrollments.ts`) já poder lê-lo.
+    expect(Array.isArray(created.steps)).toBe(true)
 
     await expect(
       createAutomationWithClient(client as never, orgId, {
         name: 'Quebrada', triggerType: 'lead_created', triggerConfig: {}, graph: INVALID_GRAPH, createdBy: user.id,
       })
     ).rejects.toThrow(/gatilho/)
+
+    // Grafo válido para o editor de canvas (validateAutomationGraph aceita),
+    // mas que graphToSteps recusa por ultrapassar o limite de aninhamento —
+    // Task 13 exige que isso vire uma recusa de salvamento com mensagem
+    // amigável, não um `steps` truncado ou um throw técnico cru.
+    await expect(
+      createAutomationWithClient(client as never, orgId, {
+        name: 'Aninhada demais', triggerType: 'lead_created', triggerConfig: {},
+        graph: DEEPLY_NESTED_GRAPH, createdBy: user.id,
+      })
+    ).rejects.toThrow(/Não foi possível salvar/)
   })
 
   it('atualiza, ativa/inativa e exclui', async () => {
@@ -46,6 +88,19 @@ describe('automations CRUD', () => {
 
     const updated = await updateAutomationWithClient(client as never, created.id, { name: 'A renomeada' })
     expect(updated.name).toBe('A renomeada')
+
+    // Update com novo grafo também regrava `steps` (não fica preso ao valor da criação).
+    const updatedGraph = await updateAutomationWithClient(client as never, created.id, {
+      graph: {
+        nodes: [
+          { id: 't', type: 'trigger', position: { x: 0, y: 0 }, data: {} },
+          { id: 'a1', type: 'action', position: { x: 0, y: 100 }, data: { actionType: 'add_tag', params: { tagId: 'x' } } },
+        ],
+        edges: [{ id: 'e1', source: 't', target: 'a1' }],
+      } as never,
+    })
+    expect(Array.isArray(updatedGraph.steps)).toBe(true)
+    expect((updatedGraph.steps as unknown[]).length).toBe(1)
 
     const toggled = await toggleAutomationActiveWithClient(client as never, created.id, false)
     expect(toggled.is_active).toBe(false)
