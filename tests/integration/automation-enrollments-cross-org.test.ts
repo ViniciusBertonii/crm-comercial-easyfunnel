@@ -6,7 +6,7 @@ import {
 } from '@/server/automation-enrollments'
 import { executeAction, loadAutomationRecord } from '@/server/automation-engine'
 import { criarCenarioDeAutomacao } from '../helpers/automation-scenario'
-import { adminClient } from '../helpers/supabase'
+import { adminClient, anonClient } from '../helpers/supabase'
 
 // SERVICE ROLE de propósito: é o ator real do motor em produção, e é o único
 // contexto em que RLS não protege nada. Os testes de RLS (Task 6) provam que o
@@ -403,6 +403,23 @@ describe('motor não atravessa organizações', () => {
       .from('automation_step_runs').select('id', { count: 'exact', head: true })
       .eq('enrollment_id', inscricaoDaB)
     expect(count).toBe(0)
+  })
+
+  it('a chave anônima não consegue usar automation_record_in_organization como oráculo cross-org', async () => {
+    // A função nova é `security definer` (ignora RLS) e mora no schema
+    // exposto ao PostgREST: sem o bloco de revoke, um `POST /rest/v1/rpc/`
+    // com a chave anônima responderia `true/false` sobre uma linha de
+    // qualquer organização — leitura cross-org, mesmo que só de um bit.
+    const anonimo = anonClient()
+    const { error } = await anonimo.rpc('automation_record_in_organization', {
+      p_record_type: 'deal', p_record_id: orgB.dealId, p_organization_id: orgB.organizationId,
+    })
+    expect(error?.message).toContain('permission denied for function automation_record_in_organization')
+
+    // `authenticated` mantém o EXECUTE de propósito: a função é avaliada
+    // dentro das policies de `automation_enrollments`, e sem o privilégio o
+    // insert LEGÍTIMO do próprio usuário morre — o controle positivo do
+    // teste de inscrição por API é justamente o que garante isso.
   })
 
   it('automation_jobs continua sem policy alguma — nenhum usuário toca a fila do motor antigo', async () => {

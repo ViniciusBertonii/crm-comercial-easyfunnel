@@ -88,6 +88,20 @@ as $$
   end;
 $$;
 
+-- Mesmo bloco de revoke das demais `automation_*`. Sem ele o EXECUTE default
+-- vale para PUBLIC — inclusive `anon` —, e como ela é `security definer` e
+-- fica no schema exposto ao PostgREST, um `POST /rest/v1/rpc/` com a chave
+-- anônima responderia `true/false` sobre uma linha de qualquer organização.
+--
+-- `authenticated` PRECISA manter o EXECUTE: a função é avaliada dentro das
+-- policies de `automation_enrollments` e o privilégio é conferido contra o
+-- papel que faz o insert — sem ele, o insert LEGÍTIMO do próprio usuário
+-- morre com "permission denied for function" (verificado, não deduzido).
+revoke all on function public.automation_record_in_organization(custom_field_entity, uuid, uuid) from public;
+revoke all on function public.automation_record_in_organization(custom_field_entity, uuid, uuid) from anon;
+grant execute on function public.automation_record_in_organization(custom_field_entity, uuid, uuid) to authenticated;
+grant execute on function public.automation_record_in_organization(custom_field_entity, uuid, uuid) to service_role;
+
 alter table automation_enrollments enable row level security;
 
 create policy "automation_enrollments_select_org" on automation_enrollments
