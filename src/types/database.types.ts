@@ -7,10 +7,30 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
   public: {
     Tables: {
@@ -305,7 +325,9 @@ export type Database = {
           created_at: string
           created_by: string | null
           description: string | null
+          enrollment_rules: Json
           graph: Json
+          graph_legacy: Json | null
           id: string
           is_active: boolean
           last_error: string | null
@@ -313,6 +335,8 @@ export type Database = {
           name: string
           organization_id: string
           run_count: number
+          steps: Json | null
+          timezone: string
           trigger_config: Json
           trigger_type: Database["public"]["Enums"]["automation_trigger_type"]
           updated_at: string
@@ -321,7 +345,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string | null
+          enrollment_rules?: Json
           graph: Json
+          graph_legacy?: Json | null
           id?: string
           is_active?: boolean
           last_error?: string | null
@@ -329,6 +355,8 @@ export type Database = {
           name: string
           organization_id: string
           run_count?: number
+          steps?: Json | null
+          timezone?: string
           trigger_config?: Json
           trigger_type: Database["public"]["Enums"]["automation_trigger_type"]
           updated_at?: string
@@ -337,7 +365,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string | null
+          enrollment_rules?: Json
           graph?: Json
+          graph_legacy?: Json | null
           id?: string
           is_active?: boolean
           last_error?: string | null
@@ -345,6 +375,8 @@ export type Database = {
           name?: string
           organization_id?: string
           run_count?: number
+          steps?: Json | null
+          timezone?: string
           trigger_config?: Json
           trigger_type?: Database["public"]["Enums"]["automation_trigger_type"]
           updated_at?: string
@@ -373,6 +405,7 @@ export type Database = {
           organization_id: string
           owner_id: string | null
           starts_at: string
+          status: Database["public"]["Enums"]["calendar_event_status"]
           task_id: string
           title: string
           type: Database["public"]["Enums"]["task_type"]
@@ -383,6 +416,7 @@ export type Database = {
           organization_id: string
           owner_id?: string | null
           starts_at: string
+          status?: Database["public"]["Enums"]["calendar_event_status"]
           task_id: string
           title: string
           type: Database["public"]["Enums"]["task_type"]
@@ -393,6 +427,7 @@ export type Database = {
           organization_id?: string
           owner_id?: string | null
           starts_at?: string
+          status?: Database["public"]["Enums"]["calendar_event_status"]
           task_id?: string
           title?: string
           type?: Database["public"]["Enums"]["task_type"]
@@ -2417,6 +2452,12 @@ export type Database = {
         | "field_changed"
         | "task_completed"
         | "deal_idle"
+      calendar_event_status:
+        | "agendado"
+        | "confirmado"
+        | "realizado"
+        | "cancelado"
+        | "nao_compareceu"
       conversation_channel:
         | "whatsapp"
         | "email"
@@ -2598,6 +2639,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       activity_event_type: [
@@ -2646,6 +2690,13 @@ export const Constants = {
         "field_changed",
         "task_completed",
         "deal_idle",
+      ],
+      calendar_event_status: [
+        "agendado",
+        "confirmado",
+        "realizado",
+        "cancelado",
+        "nao_compareceu",
       ],
       conversation_channel: [
         "whatsapp",
@@ -2712,3 +2763,4 @@ export const Constants = {
     },
   },
 } as const
+
