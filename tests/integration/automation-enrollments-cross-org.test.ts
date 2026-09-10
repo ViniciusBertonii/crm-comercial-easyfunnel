@@ -422,6 +422,28 @@ describe('motor não atravessa organizações', () => {
     // teste de inscrição por API é justamente o que garante isso.
   })
 
+  it('um usuário logado também não usa automation_record_in_organization como oráculo sobre outra organização', async () => {
+    // O revoke fecha só a porta do `anon`. Como `authenticated` PRECISA do
+    // EXECUTE (as policies o exigem), sobrava a saída de chamar a função
+    // direto por `POST /rest/v1/rpc/`: ela é `security definer`, então
+    // responderia o bit de posse sobre uma linha da outra organização. A
+    // guarda `p_organization_id in (select public.user_organization_ids())`,
+    // no CORPO da função, é o que fecha isso.
+    const oraculo = await orgA.supabase.rpc('automation_record_in_organization', {
+      p_record_type: 'deal', p_record_id: orgB.dealId, p_organization_id: orgB.organizationId,
+    })
+    expect(oraculo.error).toBeNull()
+    expect(oraculo.data).toBe(false)
+
+    // Controle positivo: sobre a PRÓPRIA organização a resposta continua
+    // sendo a verdade — é dela que as policies de insert/update dependem.
+    const proprio = await orgA.supabase.rpc('automation_record_in_organization', {
+      p_record_type: 'deal', p_record_id: orgA.dealId, p_organization_id: orgA.organizationId,
+    })
+    expect(proprio.error).toBeNull()
+    expect(proprio.data).toBe(true)
+  })
+
   it('automation_jobs continua sem policy alguma — nenhum usuário toca a fila do motor antigo', async () => {
     // O motor antigo (`processAutomationJob`) trata o job como fonte da
     // verdade sobre organização. Isso só é seguro porque NINGUÉM além da

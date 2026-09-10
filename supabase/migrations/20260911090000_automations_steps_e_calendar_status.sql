@@ -15,3 +15,8 @@ create type calendar_event_status as enum ('agendado', 'confirmado', 'realizado'
 
 alter table calendar_events
   add column status calendar_event_status not null default 'agendado';
+-- NOTA (fim da Fase 9.1): a coluna existe e tem default, mas NADA escreve
+-- nela ainda — não há UI nem RPC que mude o status de um compromisso. O
+-- `.neq('status','cancelado')` do motor (`buscarProximoAgendamento`) é,
+-- portanto, inerte hoje. Quem implementar o cancelamento de compromisso é
+-- que torna os dois úteis.

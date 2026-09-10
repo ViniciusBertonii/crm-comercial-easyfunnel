@@ -80,7 +80,18 @@ stable
 security definer
 set search_path = public
 as $$
-  select case p_record_type
+  -- A checagem de organização vem ANTES do `case` e fecha o oráculo: mesmo
+  -- com o revoke de `anon`, o papel `authenticated` mantém EXECUTE (as
+  -- policies precisam dele) e poderia chamar a função direto, por
+  -- `POST /rest/v1/rpc/`, perguntando "a linha X pertence à organização Y?"
+  -- sobre organização alheia. Com esta linha, a resposta sobre qualquer
+  -- organização de que o usuário não participa é sempre `false`.
+  --
+  -- Não quebra nada: as policies só a chamam com `p_organization_id` já
+  -- restrito às organizações do próprio usuário, e o motor roda com service
+  -- role, que ignora RLS e portanto NUNCA avalia policy nenhuma.
+  select p_organization_id in (select public.user_organization_ids())
+  and case p_record_type
     when 'lead' then exists (select 1 from leads where id = p_record_id and organization_id = p_organization_id)
     when 'contact' then exists (select 1 from contacts where id = p_record_id and organization_id = p_organization_id)
     when 'company' then exists (select 1 from companies where id = p_record_id and organization_id = p_organization_id)
@@ -157,6 +168,11 @@ create table automation_step_runs (
 );
 
 create index automation_step_runs_enrollment_idx on automation_step_runs (enrollment_id, started_at desc);
+-- Índice por organização: a policy de select filtra por `organization_id`, e o
+-- índice acima (que começa por `enrollment_id`) não serve para isso. Esta é a
+-- tabela que mais cresce da fase — uma linha por passo executado de cada
+-- inscrição —, então sem este índice toda leitura sob RLS vira seq scan.
+create index automation_step_runs_organization_idx on automation_step_runs (organization_id, started_at desc);
 
 alter table automation_step_runs enable row level security;
 

@@ -60,6 +60,12 @@ const esperaSchema = z.object({
     // melhor do que aceitar e calcular um horário de retomada absurdo.
     message: 'A janela de horário comercial precisa começar e terminar no mesmo dia (start < end). Expediente que cruza a meia-noite não é suportado.',
   }).optional(),
+  // ATENÇÃO — VALIDADOS, MAS NADA OS IMPLEMENTA AINDA (estado em 2026-09-10,
+  // fim da Fase 9.1). O motor (`automation-enrollments.ts`) ignora os dois:
+  // uma espera nunca "vence por tempo limite" hoje, então `exit` e `goto`
+  // não têm efeito nenhum. A implementação é da FASE 9.4.
+  // A UI da Fase 9.2 NÃO deve oferecer estes campos — um campo que o usuário
+  // preenche e que não faz nada é pior do que campo ausente.
   onTimeout: z.enum(['continue', 'exit', 'goto']).default('continue'),
   timeoutGotoStepId: z.string().optional(),
 })
