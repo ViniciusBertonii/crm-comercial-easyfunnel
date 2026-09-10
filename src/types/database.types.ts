@@ -173,6 +173,7 @@ export type Database = {
       automation_enrollments: {
         Row: {
           automation_id: string
+          claimed_at: string | null
           current_path: Json
           current_step_id: string | null
           depth: number
@@ -194,6 +195,7 @@ export type Database = {
         }
         Insert: {
           automation_id: string
+          claimed_at?: string | null
           current_path?: Json
           current_step_id?: string | null
           depth?: number
@@ -215,6 +217,7 @@ export type Database = {
         }
         Update: {
           automation_id?: string
+          claimed_at?: string | null
           current_path?: Json
           current_step_id?: string | null
           depth?: number
@@ -2134,6 +2137,42 @@ export type Database = {
           p_tag_id: string
         }
         Returns: undefined
+      }
+      automation_claim_enrollments: {
+        Args: {
+          p_lease_seconds?: number
+          p_limit: number
+          p_now?: string
+          p_organization_id?: string
+        }
+        Returns: {
+          automation_id: string
+          claimed_at: string | null
+          current_path: Json
+          current_step_id: string | null
+          depth: number
+          exit_reason: string | null
+          failed_step_id: string | null
+          finished_at: string | null
+          id: string
+          last_error: string | null
+          organization_id: string
+          record_id: string
+          record_type: Database["public"]["Enums"]["custom_field_entity"]
+          resume_at: string | null
+          root_event_id: string
+          started_at: string
+          status: Database["public"]["Enums"]["automation_enrollment_status"]
+          trigger_payload: Json
+          wait_kind: string | null
+          wait_payload: Json
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "automation_enrollments"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       automation_claim_jobs: {
         Args: { p_limit: number; p_organization_id?: string }

@@ -15,6 +15,11 @@ create table automation_enrollments (
   current_step_id text,
   current_path jsonb not null default '[]'::jsonb,
   resume_at timestamptz,
+  -- Lease do tick: quando não é nulo, uma passada do tick pegou esta inscrição
+  -- e está avançando-a. É lease (com expiração) e não um status `running`
+  -- permanente de propósito: um processo que morra no meio deixaria a
+  -- inscrição presa para sempre: assim ela volta sozinha quando o lease vence.
+  claimed_at timestamptz,
   wait_kind text,
   wait_payload jsonb not null default '{}'::jsonb,
   root_event_id uuid not null,

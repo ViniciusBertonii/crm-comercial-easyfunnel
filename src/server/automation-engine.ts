@@ -4,6 +4,7 @@ import type { AutomationActionType, WalkStep } from '@/lib/automation-graph'
 import { walkGraph, type AutomationGraph } from '@/lib/automation-graph'
 import { resolveTeamMemberIdsWithClient } from '@/server/teams'
 import { getLocalDateISO } from '@/lib/dates'
+import { advanceEnrollmentWithClient } from '@/server/automation-enrollments'
 
 type AutomationRow = Database['public']['Tables']['automations']['Row']
 
@@ -480,4 +481,79 @@ export async function processAutomationTickWithClient(
   }
 
   return { processed }
+}
+
+// ---------------------------------------------------------------------------
+// Tick das inscrições (Task 11)
+// ---------------------------------------------------------------------------
+
+const LOTE_PADRAO_DE_INSCRICOES = 100
+
+export type ProcessDueEnrollmentsResult = {
+  processed: number
+  completed: number
+  waiting: number
+  failed: number
+}
+
+/**
+ * Pega um lote de inscrições vencidas e avança cada uma.
+ *
+ * A rota roda como função na Vercel, com teto de duração: o tick processa UM
+ * lote e devolve. Como roda a cada minuto, a fila drena sozinha. Tentar
+ * esvaziar tudo é o que estoura o tempo e deixa inscrição em estado indefinido.
+ *
+ * A seleção é um claim atômico com lease (`automation_claim_enrollments`), não
+ * um `select`: duas invocações sobrepostas do `pg_cron` pegariam a mesma
+ * inscrição e rodariam os mesmos passos duas vezes — e as ações são inserts
+ * puros, sem dedupe (tarefa, negócio e alerta duplicados na tela do cliente).
+ * O lease é devolvido ao fim de cada avanço; a expiração no banco é só a rede
+ * de segurança para um processo que morra no meio.
+ *
+ * `organizationId` opcional segue o padrão de `enqueueDealIdleJobs`: sem ele o
+ * tick é global, que é como o cron de produção roda.
+ */
+export async function processDueEnrollments(
+  supabase: SupabaseClient<Database>,
+  options: { now: string; batchLimit?: number; organizationId?: string },
+): Promise<ProcessDueEnrollmentsResult> {
+  const limite = options.batchLimit ?? LOTE_PADRAO_DE_INSCRICOES
+
+  const { data, error } = await supabase.rpc('automation_claim_enrollments', {
+    p_limit: limite,
+    p_now: options.now,
+    p_organization_id: options.organizationId ?? undefined,
+  })
+  if (error) throw new Error(`Não foi possível reivindicar inscrições vencidas: ${error.message}`)
+
+  const contagem: ProcessDueEnrollmentsResult = { processed: 0, completed: 0, waiting: 0, failed: 0 }
+  for (const inscricao of data ?? []) {
+    try {
+      const r = await advanceEnrollmentWithClient(supabase, inscricao.id, { now: options.now })
+      if (r.status === 'completed') contagem.completed++
+      else if (r.status === 'waiting') contagem.waiting++
+      else if (r.status === 'failed') contagem.failed++
+    } catch (err) {
+      // Uma inscrição que explode não pode derrubar o lote inteiro: as outras
+      // do lote já não seriam processadas e ficariam presas até o lease vencer.
+      // Conta como falha da rodada; a inscrição em si continua no estado que
+      // estava e volta no próximo tick.
+      contagem.failed++
+      console.error(`[processDueEnrollments] falha inesperada ao avançar a inscrição ${inscricao.id}:`, err)
+    } finally {
+      // Devolve o lease SEMPRE — inclusive quando o avanço explodiu. Sem isto,
+      // a inscrição só voltaria a andar quando o lease expirasse.
+      const { error: erroDeLiberacao } = await supabase
+        .from('automation_enrollments')
+        .update({ claimed_at: null })
+        .eq('id', inscricao.id)
+        .eq('organization_id', inscricao.organization_id)
+      if (erroDeLiberacao) {
+        console.error(`[processDueEnrollments] falha ao devolver o lease da inscrição ${inscricao.id} (ela volta quando o lease expirar):`, erroDeLiberacao)
+      }
+    }
+    contagem.processed++
+  }
+
+  return contagem
 }
