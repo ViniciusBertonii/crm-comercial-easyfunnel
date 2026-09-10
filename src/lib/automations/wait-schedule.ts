@@ -98,7 +98,11 @@ export function applyBusinessWindow(
     }
     return instante.toUTC().toISO()!
   }
-  return instante.toUTC().toISO()!
+  // Nunca deveria chegar aqui: o schema em `steps.ts` recusa `start >= end`
+  // na gravação, então uma janela que ainda force 8 saltos sem resolver é
+  // configuração impossível escapando da validação — melhor estourar alto
+  // do que devolver um instante 9 dias à frente em silêncio.
+  throw new Error('Não foi possível resolver a janela de horário comercial — configuração inválida.')
 }
 
 // Calcula a próxima ocorrência de uma espera `recurring`, sempre estritamente

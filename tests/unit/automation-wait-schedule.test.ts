@@ -160,4 +160,13 @@ describe('applyBusinessWindow', () => {
     const r = applyBusinessWindow('2026-09-12T17:00:00.000Z', janela, TZ)
     expect(r).toBe('2026-09-14T12:00:00.000Z')
   })
+
+  it('lança erro em vez de devolver instante fora da janela quando a janela é impossível (cruza a meia-noite)', () => {
+    // O schema em steps.ts recusa start >= end na gravação; este teste cobre
+    // o caso de uma configuração impossível escapar da validação e chegar
+    // aqui mesmo assim — precisa estourar alto, não devolver um instante
+    // dias à frente em silêncio.
+    const janelaImpossivel = { weekdays: [1, 2, 3, 4, 5, 6, 7], start: '22:00', end: '06:00' }
+    expect(() => applyBusinessWindow('2026-09-11T02:00:00.000Z', janelaImpossivel, TZ)).toThrow()
+  })
 })

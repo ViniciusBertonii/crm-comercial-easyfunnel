@@ -58,4 +58,22 @@ describe('validateSteps', () => {
     const r = validateSteps([{ id: 'x1', order: 0, type: 'enviar_foguete', name: 'X', attributes: {} }])
     expect(r.valid).toBe(false)
   })
+
+  it('recusa businessWindow que cruza a meia-noite (start >= end)', () => {
+    const r = validateSteps([{
+      id: 'w1', order: 0, type: 'wait', name: 'Esperar',
+      attributes: { mode: 'duration', value: 1, unit: 'hours' },
+      businessWindow: { weekdays: [1, 2, 3, 4, 5], start: '22:00', end: '06:00' },
+    }])
+    expect(r.valid).toBe(false)
+  })
+
+  it('recusa businessWindow com start igual a end', () => {
+    const r = validateSteps([{
+      id: 'w1', order: 0, type: 'wait', name: 'Esperar',
+      attributes: { mode: 'duration', value: 1, unit: 'hours' },
+      businessWindow: { weekdays: [1, 2, 3, 4, 5], start: '09:00', end: '09:00' },
+    }])
+    expect(r.valid).toBe(false)
+  })
 })

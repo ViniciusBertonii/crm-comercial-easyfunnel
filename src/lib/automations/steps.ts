@@ -53,6 +53,12 @@ const esperaSchema = z.object({
     weekdays: z.array(z.number().int().min(1).max(7)).min(1),
     start: z.string().regex(/^\d{2}:\d{2}$/),
     end: z.string().regex(/^\d{2}:\d{2}$/),
+  }).refine((janela) => janela.start < janela.end, {
+    // Expediente que cruza a meia-noite (ex.: 22:00–06:00) não é caso de uso
+    // deste CRM agora — o algoritmo de `applyBusinessWindow` assume que
+    // `start` e `end` caem no mesmo dia civil. Recusar aqui, na gravação, é
+    // melhor do que aceitar e calcular um horário de retomada absurdo.
+    message: 'A janela de horário comercial precisa começar e terminar no mesmo dia (start < end). Expediente que cruza a meia-noite não é suportado.',
   }).optional(),
   onTimeout: z.enum(['continue', 'exit', 'goto']).default('continue'),
   timeoutGotoStepId: z.string().optional(),
