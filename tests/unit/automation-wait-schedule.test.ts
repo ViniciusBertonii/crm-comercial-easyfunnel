@@ -47,3 +47,89 @@ describe('resolveWaitUntil — data específica', () => {
     expect(r).toEqual({ kind: 'exit' })
   })
 })
+
+describe('resolveWaitUntil — recorrente', () => {
+  it('semanal: próxima segunda às 09:00', () => {
+    // 2026-09-10 é uma quinta-feira
+    const r = resolveWaitUntil(
+      { mode: 'recurring', frequency: 'weekly', weekdays: [1], time: '09:00' },
+      { now: '2026-09-10T12:00:00.000Z', timezone: TZ },
+    )
+    expect(r.kind).toBe('time')
+    if (r.kind === 'time') {
+      const d = new Date(r.resumeAt)
+      expect(d.toISOString().slice(0, 10)).toBe('2026-09-14') // segunda seguinte
+    }
+  })
+
+  it('mensal por dia do mês: dia 15', () => {
+    const r = resolveWaitUntil(
+      { mode: 'recurring', frequency: 'monthly', monthDay: 15, time: '09:00' },
+      { now: '2026-09-20T12:00:00.000Z', timezone: TZ },
+    )
+    expect(r.kind).toBe('time')
+    if (r.kind === 'time') expect(r.resumeAt.slice(0, 10)).toBe('2026-10-15')
+  })
+
+  it('mensal dia 31 cai no último dia de meses curtos', () => {
+    const r = resolveWaitUntil(
+      { mode: 'recurring', frequency: 'monthly', monthDay: 31, time: '09:00' },
+      { now: '2026-02-01T12:00:00.000Z', timezone: TZ },
+    )
+    expect(r.kind).toBe('time')
+    if (r.kind === 'time') expect(r.resumeAt.slice(0, 10)).toBe('2026-02-28')
+  })
+
+  it('mensal por enésima semana: 4ª segunda de setembro/2026', () => {
+    const r = resolveWaitUntil(
+      { mode: 'recurring', frequency: 'monthly', nthWeekday: { nth: '4', weekday: 1 }, time: '09:00' },
+      { now: '2026-09-01T12:00:00.000Z', timezone: TZ },
+    )
+    expect(r.kind).toBe('time')
+    if (r.kind === 'time') expect(r.resumeAt.slice(0, 10)).toBe('2026-09-28')
+  })
+
+  it('mensal "última" segunda funciona em mês com 5 segundas', () => {
+    const r = resolveWaitUntil(
+      { mode: 'recurring', frequency: 'monthly', nthWeekday: { nth: 'last', weekday: 1 }, time: '09:00' },
+      { now: '2026-11-01T12:00:00.000Z', timezone: TZ },
+    )
+    expect(r.kind).toBe('time')
+    if (r.kind === 'time') expect(r.resumeAt.slice(0, 10)).toBe('2026-11-30')
+  })
+
+  it('anual: vira o ano quando a data já passou', () => {
+    const r = resolveWaitUntil(
+      { mode: 'recurring', frequency: 'yearly', month: 1, monthDay: 10, time: '09:00' },
+      { now: '2026-09-10T12:00:00.000Z', timezone: TZ },
+    )
+    expect(r.kind).toBe('time')
+    if (r.kind === 'time') expect(r.resumeAt.slice(0, 10)).toBe('2027-01-10')
+  })
+})
+
+describe('resolveWaitUntil — agendamento', () => {
+  it('30 minutos antes do compromisso', () => {
+    const r = resolveWaitUntil(
+      { mode: 'appointment', offsetDirection: 'before', offsetValue: 30, offsetUnit: 'minutes' },
+      { now: '2026-09-10T12:00:00.000Z', timezone: TZ, appointmentStartsAt: '2026-09-11T14:00:00.000Z' },
+    )
+    expect(r).toEqual({ kind: 'time', resumeAt: '2026-09-11T13:30:00.000Z' })
+  })
+
+  it('segue em frente se o instante calculado já passou', () => {
+    const r = resolveWaitUntil(
+      { mode: 'appointment', offsetDirection: 'before', offsetValue: 1, offsetUnit: 'days' },
+      { now: '2026-09-10T12:00:00.000Z', timezone: TZ, appointmentStartsAt: '2026-09-10T14:00:00.000Z' },
+    )
+    expect(r).toEqual({ kind: 'continue' })
+  })
+
+  it('sai quando não há compromisso no contexto', () => {
+    const r = resolveWaitUntil(
+      { mode: 'appointment', offsetDirection: 'at', offsetValue: 0, offsetUnit: 'minutes' },
+      { now: '2026-09-10T12:00:00.000Z', timezone: TZ, appointmentStartsAt: null },
+    )
+    expect(r).toEqual({ kind: 'exit' })
+  })
+})
