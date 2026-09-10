@@ -217,6 +217,33 @@ processo de sempre, ver "Aplicando migrations novas ao projeto na nuvem") é pr�
 rodar `npm run migrate:steps:prod` — sem `steps`/`automation_enrollments` no schema, o script não
 tem onde escrever.
 
+#### Ordem OBRIGATÓRIA de deploy da Fase 9.1 (não há backup — o plano é o Free)
+
+A ordem não é preferência: inverter os passos 1 e 3 derruba as automações em produção. O código
+novo grava a coluna `steps` em todo salvamento; num banco que ainda não tem a coluna, TODO
+salvamento de automação falha com `column "steps" does not exist`.
+
+1. **Aplicar as 3 migrations na nuvem, nesta ordem:**
+   `20260911090000_automations_steps_e_calendar_status.sql` →
+   `20260911091000_automation_enrollments.sql` →
+   `20260911092000_automation_claim_enrollments.sql`
+   (processo de sempre, ver "Aplicando migrations novas ao projeto na nuvem").
+2. **Conferir que `graph_legacy` ficou preenchido em TODAS as linhas** antes de seguir — é o
+   único backup do formato antigo:
+   `select count(*) from automations where graph_legacy is null;` tem que devolver `0`.
+   Se não devolver, PARE: o backfill da migration não alcançou alguma linha.
+3. **Só então o deploy do código.** Nunca antes do passo 1.
+4. **Ensaio do conversor** (sem `CONFIRMO_PRODUCAO`, que é o modo que só imprime o que faria):
+   confere automação por automação antes de qualquer escrita.
+5. **`npm run migrate:steps:prod`** (exige `CONFIRMO_PRODUCAO=1`), que converte as automações
+   antigas — idempotente, só toca quem ainda tem `steps is null`.
+
+**Ensaio já feito contra os grafos reais de produção (2026-09-10):** as **3 automações reais
+convertem com todas as ações preservadas**. As 2 chamadas "teste" (só gatilho, sem nenhuma ação)
+resultam em lista vazia e são **RECUSADAS** pelo script — comportamento correto e esperado, não
+falha: numa operação sem volta, gravar uma automação vazia é pior do que recusá-la. **Nenhuma
+automação de produção é rejeitada por estrutura** (aninhamento, saída múltipla etc.).
+
 ## Deploy
 
 ### Automações: agendamento do cron (`pg_cron` + `pg_net`)
