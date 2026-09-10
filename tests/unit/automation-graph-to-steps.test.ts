@@ -117,6 +117,33 @@ describe('graphToSteps', () => {
     expect(r.ok).toBe(false)
   })
 
+  it('converte gatilho com duas saídas (ações em paralelo) sem perder nenhuma — achado real na Task 8', () => {
+    // validateAutomationGraph não restringe a cardinalidade de saída do
+    // gatilho (só limita ação a 1 saída) — um gatilho disparando duas ações
+    // em paralelo é grafo legado válido e existe de verdade (seed de
+    // demonstração: "Lead novo → tarefa de contato + alerta"). A versão
+    // anterior do conversor convertia só a primeira aresta e descartava a
+    // segunda em silêncio (ok:true com 1 passo em vez de 2).
+    const grafo: AutomationGraph = {
+      nodes: [
+        no('t', 'trigger'),
+        no('a1', 'action', { actionType: 'create_task', params: {} }),
+        no('a2', 'action', { actionType: 'create_alert', params: {} }),
+      ],
+      edges: [
+        { id: 'e1', source: 't', target: 'a1' },
+        { id: 'e2', source: 't', target: 'a2' },
+      ],
+    }
+    const r = graphToSteps(grafo)
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.steps).toHaveLength(2)
+      expect(r.steps.map((s) => s.id)).toEqual(['a1', 'a2'])
+      expect(r.steps.map((s) => s.order)).toEqual([0, 1])
+    }
+  })
+
   it('recusa em vez de devolver ok:true quando 5+ condições em série ultrapassam MAX_NESTING_DEPTH', () => {
     // validateAutomationGraph (grafo antigo) não impõe limite de profundidade,
     // e condições em série é topologia plausível numa automação legada real:

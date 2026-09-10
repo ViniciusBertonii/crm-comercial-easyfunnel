@@ -59,10 +59,9 @@ function converterAPartirDoGatilho(
   // é abortada em vez de continuar silenciosamente.
   const visitados = new Set<string>()
 
-  function seguir(deId: string, handle?: 'true' | 'false'): Resultado {
-    const saida = graph.edges.find((e) => e.source === deId && (handle === undefined || e.sourceHandle === handle))
+  function seguirDesde(atualIdInicial: string | undefined): Resultado {
     const lista: AutomationStepList = []
-    let atualId = saida?.target
+    let atualId = atualIdInicial
 
     while (atualId) {
       if (visitados.has(atualId)) {
@@ -91,7 +90,31 @@ function converterAPartirDoGatilho(
     return { ok: true, steps: lista }
   }
 
-  return seguir(gatilhoId)
+  function seguir(deId: string, handle?: 'true' | 'false'): Resultado {
+    const saida = graph.edges.find((e) => e.source === deId && (handle === undefined || e.sourceHandle === handle))
+    return seguirDesde(saida?.target)
+  }
+
+  // O gatilho, ao contrário de ação (validateAutomationGraph limita a 1 saída)
+  // e condição (exige exatamente 1 saída "Sim" e 1 "Não"), não tem restrição
+  // de cardinalidade de saída — um gatilho com 2+ arestas (ações disparadas
+  // em paralelo pelo mesmo evento) é um grafo legado válido e existe de
+  // verdade (ver automações de seed). A lista de passos não tem conceito de
+  // execução paralela, então cada ramo é convertido em sequência, na ordem em
+  // que as arestas aparecem no grafo: nenhuma ação é perdida, só deixa de ser
+  // simultânea (todas continuam sendo executadas, uma depois da outra).
+  // Achado durante a Task 8 (script de migração): a versão anterior usava
+  // `.find()` e convertia só a primeira aresta do gatilho, descartando as
+  // demais em silêncio — sem erro, sem `ok: false` — porque a lista
+  // resultante (truncada) ainda passava no `validateSteps`.
+  const saidasDoGatilho = graph.edges.filter((e) => e.source === gatilhoId)
+  const passos: AutomationStepList = []
+  for (const saida of saidasDoGatilho) {
+    const resultado = seguirDesde(saida.target)
+    if (!resultado.ok) return resultado
+    for (const passo of resultado.steps) passos.push({ ...passo, order: passos.length })
+  }
+  return { ok: true, steps: passos }
 }
 
 function converterNo(
