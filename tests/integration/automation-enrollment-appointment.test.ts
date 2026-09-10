@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createEnrollmentWithClient, advanceEnrollmentWithClient } from '@/server/automation-enrollments'
+import { advanceEnrollmentWithClient } from '@/server/automation-enrollments'
 import { criarCenarioDeAutomacao } from '../helpers/automation-scenario'
 import { adminClient } from '../helpers/supabase'
 
@@ -31,19 +31,28 @@ describe('espera no modo appointment (compromisso real do banco)', () => {
     cenario = await criarCenarioDeAutomacao()
   })
 
-  // Datas em 2027 e `resume_at` no futuro pelo mesmo motivo de
+  // Datas em 2027 e `resume_at` no futuro (gravado JÁ na criação, numa única
+  // operação, para não deixar janela) pelo mesmo motivo de
   // `automation-tick-enrollments.test.ts`: `automations-tick-route.test.ts`
   // roda em paralelo e dispara um tick GLOBAL no relógio real, que
   // reivindicaria as inscrições daqui no meio das asserções.
   async function inscrever(automationId: string, dealId: string): Promise<string> {
-    const { enrollmentId } = await createEnrollmentWithClient(motor, {
-      organizationId: cenario.organizationId, automationId, recordType: 'deal', recordId: dealId,
-      rootEventId: crypto.randomUUID(), depth: 0, triggerPayload: {},
-    })
-    const { error } = await motor
-      .from('automation_enrollments').update({ resume_at: AGORA }).eq('id', enrollmentId!)
+    const { data, error } = await motor
+      .from('automation_enrollments')
+      .insert({
+        organization_id: cenario.organizationId,
+        automation_id: automationId,
+        record_type: 'deal',
+        record_id: dealId,
+        root_event_id: crypto.randomUUID(),
+        depth: 0,
+        status: 'active',
+        resume_at: AGORA,
+      })
+      .select('id')
+      .single()
     if (error) throw error
-    return enrollmentId!
+    return data.id
   }
 
   async function criarCompromisso(dealId: string, dueDate: string, dueTime: string) {

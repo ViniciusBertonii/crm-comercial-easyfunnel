@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { createEnrollmentWithClient, processDueEnrollments } from '@/server/automation-enrollments'
+import { processDueEnrollments } from '@/server/automation-enrollments'
 import { criarCenarioDeAutomacao } from '../helpers/automation-scenario'
 import { adminClient } from '../helpers/supabase'
 
@@ -19,7 +19,9 @@ const motor = adminClient()
 // linhas daqui — e aí `processed`, `claimed_at` e `status` viram loteria.
 // Era o flake de 1 em 6 rodadas registrado na revisão da fase.
 //
-// Por isso `inscrever()` empurra `resume_at` para este instante: para
+// Por isso `inscrever()` cria a inscrição JÁ com `resume_at` neste instante,
+// numa única operação (criar e depois empurrar `resume_at` deixaria a janela
+// aberta por alguns milissegundos, em vez de fechá-la): para
 // qualquer tick que use o relógio real a inscrição ainda não venceu; só as
 // chamadas daqui, que passam este mesmo `now`, a enxergam vencida.
 const RELOGIO = '2027-06-01T12:00:00.000Z'
@@ -28,14 +30,22 @@ const emMinutos = (minutos: number) => new Date(Date.parse(RELOGIO) + minutos * 
 async function inscrever(
   cenario: Awaited<ReturnType<typeof criarCenarioDeAutomacao>>, automationId: string, dealId: string,
 ): Promise<string> {
-  const { enrollmentId } = await createEnrollmentWithClient(cenario.supabase, {
-    organizationId: cenario.organizationId, automationId, recordType: 'deal', recordId: dealId,
-    rootEventId: crypto.randomUUID(), depth: 0, triggerPayload: {},
-  })
-  const { error } = await motor
-    .from('automation_enrollments').update({ resume_at: RELOGIO }).eq('id', enrollmentId!)
+  const { data, error } = await motor
+    .from('automation_enrollments')
+    .insert({
+      organization_id: cenario.organizationId,
+      automation_id: automationId,
+      record_type: 'deal',
+      record_id: dealId,
+      root_event_id: crypto.randomUUID(),
+      depth: 0,
+      status: 'active',
+      resume_at: RELOGIO,
+    })
+    .select('id')
+    .single()
   if (error) throw error
-  return enrollmentId!
+  return data.id
 }
 
 describe('processDueEnrollments', () => {
