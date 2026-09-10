@@ -284,7 +284,7 @@ export async function advanceEnrollmentWithClient(
   // `appointment`) só são lidos se algum passo precisar deles.
   let registro: Record<string, unknown> | null | undefined
   const carregarRegistro = async () => {
-    if (registro === undefined) registro = await loadAutomationRecord(supabase, inscricao.record_type, inscricao.record_id)
+    if (registro === undefined) registro = await loadAutomationRecord(supabase, inscricao.organization_id, inscricao.record_type, inscricao.record_id)
     return registro
   }
   let agendamento: string | null | undefined

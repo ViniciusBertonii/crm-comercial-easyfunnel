@@ -2386,6 +2386,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      automation_record_in_organization: {
+        Args: {
+          p_organization_id: string
+          p_record_id: string
+          p_record_type: Database["public"]["Enums"]["custom_field_entity"]
+        }
+        Returns: boolean
+      }
       automation_remove_tag: {
         Args: {
           p_automation_id: string

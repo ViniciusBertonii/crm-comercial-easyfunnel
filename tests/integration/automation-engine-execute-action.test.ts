@@ -16,14 +16,14 @@ describe('loadAutomationRecord', () => {
     }).select().single()
     await client.from('custom_field_values').insert({ organization_id: orgId, definition_id: def!.id, record_id: lead!.id, value: 9000 })
 
-    const record = await loadAutomationRecord(admin as never, 'lead', lead!.id)
+    const record = await loadAutomationRecord(admin as never, orgId, 'lead', lead!.id)
     expect(record!['record.name']).toBe('L')
     expect(record!['record.source']).toBe('site')
     expect(record![`custom:${def!.id}`]).toBe(9000)
   })
 
   it('devolve null quando o registro não existe', async () => {
-    const record = await loadAutomationRecord(admin as never, 'lead', crypto.randomUUID())
+    const record = await loadAutomationRecord(admin as never, crypto.randomUUID(), 'lead', crypto.randomUUID())
     expect(record).toBeNull()
   })
 
@@ -37,7 +37,7 @@ describe('loadAutomationRecord', () => {
     const { data: tagQuente } = await client.from('tags').insert({ organization_id: orgId, name: 'Quente' }).select().single()
     await client.from('lead_tags').insert([{ lead_id: lead!.id, tag_id: tagVip!.id }, { lead_id: lead!.id, tag_id: tagQuente!.id }])
 
-    const record = await loadAutomationRecord(admin as never, 'lead', lead!.id)
+    const record = await loadAutomationRecord(admin as never, orgId, 'lead', lead!.id)
     expect(record!['record.tags']).toEqual(expect.arrayContaining(['VIP', 'Quente']))
     expect((record!['record.tags'] as string[])).toHaveLength(2)
   })
@@ -49,7 +49,7 @@ describe('loadAutomationRecord', () => {
     const orgId = (org as { id: string }).id
     const { data: lead } = await client.from('leads').insert({ organization_id: orgId, name: 'Sem tag' }).select().single()
 
-    const record = await loadAutomationRecord(admin as never, 'lead', lead!.id)
+    const record = await loadAutomationRecord(admin as never, orgId, 'lead', lead!.id)
     expect(record!['record.tags']).toEqual([])
   })
 })

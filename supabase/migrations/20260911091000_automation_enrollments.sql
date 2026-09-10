@@ -62,14 +62,63 @@ create unique index automation_enrollments_ativo_unico_idx
   on automation_enrollments (automation_id, record_id)
   where status in ('active', 'waiting');
 
+-- Versão booleana de `assert_automation_record_ownership` (que levanta
+-- exceção e por isso não serve dentro de uma policy). `security definer` de
+-- propósito: a pergunta é "este registro é DESTA organização?", que não pode
+-- depender das regras de visibilidade por papel — um vendedor que não
+-- enxerga o negócio de um colega mesmo assim está inscrevendo um registro
+-- legítimo da própria organização.
+--
+-- Não é um oráculo sobre a outra organização: as policies só a chamam com
+-- `p_organization_id` já restrito às organizações do próprio usuário, então a
+-- resposta é sempre sobre algo que ele já pode ver.
+create function public.automation_record_in_organization(
+  p_record_type custom_field_entity, p_record_id uuid, p_organization_id uuid
+) returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case p_record_type
+    when 'lead' then exists (select 1 from leads where id = p_record_id and organization_id = p_organization_id)
+    when 'contact' then exists (select 1 from contacts where id = p_record_id and organization_id = p_organization_id)
+    when 'company' then exists (select 1 from companies where id = p_record_id and organization_id = p_organization_id)
+    when 'deal' then exists (select 1 from deals where id = p_record_id and organization_id = p_organization_id)
+  end;
+$$;
+
 alter table automation_enrollments enable row level security;
 
 create policy "automation_enrollments_select_org" on automation_enrollments
   for select using (organization_id in (select public.user_organization_ids()));
+-- Conferir só `organization_id` não basta: `automation_id` e `record_id`
+-- carregam a outra ponta do vínculo. Sem as duas linhas abaixo, um usuário da
+-- organização A insere, por chamada direta à API, uma inscrição da A
+-- apontando para automação ou registro da B — o motor recusa (checagens de
+-- `advanceEnrollmentWithClient`), mas a linha atravessadora existe no banco.
+-- `record_id` é polimórfico, sem FK que o barre, então a checagem é a função
+-- acima.
 create policy "automation_enrollments_insert_org" on automation_enrollments
-  for insert with check (organization_id in (select public.user_organization_ids()));
+  for insert with check (
+    organization_id in (select public.user_organization_ids())
+    and exists (
+      select 1 from automations a where a.id = automation_id and a.organization_id = automation_enrollments.organization_id
+    )
+    and public.automation_record_in_organization(record_type, record_id, organization_id)
+  );
+-- O `with check` do update é a mesma barreira: sem ele, a linha nasce
+-- legítima e depois é apontada para a automação ou o registro da outra
+-- organização.
 create policy "automation_enrollments_update_org" on automation_enrollments
-  for update using (organization_id in (select public.user_organization_ids()));
+  for update using (organization_id in (select public.user_organization_ids()))
+  with check (
+    organization_id in (select public.user_organization_ids())
+    and exists (
+      select 1 from automations a where a.id = automation_id and a.organization_id = automation_enrollments.organization_id
+    )
+    and public.automation_record_in_organization(record_type, record_id, organization_id)
+  );
 create policy "automation_enrollments_delete_org" on automation_enrollments
   for delete using (organization_id in (select public.user_organization_ids()));
 
@@ -99,9 +148,27 @@ alter table automation_step_runs enable row level security;
 
 create policy "automation_step_runs_select_org" on automation_step_runs
   for select using (organization_id in (select public.user_organization_ids()));
+-- `enrollment_id` amarrado à organização da própria linha. Sem isto, um
+-- usuário da organização A insere, por chamada direta à API, uma linha de
+-- histórico com `organization_id = A` apontando para uma inscrição da B —
+-- escrevendo no histórico de execução de outra organização, que é
+-- exatamente o que esta tabela existe para contar com fidelidade.
 create policy "automation_step_runs_insert_org" on automation_step_runs
-  for insert with check (organization_id in (select public.user_organization_ids()));
+  for insert with check (
+    organization_id in (select public.user_organization_ids())
+    and exists (
+      select 1 from automation_enrollments e
+      where e.id = enrollment_id and e.organization_id = automation_step_runs.organization_id
+    )
+  );
 create policy "automation_step_runs_update_org" on automation_step_runs
-  for update using (organization_id in (select public.user_organization_ids()));
+  for update using (organization_id in (select public.user_organization_ids()))
+  with check (
+    organization_id in (select public.user_organization_ids())
+    and exists (
+      select 1 from automation_enrollments e
+      where e.id = enrollment_id and e.organization_id = automation_step_runs.organization_id
+    )
+  );
 create policy "automation_step_runs_delete_org" on automation_step_runs
   for delete using (organization_id in (select public.user_organization_ids()));
