@@ -85,14 +85,41 @@ function converterAPartirDoGatilho(
       lista.push(convertido.step)
 
       if (no.type === 'condition') break // if/else consome os dois ramos dentro de converterNo
-      atualId = graph.edges.find((e) => e.source === no.id)?.target
+
+      // `walkGraph` (motor da Fase 6, `automation-graph.ts`) segue TODAS as
+      // saídas de uma ação via `.filter()` — mesmo que `validateAutomationGraph`
+      // proíba isso em código de aplicação (RPC de escrita), nada impede um
+      // dado que já esteja no banco de ter mais de uma (seed, dado antigo
+      // anterior à validação, edição direta). `.find()` aqui pegaria só a
+      // primeira e descartaria as demais em silêncio, com `ok: true` — uma
+      // automação que hoje roda N ações migraria rodando 1, sem log e sem
+      // volta. Recusar é sempre melhor que converter parcialmente.
+      const proximasSaidas = graph.edges.filter((e) => e.source === no.id)
+      if (proximasSaidas.length > 1) {
+        return {
+          ok: false,
+          reason: `Grafo corrompido: nó de ação "${no.id}" tem mais de uma saída (não suportado pela conversão linear).`,
+        }
+      }
+      atualId = proximasSaidas[0]?.target
     }
     return { ok: true, steps: lista }
   }
 
-  function seguir(deId: string, handle?: 'true' | 'false'): Resultado {
-    const saida = graph.edges.find((e) => e.source === deId && (handle === undefined || e.sourceHandle === handle))
-    return seguirDesde(saida?.target)
+  function seguir(deId: string, handle: 'true' | 'false'): Resultado {
+    // Mesmo raciocínio da ação acima: `walkGraph` segue todas as arestas
+    // "Sim"/"Não" via `.filter()`, então um nó de condição com 2+ saídas do
+    // mesmo lado (dado corrompido, ou legado anterior à validação atual) roda
+    // todas elas hoje. `.find()` pegaria só a primeira em silêncio.
+    const saidas = graph.edges.filter((e) => e.source === deId && e.sourceHandle === handle)
+    if (saidas.length > 1) {
+      const rotulo = handle === 'true' ? 'Sim' : 'Não'
+      return {
+        ok: false,
+        reason: `Grafo corrompido: nó de condição "${deId}" tem mais de uma saída "${rotulo}".`,
+      }
+    }
+    return seguirDesde(saidas[0]?.target)
   }
 
   // O gatilho, ao contrário de ação (validateAutomationGraph limita a 1 saída)
@@ -120,7 +147,7 @@ function converterAPartirDoGatilho(
 function converterNo(
   no: Extract<AutomationNode, { type: 'condition' | 'action' }>,
   ordem: number,
-  seguir: (deId: string, handle?: 'true' | 'false') => Resultado,
+  seguir: (deId: string, handle: 'true' | 'false') => Resultado,
 ): { ok: true; step: AutomationStep } | { ok: false; reason: string } {
   if (no.type === 'condition') {
     const ramoSim = seguir(no.id, 'true')

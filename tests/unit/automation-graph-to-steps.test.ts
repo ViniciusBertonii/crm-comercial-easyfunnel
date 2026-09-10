@@ -144,6 +144,55 @@ describe('graphToSteps', () => {
     }
   })
 
+  it('recusa em vez de truncar quando um nó de ação tem mais de uma saída — fix round 1', () => {
+    // validateAutomationGraph proíbe isso em código de aplicação, mas o dado
+    // já gravado no banco não passa por essa checagem de novo (seed insere
+    // direto; não há constraint no banco) — e `walkGraph` (motor da Fase 6)
+    // segue TODAS as saídas de uma ação via `.filter()`, então um grafo assim
+    // roda as duas hoje. A versão anterior do conversor usava `.find()` e
+    // convertia só a primeira, silenciosamente.
+    const grafo: AutomationGraph = {
+      nodes: [
+        no('t', 'trigger'),
+        no('a1', 'action', { actionType: 'add_tag', params: {} }),
+        no('a2', 'action', { actionType: 'remove_tag', params: {} }),
+        no('a3', 'action', { actionType: 'log_activity', params: {} }),
+      ],
+      edges: [
+        { id: 'e1', source: 't', target: 'a1' },
+        { id: 'e2', source: 'a1', target: 'a2' },
+        { id: 'e3', source: 'a1', target: 'a3' },
+      ],
+    }
+    const r = graphToSteps(grafo)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.reason).toMatch(/mais de uma saída/)
+  })
+
+  it('recusa em vez de truncar quando um nó de condição tem duas saídas "Sim" — fix round 1', () => {
+    // Mesmo raciocínio: `walkGraph` segue todas as arestas "Sim" via
+    // `.filter()`. `validateAutomationGraph` rejeitaria este grafo na escrita
+    // via RPC, mas o script de migração lê o que já está no banco.
+    const grafo: AutomationGraph = {
+      nodes: [
+        no('t', 'trigger'),
+        no('c1', 'condition', { field: 'record.value', operator: 'gt', value: 1 }),
+        no('a1', 'action', { actionType: 'add_tag', params: {} }),
+        no('a2', 'action', { actionType: 'remove_tag', params: {} }),
+        no('a3', 'action', { actionType: 'log_activity', params: {} }),
+      ],
+      edges: [
+        { id: 'e1', source: 't', target: 'c1' },
+        { id: 'e2', source: 'c1', target: 'a1', sourceHandle: 'true' },
+        { id: 'e3', source: 'c1', target: 'a2', sourceHandle: 'true' },
+        { id: 'e4', source: 'c1', target: 'a3', sourceHandle: 'false' },
+      ],
+    }
+    const r = graphToSteps(grafo)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.reason).toMatch(/mais de uma saída "Sim"/)
+  })
+
   it('recusa em vez de devolver ok:true quando 5+ condições em série ultrapassam MAX_NESTING_DEPTH', () => {
     // validateAutomationGraph (grafo antigo) não impõe limite de profundidade,
     // e condições em série é topologia plausível numa automação legada real:
