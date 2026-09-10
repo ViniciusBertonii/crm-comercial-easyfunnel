@@ -21,6 +21,17 @@ export function resolveWaitUntil(attributes: Record<string, unknown>, options: W
   const agora = DateTime.fromISO(options.now, { zone: options.timezone })
   if (!agora.isValid) throw new Error(`"now" inválido: ${options.now}`)
 
+  const resultado = resolverPorModo(attributes, options, agora)
+
+  // Ponto único de saída: a janela de horário comercial se aplica a qualquer
+  // um dos 4 modos, então é empurrada aqui em vez de duplicada em cada `case`.
+  if (resultado.kind !== 'time') return resultado
+  const janela = (attributes as { businessWindow?: { weekdays: number[]; start: string; end: string } }).businessWindow
+  if (!janela) return resultado
+  return { kind: 'time', resumeAt: applyBusinessWindow(resultado.resumeAt, janela, options.timezone) }
+}
+
+function resolverPorModo(attributes: Record<string, unknown>, options: WaitOptions, agora: DateTime): WaitResolution {
   switch (attributes.mode) {
     case 'duration': {
       const valor = Number(attributes.value)
@@ -55,6 +66,39 @@ export function resolveWaitUntil(attributes: Record<string, unknown>, options: W
     default:
       throw new Error(`Modo de espera não suportado nesta fase: ${String(attributes.mode)}`)
   }
+}
+
+// Empurra `resumeAtIso` para dentro da janela comercial (dias da semana e
+// horário `start`–`end`, no fuso informado). Madrugada empurra para a
+// abertura do mesmo dia; depois do expediente ou fora dos dias permitidos
+// empurra para a abertura do próximo dia útil.
+export function applyBusinessWindow(
+  resumeAtIso: string,
+  window: { weekdays: number[]; start: string; end: string },
+  timezone: string,
+): string {
+  const [horaInicio, minutoInicio] = window.start.split(':').map(Number)
+  const [horaFim, minutoFim] = window.end.split(':').map(Number)
+  let instante = DateTime.fromISO(resumeAtIso, { zone: timezone })
+
+  // No máximo 8 saltos: cobre o pior caso (cair num fim de semana longo) sem
+  // risco de laço infinito por configuração absurda.
+  for (let tentativa = 0; tentativa < 8; tentativa++) {
+    const abertura = instante.set({ hour: horaInicio, minute: minutoInicio, second: 0, millisecond: 0 })
+    const fechamento = instante.set({ hour: horaFim, minute: minutoFim, second: 0, millisecond: 0 })
+
+    if (!window.weekdays.includes(instante.weekday)) {
+      instante = instante.plus({ days: 1 }).set({ hour: horaInicio, minute: minutoInicio, second: 0, millisecond: 0 })
+      continue
+    }
+    if (instante < abertura) return abertura.toUTC().toISO()!
+    if (instante > fechamento) {
+      instante = instante.plus({ days: 1 }).set({ hour: horaInicio, minute: minutoInicio, second: 0, millisecond: 0 })
+      continue
+    }
+    return instante.toUTC().toISO()!
+  }
+  return instante.toUTC().toISO()!
 }
 
 // Calcula a próxima ocorrência de uma espera `recurring`, sempre estritamente

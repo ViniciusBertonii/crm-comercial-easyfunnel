@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { resolveWaitUntil } from '@/lib/automations/wait-schedule'
+import { resolveWaitUntil, applyBusinessWindow } from '@/lib/automations/wait-schedule'
 
 const TZ = 'America/Sao_Paulo'
 
@@ -131,5 +131,33 @@ describe('resolveWaitUntil — agendamento', () => {
       { now: '2026-09-10T12:00:00.000Z', timezone: TZ, appointmentStartsAt: null },
     )
     expect(r).toEqual({ kind: 'exit' })
+  })
+})
+
+describe('applyBusinessWindow', () => {
+  const janela = { weekdays: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }
+
+  it('mantém instante que já cai dentro da janela', () => {
+    // 2026-09-10 é quinta; 14:00 em São Paulo = 17:00Z
+    const r = applyBusinessWindow('2026-09-10T17:00:00.000Z', janela, TZ)
+    expect(r).toBe('2026-09-10T17:00:00.000Z')
+  })
+
+  it('empurra madrugada para as 09:00 do mesmo dia útil', () => {
+    // 03:00 em São Paulo = 06:00Z; 09:00 local = 12:00Z
+    const r = applyBusinessWindow('2026-09-10T06:00:00.000Z', janela, TZ)
+    expect(r).toBe('2026-09-10T12:00:00.000Z')
+  })
+
+  it('empurra depois do expediente para as 09:00 do próximo dia útil', () => {
+    // 20:00 local quinta = 23:00Z → sexta 09:00 local = 12:00Z
+    const r = applyBusinessWindow('2026-09-10T23:00:00.000Z', janela, TZ)
+    expect(r).toBe('2026-09-11T12:00:00.000Z')
+  })
+
+  it('empurra sábado para segunda de manhã', () => {
+    // sábado 2026-09-12 14:00 local = 17:00Z → segunda 14 09:00 local = 12:00Z
+    const r = applyBusinessWindow('2026-09-12T17:00:00.000Z', janela, TZ)
+    expect(r).toBe('2026-09-14T12:00:00.000Z')
   })
 })
