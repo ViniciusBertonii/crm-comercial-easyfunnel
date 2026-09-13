@@ -19,6 +19,8 @@ function renderColumn(over: Partial<React.ComponentProps<typeof DealDrawerConver
       contact={{ id: 'c1', name: 'Iara Souza' }}
       conversations={conversations}
       timelineMessages={[]}
+      activityLog={[]}
+      notes={[]}
       {...over}
     />,
   )
@@ -59,5 +61,25 @@ describe('DealDrawerConversation', () => {
     renderColumn({ contact: null })
     expect(screen.getByText(/Adicione um contato ao negócio para conversar/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Iniciar conversa/ })).not.toBeInTheDocument()
+  })
+
+  it('mostra atividade e nota reais na aba Histórico, não só mensagens', async () => {
+    renderColumn({
+      activityLog: [{ id: 'a1', event_type: 'created', payload: {}, created_at: '2026-09-01T10:00:00.000Z' }],
+      notes: [{ id: 'n1', content: 'Cliente pediu desconto', author_name: 'Marcos', pinned: false, created_at: '2026-09-02T10:00:00.000Z' }],
+    })
+    await userEvent.click(screen.getByRole('tab', { name: /Histórico/ }))
+    expect(screen.getByText('Registro criado')).toBeInTheDocument()
+    expect(screen.getByText('Cliente pediu desconto')).toBeInTheDocument()
+  })
+
+  it('não mostra formulário de nova nota nem botões de fixar/excluir no Histórico deste painel', async () => {
+    renderColumn({
+      notes: [{ id: 'n1', content: 'Cliente pediu desconto', author_name: 'Marcos', pinned: false, created_at: '2026-09-02T10:00:00.000Z' }],
+    })
+    await userEvent.click(screen.getByRole('tab', { name: /Histórico/ }))
+    expect(screen.queryByLabelText('Nova nota')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Fixar nota/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Excluir nota/ })).not.toBeInTheDocument()
   })
 })

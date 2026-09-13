@@ -31,7 +31,7 @@ const NUMBER = 'font-mono tabular-nums'
  * etapa — no quadro, o arrasto é gesto de ponteiro (ver comentário em `board.tsx`).
  */
 export function DealDrawer({
-  detail, stages, lossReasons, now, onClose, onMoveDeal, conversations = [],
+  detail, stages, lossReasons, now, onClose, onMoveDeal, conversations,
 }: {
   detail: DealDetail
   stages: RulerStage[]
@@ -39,9 +39,7 @@ export function DealDrawer({
   now: Date
   onClose: () => void
   onMoveDeal: (dealId: string, stageId: string, lossReasonId?: string) => Promise<MoveResult>
-  // Opcional (padrão []) para não quebrar quem já montava `DealDrawer` antes desta task
-  // (tests/pipeline-deal-drawer.test.tsx não passa esta prop).
-  conversations?: DealConversation[]
+  conversations: DealConversation[]
 }) {
   const [error, setError] = useState('')
   const [moving, setMoving] = useState(false)
@@ -182,6 +180,8 @@ export function DealDrawer({
                 contact={deal.contact}
                 conversations={conversations}
                 timelineMessages={detail.timelineMessages}
+                activityLog={detail.activityLog as never}
+                notes={detail.notes}
               />
             </div>
           </div>

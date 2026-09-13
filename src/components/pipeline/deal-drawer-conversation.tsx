@@ -6,6 +6,7 @@ import { ConversationThread } from '@/components/conversations/conversation-thre
 import { Timeline } from '@/components/timeline/timeline'
 import { createConversation } from '@/server/conversations.actions'
 import { CHANNEL_LABELS, CHANNEL_ICONS, type ConversationChannel } from '@/lib/conversations'
+import type { ActivityLogItem } from '@/lib/activity-log'
 import type { ConversationRow } from '@/server/conversations'
 import type { DealConversation } from '@/server/deal-conversations'
 import type { DealDetail } from '@/server/deal-detail'
@@ -21,12 +22,18 @@ type Tab = ChannelTab | HistoryTab
  * aba por canal extra que já tenha conversa, mais Histórico.
  */
 export function DealDrawerConversation({
-  organizationId, contact, conversations, timelineMessages,
+  organizationId, contact, conversations, timelineMessages, activityLog, notes,
 }: {
   organizationId: string
   contact: { id: string; name: string } | null
   conversations: DealConversation[]
   timelineMessages: DealDetail['timelineMessages']
+  // `DealDetail['activityLog']` chega tipado como `unknown[]` (Task 8 não fixou o shape ali) —
+  // mas em runtime é sempre o formato de `ActivityLogItem`, o mesmo que
+  // `deal-detail-client.tsx` já assume ao passar para este mesmo `Timeline`. `notes`, por sua
+  // vez, já é totalmente tipado em `DealDetail`, então usa o tipo de lá direto.
+  activityLog: ActivityLogItem[]
+  notes: DealDetail['notes']
 }) {
   const byChannel = new Map(conversations.map((c) => [c.channel, c]))
 
@@ -114,21 +121,14 @@ export function DealDrawerConversation({
 
       <div role="tabpanel" className="min-h-0 flex-1">
         {active.kind === 'history' ? (
-          // A interface pedida pelo brief (`timelineMessages` só) não bate com `Timeline`: o
-          // componente real (src/components/timeline/timeline.tsx) exige `activityLog`, `notes`
-          // e os três manipuladores de nota como props obrigatórias, não opcionais — só
-          // `messages` tem valor padrão. Editar notas não faz parte desta task (a coluna
-          // esquerda do painel, `DealDrawerData`, não expõe notas nem log de atividade aqui),
-          // então esta aba mostra só as mensagens, com as demais listas vazias e os
-          // manipuladores como no-op.
-          <Timeline
-            activityLog={[]}
-            notes={[]}
-            messages={timelineMessages}
-            onAddNote={async () => {}}
-            onDeleteNote={() => {}}
-            onTogglePin={() => {}}
-          />
+          // O Histórico é a linha do tempo de verdade do negócio — atividade, notas e
+          // mensagens juntas — não só as mensagens. `activityLog`/`notes` já chegam prontos em
+          // `DealDetail` (carregados pela Task 8), então entram aqui como vieram, sem esvaziar.
+          // Os três manipuladores de nota ficam de fora (não passamos nenhum): editar nota é
+          // fluxo da página cheia do negócio (`deal-detail-client.tsx`), não deste painel — e
+          // `Timeline` esconde o formulário de nova nota e os botões de fixar/excluir quando o
+          // manipulador correspondente não é passado, em vez de deixá-los clicáveis sem efeito.
+          <Timeline activityLog={activityLog} notes={notes} messages={timelineMessages} />
         ) : active.locked ? (
           <p className="text-[13px] text-texto-suave">WhatsApp em breve — o canal ainda não está conectado.</p>
         ) : active.conversation ? (

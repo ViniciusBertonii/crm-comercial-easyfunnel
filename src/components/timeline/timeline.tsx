@@ -20,9 +20,14 @@ export function Timeline({
   activityLog: ActivityLogItem[]
   notes: NoteItem[]
   messages?: TimelineMessageItem[]
-  onAddNote: (content: string) => Promise<void>
-  onDeleteNote: (noteId: string) => void
-  onTogglePin: (noteId: string, pinned: boolean) => void
+  // Os três manipuladores de nota são opcionais: quem só quer mostrar o histórico em modo
+  // leitura (a aba "Histórico" do painel lateral do negócio, spec C.4/Task 10) não passa
+  // nenhum dos três, e os controles de escrita (form de nova nota, fixar, excluir) somem da
+  // tela em vez de ficarem clicáveis sem efeito — um controle que não responde é pior do que
+  // um controle ausente.
+  onAddNote?: (content: string) => Promise<void>
+  onDeleteNote?: (noteId: string) => void
+  onTogglePin?: (noteId: string, pinned: boolean) => void
 }) {
   const [draft, setDraft] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -41,7 +46,7 @@ export function Timeline({
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
-    if (!draft.trim()) return
+    if (!draft.trim() || !onAddNote) return
     setIsSubmitting(true)
     await onAddNote(draft.trim())
     setDraft('')
@@ -50,16 +55,18 @@ export function Timeline({
 
   return (
     <div className="space-y-4">
-      <form onSubmit={handleSubmit} className="space-y-2">
-        <label htmlFor="new-note" className="text-xs text-texto-suave">Nova nota</label>
-        <textarea
-          id="new-note" value={draft} onChange={(e) => setDraft(e.target.value)}
-          className="w-full rounded-md border border-linha px-3 py-1.5 text-sm" rows={2}
-        />
-        <button type="submit" disabled={isSubmitting} className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50">
-          {isSubmitting ? 'Adicionando...' : 'Adicionar nota'}
-        </button>
-      </form>
+      {onAddNote ? (
+        <form onSubmit={handleSubmit} className="space-y-2">
+          <label htmlFor="new-note" className="text-xs text-texto-suave">Nova nota</label>
+          <textarea
+            id="new-note" value={draft} onChange={(e) => setDraft(e.target.value)}
+            className="w-full rounded-md border border-linha px-3 py-1.5 text-sm" rows={2}
+          />
+          <button type="submit" disabled={isSubmitting} className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50">
+            {isSubmitting ? 'Adicionando...' : 'Adicionar nota'}
+          </button>
+        </form>
+      ) : null}
 
       <ul className="space-y-3">
         {merged.map((item) => (
@@ -76,12 +83,16 @@ export function Timeline({
                 <p className="text-texto-forte">{item.data.content}</p>
                 <div className="mt-1 flex items-center gap-3 text-xs text-texto-suave">
                   <span>{item.data.author_name}</span>
-                  <button type="button" aria-label="Fixar nota" onClick={() => onTogglePin(item.data.id, !item.data.pinned)}>
-                    <Pin className={`h-3 w-3 ${item.data.pinned ? 'fill-destaque text-destaque' : ''}`} />
-                  </button>
-                  <button type="button" aria-label="Excluir nota" onClick={() => onDeleteNote(item.data.id)}>
-                    <Trash2 className="h-3 w-3 hover:text-alerta" />
-                  </button>
+                  {onTogglePin ? (
+                    <button type="button" aria-label="Fixar nota" onClick={() => onTogglePin(item.data.id, !item.data.pinned)}>
+                      <Pin className={`h-3 w-3 ${item.data.pinned ? 'fill-destaque text-destaque' : ''}`} />
+                    </button>
+                  ) : null}
+                  {onDeleteNote ? (
+                    <button type="button" aria-label="Excluir nota" onClick={() => onDeleteNote(item.data.id)}>
+                      <Trash2 className="h-3 w-3 hover:text-alerta" />
+                    </button>
+                  ) : null}
                 </div>
               </div>
             )}

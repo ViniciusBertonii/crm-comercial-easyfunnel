@@ -37,6 +37,7 @@ function renderDrawer(over: Partial<React.ComponentProps<typeof DealDrawer>> = {
       now={new Date('2026-09-13T12:00:00.000Z')}
       onClose={vi.fn()}
       onMoveDeal={vi.fn().mockResolvedValue({ ok: true, data: null })}
+      conversations={[]}
       {...over}
     />,
   )
