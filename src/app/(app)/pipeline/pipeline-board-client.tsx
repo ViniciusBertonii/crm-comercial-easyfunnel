@@ -1,0 +1,78 @@
+'use client'
+
+import { useState, useTransition } from 'react'
+import { useRouter, useSearchParams, usePathname } from 'next/navigation'
+import { BoardHeader } from '@/components/pipeline/board-header'
+import { Board } from '@/components/pipeline/board'
+import { moveDealToStage } from '@/server/deals.actions'
+import { toggleFavorite } from '@/server/favorites.actions'
+import type { PipelineBoardData } from '@/server/pipeline-board'
+
+export function PipelineBoardClient({
+  organizationId, currentUserId, pipelines, selectedPipelineId, favoritePipelineId, board, lossReasons,
+}: {
+  organizationId: string
+  currentUserId: string
+  pipelines: { id: string; name: string }[]
+  selectedPipelineId: string
+  favoritePipelineId: string | null
+  board: PipelineBoardData
+  lossReasons: { id: string; label: string }[]
+}) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const [favoriteError, setFavoriteError] = useState('')
+  const [, startTransition] = useTransition()
+
+  const isFavoritePipeline = favoritePipelineId === selectedPipelineId
+
+  function setParam(key: string, value: string | null) {
+    const params = new URLSearchParams(searchParams.toString())
+    if (value === null) params.delete(key)
+    else params.set(key, value)
+    const query = params.toString()
+    router.push(query ? `${pathname}?${query}` : pathname)
+  }
+
+  function handleToggleFavorite() {
+    startTransition(async () => {
+      if (!isFavoritePipeline && favoritePipelineId) {
+        const cleared = await toggleFavorite(organizationId, currentUserId, 'pipeline', favoritePipelineId, false)
+        if (!cleared.ok) { setFavoriteError(cleared.message); return }
+      }
+      const result = await toggleFavorite(organizationId, currentUserId, 'pipeline', selectedPipelineId, !isFavoritePipeline)
+      if (!result.ok) { setFavoriteError(result.message); return }
+      setFavoriteError('')
+      router.refresh()
+    })
+  }
+
+  async function handleMoveDeal(dealId: string, stageId: string, lossReasonId?: string) {
+    const result = await moveDealToStage(dealId, stageId, lossReasonId)
+    if (result.ok) router.refresh()
+    return result
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <BoardHeader
+        pipelines={pipelines}
+        selectedPipelineId={selectedPipelineId}
+        isFavorite={isFavoritePipeline}
+        indicators={board.indicators}
+        onSelectPipeline={(id) => setParam('pipeline', id)}
+        onToggleFavorite={handleToggleFavorite}
+      />
+      {favoriteError ? <p role="alert" className="text-[12px] text-alerta">{favoriteError}</p> : null}
+      <Board
+        stages={board.stages}
+        deals={board.deals}
+        lossReasons={lossReasons}
+        now={new Date()}
+        onMoveDeal={handleMoveDeal}
+        onOpenDeal={(dealId) => setParam('negocio', dealId)}
+      />
+    </div>
+  )
+}
