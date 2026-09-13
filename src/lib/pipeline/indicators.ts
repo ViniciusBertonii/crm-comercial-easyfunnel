@@ -48,9 +48,21 @@ export function computeBoardIndicators(input: {
  * anterior para esta. É o complemento da queda que `computeFunnel` já calcula —
  * `null` na primeira etapa e sempre que a etapa anterior não teve entradas no
  * período (a UI mostra "—", nunca "0%").
+ *
+ * `dropoffPct` compara contagens INDEPENDENTES de entrada por etapa nos últimos
+ * 90 dias (quantos negócios entraram na etapa anterior vs. nesta), não o mesmo
+ * lote de negócios avançando — negócios podem ser criados direto numa etapa do
+ * meio do funil. Quando mais negócios entraram nesta etapa do que na anterior,
+ * `dropoffPct` fica negativo e o complemento passaria de 100% (ex.: 166,7%).
+ * Isso não é uma conversão de verdade — não existe "mais de 100% dos negócios
+ * avançaram" —, então devolvemos `null` (a UI já mostra "—" nesse caso) em vez
+ * de exibir um número que confundiria quem está vendo o quadro, ou de forçar
+ * um teto arbitrário de 100% que inventaria um valor que não aconteceu.
  */
 export function stageEntryConversions(funnel: FunnelResult): (number | null)[] {
-  return funnel.steps.map((step) =>
-    step.dropoffPct === null ? null : Math.round((100 - step.dropoffPct) * 10) / 10,
-  )
+  return funnel.steps.map((step) => {
+    if (step.dropoffPct === null) return null
+    const pct = Math.round((100 - step.dropoffPct) * 10) / 10
+    return pct > 100 ? null : pct
+  })
 }

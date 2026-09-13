@@ -43,6 +43,19 @@ export function formatDays(days: number | null): string {
   return `${days} ${days === 1 ? 'dia' : 'dias'}`
 }
 
+/**
+ * Idade do negócio no cabeçalho do painel: "aberto hoje" quando foi criado
+ * hoje (frase própria, porque "aberto {formatDays(0)}" viraria o non sequitur
+ * "aberto hoje" só por coincidência de palavra — e "aberto {formatDays(N)}"
+ * para N>0 daria "aberto 12 dias", sem a preposição "há"). Reaproveita
+ * `formatDays` só para a parte numérica plural/singular.
+ */
+export function formatDealAge(days: number | null): string {
+  if (days === null) return '—'
+  if (days === 0) return 'aberto hoje'
+  return `aberto há ${formatDays(days)}`
+}
+
 /** Iniciais para o avatar: primeira e última palavra do nome, em caixa-alta. */
 export function initialsOf(name: string | null): string {
   if (!name) return ''

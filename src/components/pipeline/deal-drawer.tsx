@@ -12,7 +12,7 @@ import { ExternalLink, X } from 'lucide-react'
 import { StageRuler, type RulerStage } from './stage-ruler'
 import { DealDrawerData } from './deal-drawer-data'
 import { DealDrawerConversation } from './deal-drawer-conversation'
-import { formatDays } from '@/lib/format'
+import { formatDealAge } from '@/lib/format'
 import { daysSince } from '@/lib/pipeline/board'
 import type { DealDetail } from '@/server/deal-detail'
 import type { DealConversation } from '@/server/deal-conversations'
@@ -75,7 +75,7 @@ export function DealDrawer({
               </Dialog.Title>
               <p className="truncate text-[13px] text-texto-suave">{deal.title}</p>
               <p className={`${NUMBER} text-[11px] text-texto-apagado`}>
-                {formatDays(daysSince(deal.created_at, now))} de negócio
+                {formatDealAge(daysSince(deal.created_at, now))}
               </p>
             </div>
 

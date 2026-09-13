@@ -48,7 +48,29 @@ describe('DealDrawer', () => {
     renderDrawer()
     expect(screen.getByRole('heading', { name: 'Acme Ltda' })).toBeInTheDocument()
     expect(screen.getByText('Contrato anual')).toBeInTheDocument()
-    expect(screen.getByText(/43 dias/)).toBeInTheDocument() // criado em 01/08
+    expect(screen.getByText('aberto há 43 dias')).toBeInTheDocument() // criado em 01/08
+  })
+
+  it('mostra "aberto hoje" quando o negócio foi criado no mesmo dia', () => {
+    renderDrawer({
+      detail: {
+        ...detail,
+        deal: { ...detail.deal, created_at: '2026-09-13T08:00:00.000Z' },
+      } as DealDetail,
+      now: new Date('2026-09-13T12:00:00.000Z'),
+    })
+    expect(screen.getByText('aberto hoje')).toBeInTheDocument()
+  })
+
+  it('mostra "aberto há 1 dia" no singular quando o negócio tem exatamente um dia', () => {
+    renderDrawer({
+      detail: {
+        ...detail,
+        deal: { ...detail.deal, created_at: '2026-09-12T12:00:00.000Z' },
+      } as DealDetail,
+      now: new Date('2026-09-13T12:00:00.000Z'),
+    })
+    expect(screen.getByText('aberto há 1 dia')).toBeInTheDocument()
   })
 
   it('mostra o resumo: valor, responsável, fechamento previsto, probabilidade e origem', () => {

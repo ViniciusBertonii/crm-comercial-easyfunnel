@@ -83,4 +83,27 @@ describe('stageEntryConversions', () => {
     }
     expect(stageEntryConversions(semHistorico)).toEqual([null, null])
   })
+
+  it('devolve null quando a razão passaria de 100% (mais entradas na etapa que na anterior)', () => {
+    // 10 negócios entraram na etapa anterior e 25 nesta — contagens independentes
+    // de entrada, não o mesmo lote avançando (ex.: negócios criados direto no meio
+    // do funil). O complemento da queda daria 250%, o que não é uma conversão real.
+    const maisEntradasQueNaAnterior: FunnelResult = {
+      steps: [
+        { label: 'Entrada', count: 10, pctOfTop: 100, dropoffPct: null },
+        { label: 'Qualificação', count: 25, pctOfTop: 250, dropoffPct: -150 },
+      ],
+    }
+    expect(stageEntryConversions(maisEntradasQueNaAnterior)).toEqual([null, null])
+  })
+
+  it('mantém 100% quando a razão é exatamente 100 (nenhuma queda)', () => {
+    const semQueda: FunnelResult = {
+      steps: [
+        { label: 'Entrada', count: 10, pctOfTop: 100, dropoffPct: null },
+        { label: 'Qualificação', count: 10, pctOfTop: 100, dropoffPct: 0 },
+      ],
+    }
+    expect(stageEntryConversions(semQueda)).toEqual([null, 100])
+  })
 })
