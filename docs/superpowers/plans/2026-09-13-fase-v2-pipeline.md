@@ -1633,32 +1633,48 @@ type MoveResult = { ok: true; data: unknown } | { ok: false; message: string }
  * volta se a Server Action responder `ok: false`. Nunca `try/catch` em volta da
  * action — o contrato `ActionResult` é o caminho do erro.
  *
- * `serverDeals` é a verdade: quando o servidor manda dados novos (depois do
- * `router.refresh()`), eles substituem o estado otimista. A sincronização é
- * feita durante a renderização, não num efeito, para não gerar renderização
- * em cascata nem esbarrar em `react-hooks/set-state-in-effect`.
+ * `serverDeals` é a verdade: a lista exibida é sempre DERIVADA dela, nunca uma
+ * segunda cópia guardada em estado. O que fica em estado é só a intenção de
+ * movimento ainda não confirmada.
  */
 export function useOptimisticDeals(
   serverDeals: BoardDeal[],
   onMoveDeal: (dealId: string, stageId: string, lossReasonId?: string) => Promise<MoveResult>,
 ) {
-  const [deals, setDeals] = useState(serverDeals)
-  const [lastServerDeals, setLastServerDeals] = useState(serverDeals)
+  // O movimento otimista é guardado como uma INTENÇÃO ({de onde saiu, para onde vai}), não como
+  // uma cópia da lista. Derivar `deals` de `serverDeals` a cada renderização, em vez de manter
+  // uma segunda lista em estado, evita os dois problemas do caminho óbvio:
+  //   1. comparar `serverDeals` por referência para detectar "dado novo do servidor" entra em
+  //      laço infinito assim que o componente pai recria o array (um `.map()` antes de passar a
+  //      prop já basta) — o React aborta com "Too many re-renders";
+  //   2. sincronizar por efeito esbarraria em `react-hooks/set-state-in-effect`, que é erro
+  //      neste projeto.
+  const [pending, setPending] = useState<Record<string, { from: string; to: string }>>({})
   const [error, setError] = useState('')
 
-  if (serverDeals !== lastServerDeals) {
-    setLastServerDeals(serverDeals)
-    setDeals(serverDeals)
-  }
+  // A intenção só vale enquanto o servidor ainda mostra a etapa de origem. Quando ele confirma
+  // (passa a mandar `to`), ou quando outra pessoa move o negócio para um terceiro lugar, o
+  // servidor ganha e a intenção é ignorada sozinha — sem precisar limpar estado.
+  const deals = serverDeals.map((deal) => {
+    const intent = pending[deal.id]
+    return intent && deal.stageId === intent.from ? { ...deal, stageId: intent.to } : deal
+  })
 
   async function move(dealId: string, stageId: string, lossReasonId?: string) {
-    const previous = deals
-    setDeals(applyOptimisticMove(previous, dealId, stageId))
+    const from = serverDeals.find((d) => d.id === dealId)?.stageId
+    if (from === undefined || from === stageId) return
+
+    setPending((prev) => ({ ...prev, [dealId]: { from, to: stageId } }))
     setError('')
 
     const result = await onMoveDeal(dealId, stageId, lossReasonId)
     if (!result.ok) {
-      setDeals(previous)
+      // Reversão: a intenção some e o cartão volta para onde o servidor sempre disse que ele está.
+      setPending((prev) => {
+        const next = { ...prev }
+        delete next[dealId]
+        return next
+      })
       setError(result.message)
     }
   }
