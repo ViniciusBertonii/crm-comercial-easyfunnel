@@ -45,9 +45,11 @@ export async function loadDealDetailWithClient(
     .eq('id', dealId)
     .maybeSingle()
 
-  // `.maybeSingle()` devolve data: null / error: null quando não há linha (que é o notFound()
-  // logo abaixo) e um error de verdade só quando a query em si falhou — os dois casos não podem
-  // ser confundidos, então o erro é lançado antes do notFound.
+  // `.maybeSingle()` devolve data: null / error: null quando não há linha, e um error de verdade
+  // só quando a query em si falhou. Os dois casos não podem ser confundidos: "não existe (ou a
+  // RLS não deixa ver)" é o `null` devolvido abaixo, que a página traduz em `notFound()` e o
+  // painel do quadro traduz em "não abre"; já uma consulta que falhou tem de estourar, senão um
+  // erro de banco viraria silenciosamente um 404. Por isso o erro é verificado primeiro.
   if (recordError) throw recordError
   if (!deal) return null
 
