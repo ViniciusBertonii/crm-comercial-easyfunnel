@@ -6,7 +6,6 @@ import {
   sortStageDeals,
   dropIndex,
   daysSince,
-  applyOptimisticMove,
   type BoardDeal,
 } from '@/lib/pipeline/board'
 
@@ -123,25 +122,5 @@ describe('daysSince', () => {
     const now = new Date('2026-09-13T12:00:00.000Z')
     expect(daysSince('2026-09-20T00:00:00.000Z', now)).toBe(0)
     expect(daysSince('nao-e-data', now)).toBe(0)
-  })
-})
-
-describe('applyOptimisticMove', () => {
-  it('muda a etapa do cartão sem tocar nos outros', () => {
-    const deals = [deal({ id: 'a', stageId: 's1' }), deal({ id: 'b', stageId: 's1' })]
-    const moved = applyOptimisticMove(deals, 'a', 's2')
-    expect(moved.find((d) => d.id === 'a')!.stageId).toBe('s2')
-    expect(moved.find((d) => d.id === 'b')!.stageId).toBe('s1')
-  })
-
-  it('não altera a lista recebida, para a reversão ter o que restaurar', () => {
-    const deals = [deal({ id: 'a', stageId: 's1' })]
-    applyOptimisticMove(deals, 'a', 's2')
-    expect(deals[0].stageId).toBe('s1')
-  })
-
-  it('ignora id desconhecido', () => {
-    const deals = [deal({ id: 'a', stageId: 's1' })]
-    expect(applyOptimisticMove(deals, 'nao-existe', 's2')).toEqual(deals)
   })
 })

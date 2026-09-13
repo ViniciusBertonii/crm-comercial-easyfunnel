@@ -48,4 +48,24 @@ describe('useOptimisticDeals', () => {
     rerender({ deals: [deal('a', 's3')] })
     await waitFor(() => expect(result.current.deals[0].stageId).toBe('s3'))
   })
+
+  it('não deixa uma intenção antiga ressuscitar o cartão quando ele volta à etapa de origem', async () => {
+    const onMoveDeal = vi.fn().mockResolvedValue({ ok: true, data: null })
+    const { result, rerender } = renderHook(
+      ({ deals }) => useOptimisticDeals(deals, onMoveDeal),
+      { initialProps: { deals: [deal('a', 's1')] } },
+    )
+
+    await act(async () => { await result.current.move('a', 's2') })
+    expect(result.current.deals[0].stageId).toBe('s2')
+
+    // O servidor confirma o destino: a intenção some.
+    rerender({ deals: [deal('a', 's2')] })
+    await waitFor(() => expect(result.current.deals[0].stageId).toBe('s2'))
+
+    // Alguém devolve o negócio para a etapa de origem: sem a intenção velha
+    // no caminho, o servidor manda e o hook mostra s1.
+    rerender({ deals: [deal('a', 's1')] })
+    await waitFor(() => expect(result.current.deals[0].stageId).toBe('s1'))
+  })
 })

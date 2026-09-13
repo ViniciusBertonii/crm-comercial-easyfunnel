@@ -16,11 +16,17 @@ type MoveResult = { ok: true; data: unknown } | { ok: false; message: string }
  * mesmo que quem chama recrie o array a cada render (`.map`, `.filter`, `[...]`).
  *
  * A intenção só é aplicada enquanto o servidor ainda mostra a etapa de origem
- * (`deal.stageId === intent.from`). Isso resolve dois casos sozinho, sem
- * limpeza manual: quando o servidor confirma o movimento (passa a mandar
- * `intent.to`), a condição já não bate e a intenção some; e se outra pessoa
- * mover o mesmo negócio para uma terceira etapa, o servidor também já não bate
- * com `intent.from` e vence, em vez do cartão ficar preso numa intenção velha.
+ * (`deal.stageId === intent.from`). Isso já resolve o caso de outra pessoa
+ * mover o mesmo negócio para uma terceira etapa: o servidor não bate mais com
+ * `intent.from` e vence, em vez do cartão ficar preso numa intenção velha.
+ *
+ * O caso que falta — servidor confirma o destino — precisa de limpeza
+ * explícita: quando `serverDeals` já mostra `intent.to`, a entrada em
+ * `pending` cumpriu seu papel e é descartada abaixo, durante a própria
+ * renderização. Sem isso, a intenção velha continuaria em `pending` e
+ * ressuscitaria se o negócio *voltasse* para a etapa de origem (outra pessoa
+ * devolvendo) — o cartão ficaria preso na etapa errada até recarregar a
+ * página.
  */
 export function useOptimisticDeals(
   serverDeals: BoardDeal[],
@@ -28,6 +34,21 @@ export function useOptimisticDeals(
 ) {
   const [pending, setPending] = useState<Record<string, { from: string; to: string }>>({})
   const [error, setError] = useState('')
+
+  // Ajuste de estado durante a renderização (padrão oficial do React para reagir a uma
+  // prop nova — o `ThemeProvider` do projeto já faz prop-sync assim). A comparação aqui é
+  // por VALOR (`pending[d.id]?.to === d.stageId`), não por referência de array: depois da
+  // limpeza a condição fica falsa e a atualização converge, ao contrário do desenho
+  // anterior (comparar `serverDeals` por referência), que nunca convergia e causava um
+  // laço infinito de renderização.
+  const settled = serverDeals.filter((d) => pending[d.id]?.to === d.stageId).map((d) => d.id)
+  if (settled.length > 0) {
+    setPending((prev) => {
+      const next = { ...prev }
+      for (const id of settled) delete next[id]
+      return next
+    })
+  }
 
   const deals = serverDeals.map((deal) => {
     const intent = pending[deal.id]

@@ -15,7 +15,23 @@ import { computeStageWidths, dropIndex, sortStageDeals, type BoardDeal } from '@
 import type { BoardStage } from '@/server/pipeline-board'
 
 const MIN_STAGE_WIDTH = 272
-const CLOSED_COLUMNS_WIDTH = 220
+// Largura de cada coluna fechada durante o arrasto (spec: alarga de 96px para virar alvo;
+// ver `ClosedColumn` em stage-column.tsx, que hardcoda os mesmos 96/200px em repouso/arrasto).
+const CLOSED_COLUMN_DRAG_WIDTH = 200
+const CLOSED_COLUMN_GAP = 8 // gap-2 entre as colunas fechadas
+const CLOSED_COLUMNS_MARGIN = 16 // ml-4 que separa o bloco fechado das etapas abertas
+// Reserva sempre o espaço da versão alargada (200px por coluna), não da versão em repouso
+// (96px): se a reserva fosse a de repouso, o quadro ganharia rolagem horizontal justo no
+// momento do arrasto, quando as colunas alargam e nada nas etapas abertas encolhe para
+// compensar. Layout estável durante o gesto vale mais que os pixels extras em repouso.
+function closedColumnsReservedWidth(closedStageCount: number): number {
+  if (closedStageCount === 0) return 0
+  return (
+    closedStageCount * CLOSED_COLUMN_DRAG_WIDTH +
+    (closedStageCount - 1) * CLOSED_COLUMN_GAP +
+    CLOSED_COLUMNS_MARGIN
+  )
+}
 
 type MoveResult = { ok: true; data: unknown } | { ok: false; message: string }
 
@@ -26,9 +42,30 @@ function DraggableCard({
   now: Date
   onOpenDeal: (dealId: string) => void
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: deal.id })
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({ id: deal.id })
   return (
-    <div ref={setNodeRef} {...attributes} {...listeners}>
+    // `setActivatorNodeRef` aponta o KeyboardSensor para este wrapper como o único
+    // acionador válido do arrasto: sem ele, `activatorNode.current` fica `null` e a
+    // guarda do sensor (`event.target !== activator`) é pulada, deixando o Enter que
+    // sobe do <button> interno iniciar arrasto em vez de abrir o negócio.
+    //
+    // `role="listitem"` depois do spread de `attributes` sobrescreve o `role="button"`
+    // que o dnd-kit injeta (o wrapper contém outro `<button>` — aninhamento inválido).
+    // `tabIndex={-1}` tira este wrapper da ordem de tabulação: o caminho acessível para
+    // mover um negócio de etapa não é o arrasto por teclado, é a régua de etapas clicável
+    // do painel lateral (Task 9), operável por Tab e Enter. O arrasto continua sendo um
+    // gesto de ponteiro — por isso o cartão, para quem navega por teclado, é uma coisa
+    // só: um botão que abre.
+    <div
+      ref={(node) => {
+        setNodeRef(node)
+        setActivatorNodeRef(node)
+      }}
+      {...attributes}
+      {...listeners}
+      role="listitem"
+      tabIndex={-1}
+    >
       <DealCard deal={deal} now={now} onOpen={onOpenDeal} isDragging={isDragging} />
     </div>
   )
@@ -52,13 +89,15 @@ export function Board({
   const [selectedReasonId, setSelectedReasonId] = useState('')
   const boardRef = useRef<HTMLDivElement>(null)
   const [available, setAvailable] = useState(0)
+  const closedStagesCount = stages.filter((s) => s.stageType !== 'open').length
+  const closedColumnsReserved = closedColumnsReservedWidth(closedStagesCount)
 
   // Largura disponível para repartir entre as etapas abertas. Medida no cliente
   // porque a proporção depende do espaço real da janela.
   useEffect(() => {
     const element = boardRef.current
     if (!element) return
-    const update = () => setAvailable(Math.max(0, element.clientWidth - CLOSED_COLUMNS_WIDTH))
+    const update = () => setAvailable(Math.max(0, element.clientWidth - closedColumnsReserved))
     update()
     // jsdom não tem ResizeObserver: sem ele a largura fica a do primeiro cálculo,
     // que é o bastante para os testes e para a primeira pintura no navegador.
@@ -66,7 +105,7 @@ export function Board({
     const observer = new ResizeObserver(update)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [])
+  }, [closedColumnsReserved])
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), // clique abre, arrasto move
