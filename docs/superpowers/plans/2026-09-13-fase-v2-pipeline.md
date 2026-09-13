@@ -643,7 +643,7 @@ describe('loadPipelineBoardWithClient', () => {
     await admin.from('tasks').insert([
       { organization_id: org.id, title: 'Ligar amanhã', deal_id: deal!.id, due_date: '2030-01-02', status: 'pending' },
       { organization_id: org.id, title: 'Ligar hoje', deal_id: deal!.id, due_date: '2030-01-01', status: 'pending' },
-      { organization_id: org.id, title: 'Já feita', deal_id: deal!.id, due_date: '2029-01-01', status: 'done' },
+      { organization_id: org.id, title: 'Já feita', deal_id: deal!.id, due_date: '2029-01-01', status: 'completed' },
     ])
     await admin.from('conversations').insert({
       organization_id: org.id, contact_id: contact!.id, channel: 'email', unread_count: 3,
@@ -762,10 +762,7 @@ export async function loadPipelineBoardWithClient(
 
   const { data: dealsRaw, error: dealsError } = await supabase
     .from('deals')
-    .select(
-      'id, title, stage_id, value, probability, expected_close_date, closed_at, owner_id, stage_entered_at, contact_id, ' +
-      'contacts(name), companies(name), profiles(full_name, email), deal_tags(tags(id, name, color))',
-    )
+    .select('id, title, stage_id, value, probability, expected_close_date, closed_at, owner_id, stage_entered_at, contact_id, contacts(name), companies(name), profiles(full_name, email), deal_tags(tags(id, name, color))')
     .eq('organization_id', organizationId)
     .eq('pipeline_id', pipelineId)
   if (dealsError) throw dealsError
