@@ -14,7 +14,9 @@
     "seed:local": "dotenv -e .env.test -- tsx scripts/seed.ts",
     "migrate:steps:local": "dotenv -e .env.test -- tsx scripts/migrate-graph-to-steps.ts",
     "migrate:steps:prod": "dotenv -e .env.local -- tsx scripts/migrate-graph-to-steps.ts",
-    "convert:colors": "tsx scripts/convert-color-classes.ts"
+    "convert:colors": "tsx scripts/convert-color-classes.ts",
+    "capture:dev": "dotenv -e .env.test -- next dev -p 3100",
+    "capture:screens": "dotenv -e .env.test -- tsx scripts/capture-screens.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.5",
