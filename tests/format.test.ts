@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatBRL, formatCompactBRL, formatPercent, formatDays } from '@/lib/format'
+import { formatBRL, formatCompactBRL, formatPercent, formatDays, initialsOf } from '@/lib/format'
 
 describe('formatBRL', () => {
   it('formata em reais com duas casas', () => {
@@ -51,5 +51,16 @@ describe('formatDays', () => {
   })
   it('mostra travessão sem número', () => {
     expect(formatDays(null)).toBe('—')
+  })
+})
+
+describe('initialsOf', () => {
+  it('usa a primeira e a última palavra do nome', () => {
+    expect(initialsOf('Joana Dias Ribeiro')).toBe('JR')
+    expect(initialsOf('Rui')).toBe('R')
+  })
+  it('devolve vazio sem nome', () => {
+    expect(initialsOf(null)).toBe('')
+    expect(initialsOf('   ')).toBe('')
   })
 })
