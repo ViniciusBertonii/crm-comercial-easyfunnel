@@ -55,12 +55,19 @@ export const CONTEXT_CLASSES: Record<string, { withBackground: string }> = {
   'text-white': { withBackground: 'text-sobre-destaque' },
 }
 
-/** Fundos que, presentes na mesma linha, resolvem `text-white`. */
-export const ACTION_BACKGROUNDS = ['bg-accent', 'bg-danger-600', 'bg-danger-700', 'bg-gray-900', 'bg-emerald-500']
+/**
+ * Fundos que, presentes na mesma linha, resolvem `text-white`.
+ * `bg-emerald-500` foi removido de propósito: a regra de contraste é "nunca texto sobre ok"
+ * (`bg-emerald-500` vira `bg-ok` no CLASS_MAP), então `text-white` ao lado dele nunca pode
+ * ser auto-resolvido — precisa virar pendência para decisão manual.
+ */
+export const ACTION_BACKGROUNDS = ['bg-accent', 'bg-danger-600', 'bg-danger-700', 'bg-gray-900']
 
 /**
  * Qualquer classe de cor da paleta antiga, com ou sem variante e opacidade.
+ * Cobre a paleta padrão inteira do Tailwind (para nenhuma cor "escapar" sem virar pendência,
+ * já que Task 7 reusa este mesmo padrão como trava) mais as escalas do projeto.
  * `transparent`, `current` e `inherit` não são cor de paleta e ficam de fora de propósito.
  */
 export const LEGACY_COLOR_PATTERN =
-  /(?<![\w-])(?:[a-z-]+:)*(?:bg|text|border|divide|ring|fill|stroke|outline|placeholder|shadow|from|to|via)-(?:gray|white|black|teal|success|danger|warning|accent|emerald|red|green|blue|amber|yellow|orange|slate|zinc|neutral)(?:-(?:soft|hover|press|foreground|\d{1,3}))?(?:\/\d{1,3})?(?![\w-])/g
+  /(?<![\w-])(?:[a-z-]+:)*(?:bg|text|border|divide|ring|fill|stroke|outline|placeholder|shadow|from|to|via)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black|success|danger|warning|accent)(?:-(?:soft|hover|press|foreground|\d{1,3}))?(?:\/\d{1,3})?(?![\w-])/g

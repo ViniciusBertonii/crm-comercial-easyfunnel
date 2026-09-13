@@ -51,6 +51,17 @@ describe('convertSource', () => {
     expect(unresolved).toEqual([{ line: 1, className: 'text-gray-950' }])
   })
 
+  it('bg-emerald-500 não resolve text-white (regra: nunca texto sobre ok)', () => {
+    const { output, unresolved } = convertSource(`"bg-emerald-500 text-white"`)
+    expect(output).toBe(`"bg-ok text-white"`)
+    expect(unresolved).toEqual([{ line: 1, className: 'text-white' }])
+  })
+
+  it('reconhece classes de cor fora da tabela/escala do projeto como pendência', () => {
+    const { unresolved } = convertSource(`"text-purple-600 bg-rose-50 border-sky-200"`)
+    expect(unresolved).toHaveLength(3)
+  })
+
   it('toda chave da tabela é reconhecida como classe antiga e todo valor não é', () => {
     for (const [from, to] of Object.entries(CLASS_MAP)) {
       if (from === 'rounded-full') continue
