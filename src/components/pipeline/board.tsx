@@ -164,6 +164,11 @@ export function Board({
 
   return (
     <DndContext
+      // Id fixo: sem ele o dnd-kit numera os seus ids de acessibilidade por ordem de montagem
+      // (DndDescribedBy-0, -1, ...), e o número gerado no servidor não bate com o do cliente —
+      // o React acusa divergência de hidratação no console. Com um id estável o texto de apoio
+      // do arrasto tem o mesmo nome nos dois lados.
+      id="pipeline-board"
       sensors={sensors}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
