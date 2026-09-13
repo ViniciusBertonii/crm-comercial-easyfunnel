@@ -2,60 +2,114 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronsLeft, ChevronsRight } from 'lucide-react'
-import { NAV_ITEMS, SETTINGS_ITEM } from './nav-items'
+import { NAV_GROUPS, SETTINGS_ITEM, type NavItem } from './nav-items'
+import type { NavCounters } from '@/server/nav-counters'
 import { cn } from '@/lib/utils'
 
-export function Sidebar() {
+const COLLAPSE_KEY = 'ef_sidebar_collapsed'
+
+function initials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join('')
+}
+
+function counterLabel(item: NavItem, counters?: NavCounters): string | null {
+  if (!item.counter || !counters) return null
+  const value = counters[item.counter]
+  if (value <= 0) return null
+  return item.counter === 'tasksToday' ? `${value} hoje` : String(value)
+}
+
+export function Sidebar({
+  organizationName, memberCount, counters,
+}: { organizationName: string; memberCount: number; counters?: NavCounters }) {
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(COLLAPSE_KEY) === '1') setCollapsed(true) // eslint-disable-line react-hooks/set-state-in-effect -- leitura única de preferência do navegador na montagem
+    } catch { /* armazenamento indisponível: fica expandido */ }
+  }, [])
+
+  function toggle() {
+    setCollapsed((value) => {
+      try { window.localStorage.setItem(COLLAPSE_KEY, value ? '0' : '1') } catch { /* ignora */ }
+      return !value
+    })
+  }
+
+  function renderItem(item: NavItem) {
+    const isActive = item.href === '/' ? pathname === '/' : pathname === item.href || pathname.startsWith(`${item.href}/`)
+    const counter = counterLabel(item, counters)
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        data-active={isActive}
+        title={collapsed ? item.label : undefined}
+        className={cn(
+          'flex h-[31px] items-center gap-3 px-5 text-[13px] font-semibold text-texto-suave hover:text-texto-forte',
+          isActive && 'bg-superficie text-texto-forte shadow-[inset_3px_0_0_var(--destaque)] [&>svg]:text-destaque',
+          collapsed && 'justify-center px-0',
+        )}
+      >
+        <item.icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.7} aria-hidden />
+        {!collapsed && <span>{item.label}</span>}
+        {!collapsed && counter && (
+          <span
+            className={cn(
+              'ml-auto font-mono text-[11px] tabular-nums',
+              item.counter === 'unreadConversations' ? 'bg-destaque px-1.5 font-bold text-sobre-destaque' : 'text-texto-apagado',
+            )}
+          >
+            {counter}
+          </span>
+        )}
+      </Link>
+    )
+  }
 
   return (
     <aside
       data-testid="sidebar"
-      className={cn(
-        'flex h-full flex-col border-r border-gray-200 bg-white transition-all',
-        collapsed ? 'w-16' : 'w-60'
-      )}
+      className={cn('flex h-full flex-col border-r border-linha bg-navegacao py-3 transition-[width]', collapsed ? 'w-16' : 'w-56')}
     >
-      <nav className="flex-1 space-y-1 p-2">
-        {NAV_ITEMS.map((item) => {
-          const isActive = pathname === item.href
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              data-active={isActive}
-              className={cn(
-                'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50',
-                isActive && 'bg-accent-soft text-accent'
-              )}
-            >
-              <item.icon className="h-4 w-4 shrink-0" />
-              {!collapsed && <span>{item.label}</span>}
-            </Link>
-          )
-        })}
+      <div className={cn('mx-3 mb-2 flex h-10 items-center gap-2 border border-linha-forte px-2', collapsed && 'mx-2 justify-center px-0')}>
+        <span className="grid h-6 w-6 shrink-0 place-items-center bg-destaque text-[11px] font-extrabold text-sobre-destaque">
+          {initials(organizationName) || 'EF'}
+        </span>
+        {!collapsed && (
+          <div className="min-w-0">
+            <div className="truncate text-[13px] font-extrabold leading-tight text-texto-forte">{organizationName}</div>
+            <div className="text-[11px] text-texto-suave">
+              <span className="font-mono tabular-nums">{memberCount}</span> {memberCount === 1 ? 'usuário' : 'usuários'}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <nav className="flex-1 overflow-y-auto">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.label} role="group" aria-label={group.label}>
+            {!collapsed && (
+              <div className="px-5 pb-1 pt-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-texto-apagado">
+                {group.label}
+              </div>
+            )}
+            {group.items.map(renderItem)}
+          </div>
+        ))}
       </nav>
 
-      <div className="border-t border-gray-200 p-2">
-        <Link
-          href={SETTINGS_ITEM.href}
-          data-active={pathname === SETTINGS_ITEM.href}
-          className={cn(
-            'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50',
-            pathname === SETTINGS_ITEM.href && 'bg-accent-soft text-accent'
-          )}
-        >
-          <SETTINGS_ITEM.icon className="h-4 w-4 shrink-0" />
-          {!collapsed && <span>{SETTINGS_ITEM.label}</span>}
-        </Link>
+      <div className="border-t border-linha pt-1.5">
+        {renderItem(SETTINGS_ITEM)}
         <button
           type="button"
-          onClick={() => setCollapsed((value) => !value)}
+          onClick={toggle}
           aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
-          className="mt-1 flex w-full items-center justify-center rounded-md p-2 text-gray-500 hover:bg-gray-50"
+          className="mt-1 flex w-full items-center justify-center p-2 text-texto-apagado hover:text-texto-forte"
         >
           {collapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
         </button>

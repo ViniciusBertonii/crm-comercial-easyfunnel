@@ -3,6 +3,9 @@ import { createClient } from '@/lib/supabase/server'
 import { Sidebar } from '@/components/layout/sidebar'
 import { Header } from '@/components/layout/header'
 import { CommandPalette } from '@/components/layout/command-palette'
+import { ThemeSync } from '@/components/theme/theme-sync'
+import { getUserThemeWithClient } from '@/server/theme'
+import { getNavCountersWithClient } from '@/server/nav-counters'
 import { listNotificationsForUserWithClient, countUnreadNotificationsWithClient } from '@/server/notifications'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -23,21 +26,31 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (!memberships || memberships.length === 0) redirect('/onboarding')
 
-  const [initialNotifications, initialUnreadCount] = await Promise.all([
+  const organizationId = memberships[0].organization_id
+
+  const [initialNotifications, initialUnreadCount, theme, counters, members] = await Promise.all([
     listNotificationsForUserWithClient(supabase, { limit: 10 }),
     countUnreadNotificationsWithClient(supabase),
+    getUserThemeWithClient(supabase, user.id),
+    getNavCountersWithClient(supabase, organizationId, user.id),
+    supabase.from('memberships').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId),
   ])
 
   return (
-    <div className="flex h-screen bg-gray-25">
-      <Sidebar />
+    <div className="flex h-screen bg-fundo">
+      <ThemeSync theme={theme} />
+      <Sidebar
+        organizationName={memberships[0].organizations?.name ?? ''}
+        memberCount={members.count ?? 1}
+        counters={counters}
+      />
       <div className="flex flex-1 flex-col overflow-hidden">
         <Header
           userEmail={user.email!}
-          organizationName={memberships[0].organizations?.name ?? ''}
-          organizationId={memberships[0].organization_id}
+          organizationId={organizationId}
           initialNotifications={initialNotifications}
           initialUnreadCount={initialUnreadCount}
+          theme={theme}
         />
         <main className="flex-1 overflow-y-auto p-6">{children}</main>
       </div>
