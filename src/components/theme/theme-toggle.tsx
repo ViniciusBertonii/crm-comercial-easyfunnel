@@ -12,10 +12,12 @@ const OPTIONS: { value: Theme; label: string }[] = [
 export function ThemeToggle({ initialTheme }: { initialTheme: Theme }) {
   const [theme, setCurrent] = useState<Theme>(initialTheme)
   const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
 
   async function choose(next: Theme) {
-    if (next === theme) return
+    if (pending || next === theme) return
     const previous = theme
+    setPending(true)
     setCurrent(next)
     setError('')
     document.documentElement.dataset.theme = next
@@ -25,6 +27,7 @@ export function ThemeToggle({ initialTheme }: { initialTheme: Theme }) {
       document.documentElement.dataset.theme = previous
       setError(result.message)
     }
+    setPending(false)
   }
 
   return (
@@ -36,6 +39,7 @@ export function ThemeToggle({ initialTheme }: { initialTheme: Theme }) {
             type="button"
             role="radio"
             aria-checked={theme === option.value}
+            disabled={pending}
             onClick={() => choose(option.value)}
             className={
               theme === option.value

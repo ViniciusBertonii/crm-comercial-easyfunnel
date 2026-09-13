@@ -27,4 +27,23 @@ describe('ThemeToggle', () => {
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(screen.getByRole('radio', { name: 'Escuro' })).toBeChecked()
   })
+
+  it('ignora cliques enquanto uma troca está pendente', async () => {
+    const { setTheme } = await import('@/server/theme.actions')
+    vi.mocked(setTheme).mockReset()
+    let resolveFirst: (value: { ok: true; data: 'light' }) => void
+    const first = new Promise<{ ok: true; data: 'light' }>((resolve) => { resolveFirst = resolve })
+    vi.mocked(setTheme).mockReturnValueOnce(first)
+    render(<ThemeToggle initialTheme="dark" />)
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Claro' }))
+    expect(screen.getByRole('radio', { name: 'Escuro' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('radio', { name: 'Escuro' }))
+    expect(setTheme).toHaveBeenCalledTimes(1)
+
+    resolveFirst!({ ok: true, data: 'light' })
+    await screen.findByRole('radio', { name: 'Claro', checked: true })
+    expect(screen.getByRole('radio', { name: 'Claro' })).toBeEnabled()
+    expect(screen.getByRole('radio', { name: 'Escuro' })).toBeEnabled()
+  })
 })
