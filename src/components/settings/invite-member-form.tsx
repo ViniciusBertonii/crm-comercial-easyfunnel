@@ -34,24 +34,24 @@ export function InviteMemberForm({ organizationId }: { organizationId: string })
   return (
     <form onSubmit={handleSubmit} className="flex items-end gap-2">
       <div className="flex-1">
-        <label htmlFor="invite-email" className="mb-1 block text-xs text-gray-500">E-mail</label>
-        <input id="invite-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm" />
+        <label htmlFor="invite-email" className="mb-1 block text-xs text-texto-suave">E-mail</label>
+        <input id="invite-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-md border border-linha px-3 py-1.5 text-sm" />
       </div>
 
       <div>
-        <label htmlFor="invite-role" className="mb-1 block text-xs text-gray-500">Função</label>
-        <select id="invite-role" value={role} onChange={(e) => setRole(e.target.value as MembershipRole)} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm">
+        <label htmlFor="invite-role" className="mb-1 block text-xs text-texto-suave">Função</label>
+        <select id="invite-role" value={role} onChange={(e) => setRole(e.target.value as MembershipRole)} className="rounded-md border border-linha px-3 py-1.5 text-sm">
           {ROLE_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </select>
       </div>
 
-      <button type="submit" disabled={isPending} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50">
+      <button type="submit" disabled={isPending} className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50">
         {isPending ? 'Enviando...' : 'Convidar'}
       </button>
 
-      {feedback && <p className="w-full text-xs text-gray-500">{feedback}</p>}
+      {feedback && <p className="w-full text-xs text-texto-suave">{feedback}</p>}
     </form>
   )
 }

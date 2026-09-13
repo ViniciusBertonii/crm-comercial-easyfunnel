@@ -58,14 +58,14 @@ export function SourcesView({ result }: { result: SourcesResult }) {
   return (
     <div className="space-y-3">
       <div className="flex justify-end">
-        <button type="button" onClick={handleExportCsv} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+        <button type="button" onClick={handleExportCsv} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
           Exportar CSV
         </button>
       </div>
-      <div className="overflow-x-auto rounded-lg border border-gray-200">
+      <div className="overflow-x-auto rounded-lg border border-linha">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-500">
+            <tr className="border-b border-linha text-left text-texto-suave">
               {COLUMNS.map((col) => (
                 <th
                   key={col.label}
@@ -110,39 +110,39 @@ function FragmentRow({
 }) {
   return (
     <>
-      <tr className="border-b border-gray-100 last:border-0">
-        <td className="px-4 py-2 text-gray-900">
+      <tr className="border-b border-linha last:border-0">
+        <td className="px-4 py-2 text-texto-forte">
           {isExpandable ? (
             <button
               type="button"
               onClick={onToggle}
               aria-expanded={isOpen}
-              className="inline-flex items-center gap-1.5 hover:text-gray-600"
+              className="inline-flex items-center gap-1.5 hover:text-texto-suave"
             >
-              <span aria-hidden="true" className="text-xs text-gray-400">
+              <span aria-hidden="true" className="text-xs text-texto-suave">
                 {isOpen ? '▾' : '▸'}
               </span>
               {row.source}
-              <span className="text-xs text-gray-400">({row.campaigns.length})</span>
+              <span className="text-xs text-texto-suave">({row.campaigns.length})</span>
             </button>
           ) : (
             <span className="pl-5">{row.source}</span>
           )}
         </td>
-        <td className="px-4 py-2 text-right tabular-nums text-gray-600">{row.leads}</td>
-        <td className="px-4 py-2 text-right tabular-nums text-gray-600">{row.opportunities}</td>
-        <td className="px-4 py-2 text-right tabular-nums text-gray-600">{row.won}</td>
-        <td className="px-4 py-2 text-right tabular-nums text-gray-600">{brl(row.revenue)}</td>
-        <td className="px-4 py-2 text-right tabular-nums text-gray-600">
+        <td className="px-4 py-2 text-right tabular-nums text-texto-suave">{row.leads}</td>
+        <td className="px-4 py-2 text-right tabular-nums text-texto-suave">{row.opportunities}</td>
+        <td className="px-4 py-2 text-right tabular-nums text-texto-suave">{row.won}</td>
+        <td className="px-4 py-2 text-right tabular-nums text-texto-suave">{brl(row.revenue)}</td>
+        <td className="px-4 py-2 text-right tabular-nums text-texto-suave">
           {pct(row.conversionRate)}
         </td>
-        <td className="px-4 py-2 text-right tabular-nums text-gray-600">{brl(row.averageTicket)}</td>
+        <td className="px-4 py-2 text-right tabular-nums text-texto-suave">{brl(row.averageTicket)}</td>
       </tr>
       {isExpandable && isOpen &&
         row.campaigns.map((c) => (
-          <tr key={`${row.source}::${c.campaign}`} className="border-b border-gray-100 bg-gray-50/50">
-            <td className="px-4 py-1.5 pl-10 text-gray-600">{c.campaign}</td>
-            <td className="px-4 py-1.5 text-right tabular-nums text-gray-500">{c.leads}</td>
+          <tr key={`${row.source}::${c.campaign}`} className="border-b border-linha bg-superficie-2/50">
+            <td className="px-4 py-1.5 pl-10 text-texto-suave">{c.campaign}</td>
+            <td className="px-4 py-1.5 text-right tabular-nums text-texto-suave">{c.leads}</td>
             <td colSpan={5} />
           </tr>
         ))}

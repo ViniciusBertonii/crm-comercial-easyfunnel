@@ -94,21 +94,21 @@ export function NewConversationDialog({
         <DialogHeader><DialogTitle>Nova conversa</DialogTitle></DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="relative">
-            <label htmlFor="nc-subject" className="block text-xs text-gray-500">Contato ou lead</label>
+            <label htmlFor="nc-subject" className="block text-xs text-texto-suave">Contato ou lead</label>
             <input
               id="nc-subject" type="text" value={term} autoComplete="off"
               onChange={(e) => handleTermChange(e.target.value)}
               placeholder="Digite para buscar…"
-              className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+              className="w-full rounded-md border border-linha px-2 py-1.5 text-sm"
             />
             {!selected && results.length > 0 && (
-              <ul className="absolute z-10 mt-1 w-full rounded-md border border-gray-200 bg-white text-sm shadow-sm">
+              <ul className="absolute z-10 mt-1 w-full rounded-md border border-linha bg-superficie text-sm shadow-sm">
                 {results.map((r) => (
                   <li key={`${r.kind}:${r.id}`}>
                     <button
                       type="button"
                       onClick={() => handlePick(r)}
-                      className="block w-full px-2 py-1.5 text-left hover:bg-gray-50"
+                      className="block w-full px-2 py-1.5 text-left hover:bg-superficie-2"
                     >
                       {r.name} {r.kind === 'lead' ? '(lead)' : ''}
                     </button>
@@ -116,22 +116,22 @@ export function NewConversationDialog({
                 ))}
               </ul>
             )}
-            {searchError && <p className="mt-1 text-xs text-danger-600">{searchError}</p>}
+            {searchError && <p className="mt-1 text-xs text-alerta">{searchError}</p>}
           </div>
           <div>
-            <label htmlFor="nc-channel" className="block text-xs text-gray-500">Canal</label>
+            <label htmlFor="nc-channel" className="block text-xs text-texto-suave">Canal</label>
             <select
               id="nc-channel" value={channel} onChange={(e) => setChannel(e.target.value as ConversationChannel)}
-              className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+              className="w-full rounded-md border border-linha px-2 py-1.5 text-sm"
             >
               {CHANNEL_ORDER.map((ch) => <option key={ch} value={ch}>{CHANNEL_LABELS[ch]}</option>)}
             </select>
           </div>
-          {error && <p className="text-xs text-danger-600">{error}</p>}
+          {error && <p className="text-xs text-alerta">{error}</p>}
           <DialogFooter>
             <button
               type="submit" disabled={submitting}
-              className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+              className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50"
             >
               {submitting ? 'Criando…' : 'Iniciar conversa'}
             </button>

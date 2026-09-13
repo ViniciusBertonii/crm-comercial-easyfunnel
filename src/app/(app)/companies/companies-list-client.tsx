@@ -136,7 +136,7 @@ export function CompaniesListClient({
       return {
         ...column,
         render: (row) => (
-          <Link href={`/companies/${row.id}`} className="font-medium text-gray-900 hover:underline">
+          <Link href={`/companies/${row.id}`} className="font-medium text-texto-forte hover:underline">
             {row.name as string}
           </Link>
         ),
@@ -172,18 +172,18 @@ export function CompaniesListClient({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-gray-900">Empresas</h1>
+        <h1 className="text-lg font-semibold text-texto-forte">Empresas</h1>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setShowFilters((v) => !v)} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          <button type="button" onClick={() => setShowFilters((v) => !v)} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
             Filtros
           </button>
-          <button type="button" onClick={handleSaveView} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          <button type="button" onClick={handleSaveView} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
             Salvar view
           </button>
-          <button type="button" onClick={handleExportCsv} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          <button type="button" onClick={handleExportCsv} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
             Exportar CSV
           </button>
-          <button type="button" onClick={() => setDrawerOpen(true)} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+          <button type="button" onClick={() => setDrawerOpen(true)} className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90">
             Nova empresa
           </button>
         </div>
@@ -225,7 +225,7 @@ export function CompaniesListClient({
         />
       )}
 
-      {actionError && <p className="text-xs text-danger-600">{actionError}</p>}
+      {actionError && <p className="text-xs text-alerta">{actionError}</p>}
 
       <EntityTable
         columns={columns}
@@ -237,7 +237,7 @@ export function CompaniesListClient({
         onSortChange={handleSortChange}
         selectedIds={selectedIds}
         onSelectionChange={setSelectedIds}
-        emptyState={<p className="text-sm text-gray-500">Você ainda não tem empresas cadastradas.</p>}
+        emptyState={<p className="text-sm text-texto-suave">Você ainda não tem empresas cadastradas.</p>}
       />
 
       <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
@@ -247,15 +247,15 @@ export function CompaniesListClient({
           </DialogHeader>
           <form onSubmit={handleCreateSubmit} className="space-y-3">
             <div>
-              <label htmlFor="company-name" className="mb-1 block text-xs text-gray-500">Nome</label>
-              <input id="company-name" required value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm" />
+              <label htmlFor="company-name" className="mb-1 block text-xs text-texto-suave">Nome</label>
+              <input id="company-name" required value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-md border border-linha px-3 py-1.5 text-sm" />
             </div>
             <div>
-              <label htmlFor="company-domain" className="mb-1 block text-xs text-gray-500">Domínio</label>
-              <input id="company-domain" value={domain} onChange={(e) => setDomain(e.target.value)} className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm" />
+              <label htmlFor="company-domain" className="mb-1 block text-xs text-texto-suave">Domínio</label>
+              <input id="company-domain" value={domain} onChange={(e) => setDomain(e.target.value)} className="w-full rounded-md border border-linha px-3 py-1.5 text-sm" />
             </div>
-            {formError && <p className="text-xs text-danger-600">{formError}</p>}
-            <button type="submit" disabled={isPending} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50">
+            {formError && <p className="text-xs text-alerta">{formError}</p>}
+            <button type="submit" disabled={isPending} className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50">
               {isPending ? 'Criando...' : 'Criar empresa'}
             </button>
           </form>

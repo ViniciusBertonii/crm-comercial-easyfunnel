@@ -154,63 +154,63 @@ export function TasksListClient({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2">
-          <select aria-label="Filtrar por responsável" value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1.5 text-sm">
+          <select aria-label="Filtrar por responsável" value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value)} className="rounded-md border border-linha px-2 py-1.5 text-sm">
             <option value="">Todos os responsáveis</option>
             {owners.map((owner) => <option key={owner.id} value={owner.id}>{owner.name}</option>)}
           </select>
-          <select aria-label="Filtrar por tipo" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1.5 text-sm">
+          <select aria-label="Filtrar por tipo" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="rounded-md border border-linha px-2 py-1.5 text-sm">
             <option value="">Todos os tipos</option>
             {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
-          <select aria-label="Filtrar por prioridade" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1.5 text-sm">
+          <select aria-label="Filtrar por prioridade" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="rounded-md border border-linha px-2 py-1.5 text-sm">
             <option value="">Todas as prioridades</option>
             {Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
-          <select aria-label="Filtrar por pipeline" value={pipelineFilter} onChange={(e) => setPipelineFilter(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1.5 text-sm">
+          <select aria-label="Filtrar por pipeline" value={pipelineFilter} onChange={(e) => setPipelineFilter(e.target.value)} className="rounded-md border border-linha px-2 py-1.5 text-sm">
             <option value="">Todos os pipelines</option>
             {pipelines.map((pipeline) => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>)}
           </select>
         </div>
-        <button type="button" onClick={() => openCreateDialog()} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+        <button type="button" onClick={() => openCreateDialog()} className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90">
           + Nova tarefa
         </button>
       </div>
 
-      {actionError && <p className="text-xs text-danger-600">{actionError}</p>}
+      {actionError && <p className="text-xs text-alerta">{actionError}</p>}
 
       {BUCKET_ORDER.map((bucket) => (
         <section key={bucket}>
-          <h2 className="mb-2 text-sm font-semibold text-gray-700">{BUCKET_LABELS[bucket]}</h2>
+          <h2 className="mb-2 text-sm font-semibold text-texto">{BUCKET_LABELS[bucket]}</h2>
           {buckets[bucket].length === 0 ? (
-            <p className="rounded-lg border border-dashed border-gray-200 p-4 text-center text-xs text-gray-400">Nenhuma tarefa.</p>
+            <p className="rounded-lg border border-dashed border-linha p-4 text-center text-xs text-texto-suave">Nenhuma tarefa.</p>
           ) : (
-            <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200">
+            <ul className="divide-y divide-linha rounded-lg border border-linha">
               {buckets[bucket].map((task) => (
                 <li key={task.id} className="flex items-center justify-between gap-3 p-3 text-sm">
                   <div>
-                    <p className="font-medium text-gray-900">{task.title}</p>
-                    <p className="text-xs text-gray-500">
+                    <p className="font-medium text-texto-forte">{task.title}</p>
+                    <p className="text-xs text-texto-suave">
                       {TYPE_LABELS[task.type]} · {PRIORITY_LABELS[task.priority]}
                       {task.due_date && ` · ${task.due_date}${task.due_time ? ` ${task.due_time.slice(0, 5)}` : ''}`}
                       {relatedLabel(task) && ` · ${relatedLabel(task)}`}
                     </p>
                     {reschedulingId === task.id && (
                       <div className="mt-2 flex items-center gap-2">
-                        <input type="date" aria-label="Nova data" value={rescheduleDate} onChange={(e) => setRescheduleDate(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-xs" />
-                        <input type="time" aria-label="Novo horário" value={rescheduleTime} onChange={(e) => setRescheduleTime(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-xs" />
-                        <button type="button" onClick={() => handleReschedule(task.id)} className="rounded-md bg-accent px-2 py-1 text-xs font-medium text-white">Salvar</button>
+                        <input type="date" aria-label="Nova data" value={rescheduleDate} onChange={(e) => setRescheduleDate(e.target.value)} className="rounded-md border border-linha px-2 py-1 text-xs" />
+                        <input type="time" aria-label="Novo horário" value={rescheduleTime} onChange={(e) => setRescheduleTime(e.target.value)} className="rounded-md border border-linha px-2 py-1 text-xs" />
+                        <button type="button" onClick={() => handleReschedule(task.id)} className="rounded-md bg-destaque px-2 py-1 text-xs font-medium text-sobre-destaque">Salvar</button>
                       </div>
                     )}
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {task.status === 'pending' && (
                       <>
-                        <button type="button" onClick={() => setCompletingTask(task)} className="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-700 hover:bg-gray-50">Concluir</button>
-                        <button type="button" onClick={() => setReschedulingId(reschedulingId === task.id ? null : task.id)} className="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-700 hover:bg-gray-50">Reagendar</button>
-                        <button type="button" onClick={() => openEditDialog(task)} className="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-700 hover:bg-gray-50">Editar</button>
+                        <button type="button" onClick={() => setCompletingTask(task)} className="rounded-md border border-linha px-2 py-1 text-xs text-texto hover:bg-superficie-2">Concluir</button>
+                        <button type="button" onClick={() => setReschedulingId(reschedulingId === task.id ? null : task.id)} className="rounded-md border border-linha px-2 py-1 text-xs text-texto hover:bg-superficie-2">Reagendar</button>
+                        <button type="button" onClick={() => openEditDialog(task)} className="rounded-md border border-linha px-2 py-1 text-xs text-texto hover:bg-superficie-2">Editar</button>
                       </>
                     )}
-                    <button type="button" onClick={() => handleDelete(task.id)} className="rounded-md border border-gray-200 px-2 py-1 text-xs text-danger-600 hover:bg-danger-50">Excluir</button>
+                    <button type="button" onClick={() => handleDelete(task.id)} className="rounded-md border border-linha px-2 py-1 text-xs text-alerta hover:bg-alerta/10">Excluir</button>
                   </div>
                 </li>
               ))}

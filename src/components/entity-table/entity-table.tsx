@@ -59,7 +59,7 @@ export function ColumnManager({
 
   return (
     <Popover>
-      <PopoverTrigger className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+      <PopoverTrigger className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
         Colunas
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 space-y-1">
@@ -81,17 +81,17 @@ export function ColumnManager({
                   aria-label={`Largura de ${column.label}`}
                   value={columnState.widths[key] ?? 'md'}
                   onChange={(e) => setWidth(key, e.target.value as ColumnWidth)}
-                  className="rounded border border-gray-200 text-xs"
+                  className="rounded border border-linha text-xs"
                 >
                   <option value="sm">Pequena</option>
                   <option value="md">Média</option>
                   <option value="lg">Grande</option>
                 </select>
                 <button type="button" aria-label={`Mover ${column.label} para cima`} onClick={() => move(key, -1)}>
-                  <ChevronUp className="h-3 w-3 text-gray-400" />
+                  <ChevronUp className="h-3 w-3 text-texto-suave" />
                 </button>
                 <button type="button" aria-label={`Mover ${column.label} para baixo`} onClick={() => move(key, 1)}>
-                  <ChevronDown className="h-3 w-3 text-gray-400" />
+                  <ChevronDown className="h-3 w-3 text-texto-suave" />
                 </button>
               </div>
             </div>
@@ -134,16 +134,16 @@ export function EntityTable({
   }
 
   if (rows.length === 0 && emptyState) {
-    return <div className="rounded-lg border border-dashed border-gray-200 p-12">{emptyState}</div>
+    return <div className="rounded-lg border border-dashed border-linha p-12">{emptyState}</div>
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200">
-      <div className="flex justify-end border-b border-gray-200 p-2">
+    <div className="overflow-x-auto rounded-lg border border-linha">
+      <div className="flex justify-end border-b border-linha p-2">
         <ColumnManager columns={columns} columnState={columnState} onColumnStateChange={onColumnStateChange} />
       </div>
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500">
+        <thead className="border-b border-linha bg-superficie-2 text-xs text-texto-suave">
           <tr>
             <th scope="col" className="w-8 px-3 py-2">
               <input type="checkbox" aria-label="Selecionar todos" checked={allSelected} onChange={toggleAll} />
@@ -162,11 +162,11 @@ export function EntityTable({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100">
+        <tbody className="divide-y divide-linha">
           {rows.map((row) => {
             const id = getRowId(row)
             return (
-              <tr key={id} className="hover:bg-gray-50">
+              <tr key={id} className="hover:bg-superficie-2">
                 <td className="px-3 py-2">
                   <input
                     type="checkbox"
@@ -176,7 +176,7 @@ export function EntityTable({
                   />
                 </td>
                 {visibleColumns.map((column) => (
-                  <td key={column.key} className="px-3 py-2 text-gray-700">
+                  <td key={column.key} className="px-3 py-2 text-texto">
                     {column.render ? column.render(row) : String(row[column.key] ?? '')}
                   </td>
                 ))}

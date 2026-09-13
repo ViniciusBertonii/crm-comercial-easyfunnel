@@ -51,25 +51,25 @@ export function SignupForm() {
       <button
         type="button"
         onClick={handleGoogleSignIn}
-        className="rounded-md border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+        className="rounded-md border border-linha px-3 py-2 text-sm font-medium text-texto hover:bg-superficie-2"
       >
         Continuar com Google
       </button>
 
-      <div className="text-center text-xs text-gray-400">ou</div>
+      <div className="text-center text-xs text-texto-suave">ou</div>
 
-      <label htmlFor="full-name" className="text-xs text-gray-500">Nome completo</label>
-      <input id="full-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} className="rounded-md border border-gray-200 px-3 py-2 text-sm" />
+      <label htmlFor="full-name" className="text-xs text-texto-suave">Nome completo</label>
+      <input id="full-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} className="rounded-md border border-linha px-3 py-2 text-sm" />
 
-      <label htmlFor="email" className="text-xs text-gray-500">E-mail</label>
-      <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="rounded-md border border-gray-200 px-3 py-2 text-sm" />
+      <label htmlFor="email" className="text-xs text-texto-suave">E-mail</label>
+      <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="rounded-md border border-linha px-3 py-2 text-sm" />
 
-      <label htmlFor="password" className="text-xs text-gray-500">Senha</label>
-      <input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="rounded-md border border-gray-200 px-3 py-2 text-sm" />
+      <label htmlFor="password" className="text-xs text-texto-suave">Senha</label>
+      <input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="rounded-md border border-linha px-3 py-2 text-sm" />
 
-      {error && <p className="text-xs text-danger-600">{error}</p>}
+      {error && <p className="text-xs text-alerta">{error}</p>}
 
-      <button type="submit" disabled={isSubmitting} className="rounded-md bg-accent px-3 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50">
+      <button type="submit" disabled={isSubmitting} className="rounded-md bg-destaque px-3 py-2 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50">
         {isSubmitting ? 'Criando conta...' : 'Criar conta'}
       </button>
     </form>

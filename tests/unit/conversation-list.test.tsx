@@ -82,8 +82,8 @@ describe('ConversationList', () => {
         currentUserId="me" role="gestor" onNewConversation={vi.fn()}
       />,
     )
-    expect(screen.getByRole('link', { name: /João/ })).toHaveClass('bg-gray-50')
-    expect(screen.getByRole('link', { name: /Maria/ })).not.toHaveClass('bg-gray-50')
+    expect(screen.getByRole('link', { name: /João/ })).toHaveClass('bg-superficie-2')
+    expect(screen.getByRole('link', { name: /Maria/ })).not.toHaveClass('bg-superficie-2')
   })
 
   it('não marca nenhuma conversa como ativa quando o pathname não bate com nenhum id', () => {
@@ -94,7 +94,7 @@ describe('ConversationList', () => {
         currentUserId="me" role="gestor" onNewConversation={vi.fn()}
       />,
     )
-    expect(screen.getByRole('link', { name: /João/ })).not.toHaveClass('bg-gray-50')
-    expect(screen.getByRole('link', { name: /Maria/ })).not.toHaveClass('bg-gray-50')
+    expect(screen.getByRole('link', { name: /João/ })).not.toHaveClass('bg-superficie-2')
+    expect(screen.getByRole('link', { name: /Maria/ })).not.toHaveClass('bg-superficie-2')
   })
 })

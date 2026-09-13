@@ -39,22 +39,22 @@ export function ActivityFormDialog({
         <DialogHeader><DialogTitle>Registrar atividade</DialogTitle></DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
-            <label htmlFor="activity-type" className="block text-xs text-gray-500">Tipo</label>
-            <select id="activity-type" value={type} onChange={(e) => setType(e.target.value as ActivityType)} className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm">
+            <label htmlFor="activity-type" className="block text-xs text-texto-suave">Tipo</label>
+            <select id="activity-type" value={type} onChange={(e) => setType(e.target.value as ActivityType)} className="w-full rounded-md border border-linha px-2 py-1.5 text-sm">
               {Object.entries(ACTIVITY_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
           <div>
-            <label htmlFor="activity-result" className="block text-xs text-gray-500">Resultado</label>
-            <input id="activity-result" value={result} onChange={(e) => setResult(e.target.value)} className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm" />
+            <label htmlFor="activity-result" className="block text-xs text-texto-suave">Resultado</label>
+            <input id="activity-result" value={result} onChange={(e) => setResult(e.target.value)} className="w-full rounded-md border border-linha px-3 py-1.5 text-sm" />
           </div>
           <div>
-            <label htmlFor="activity-observations" className="block text-xs text-gray-500">Observações</label>
-            <textarea id="activity-observations" value={observations} onChange={(e) => setObservations(e.target.value)} rows={2} className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm" />
+            <label htmlFor="activity-observations" className="block text-xs text-texto-suave">Observações</label>
+            <textarea id="activity-observations" value={observations} onChange={(e) => setObservations(e.target.value)} rows={2} className="w-full rounded-md border border-linha px-3 py-1.5 text-sm" />
           </div>
-          {error && <p className="text-xs text-danger-600">{error}</p>}
+          {error && <p className="text-xs text-alerta">{error}</p>}
           <DialogFooter>
-            <button type="submit" disabled={submitting} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50">
+            <button type="submit" disabled={submitting} className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50">
               {submitting ? 'Salvando...' : 'Registrar'}
             </button>
           </DialogFooter>

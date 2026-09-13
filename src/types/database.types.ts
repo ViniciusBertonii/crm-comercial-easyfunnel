@@ -1806,6 +1806,7 @@ export type Database = {
           email: string
           full_name: string | null
           id: string
+          ui_theme: string
         }
         Insert: {
           avatar_url?: string | null
@@ -1813,6 +1814,7 @@ export type Database = {
           email: string
           full_name?: string | null
           id: string
+          ui_theme?: string
         }
         Update: {
           avatar_url?: string | null
@@ -1820,6 +1822,7 @@ export type Database = {
           email?: string
           full_name?: string | null
           id?: string
+          ui_theme?: string
         }
         Relationships: []
       }

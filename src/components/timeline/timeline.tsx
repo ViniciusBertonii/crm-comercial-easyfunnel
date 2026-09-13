@@ -51,36 +51,36 @@ export function Timeline({
   return (
     <div className="space-y-4">
       <form onSubmit={handleSubmit} className="space-y-2">
-        <label htmlFor="new-note" className="text-xs text-gray-500">Nova nota</label>
+        <label htmlFor="new-note" className="text-xs text-texto-suave">Nova nota</label>
         <textarea
           id="new-note" value={draft} onChange={(e) => setDraft(e.target.value)}
-          className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm" rows={2}
+          className="w-full rounded-md border border-linha px-3 py-1.5 text-sm" rows={2}
         />
-        <button type="submit" disabled={isSubmitting} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50">
+        <button type="submit" disabled={isSubmitting} className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50">
           {isSubmitting ? 'Adicionando...' : 'Adicionar nota'}
         </button>
       </form>
 
       <ul className="space-y-3">
         {merged.map((item) => (
-          <li key={`${item.kind}-${item.data.id}`} className="rounded-lg border border-gray-100 p-3 text-sm">
-            <div className="mb-1 text-xs text-gray-400">{formatDate(item.timestamp)}</div>
+          <li key={`${item.kind}-${item.data.id}`} className="rounded-lg border border-linha p-3 text-sm">
+            <div className="mb-1 text-xs text-texto-suave">{formatDate(item.timestamp)}</div>
             {item.kind === 'activity' ? (
-              <p className="text-gray-600">{describeActivity(item.data)}</p>
+              <p className="text-texto-suave">{describeActivity(item.data)}</p>
             ) : item.kind === 'message' ? (
-              <p className="text-gray-600">
+              <p className="text-texto-suave">
                 {item.data.direction === 'outbound' ? '→' : '←'} {CHANNEL_LABELS[item.data.channel]}: &ldquo;{item.data.body}&rdquo;
               </p>
             ) : (
               <div>
-                <p className="text-gray-800">{item.data.content}</p>
-                <div className="mt-1 flex items-center gap-3 text-xs text-gray-400">
+                <p className="text-texto-forte">{item.data.content}</p>
+                <div className="mt-1 flex items-center gap-3 text-xs text-texto-suave">
                   <span>{item.data.author_name}</span>
                   <button type="button" aria-label="Fixar nota" onClick={() => onTogglePin(item.data.id, !item.data.pinned)}>
-                    <Pin className={`h-3 w-3 ${item.data.pinned ? 'fill-accent text-accent' : ''}`} />
+                    <Pin className={`h-3 w-3 ${item.data.pinned ? 'fill-destaque text-destaque' : ''}`} />
                   </button>
                   <button type="button" aria-label="Excluir nota" onClick={() => onDeleteNote(item.data.id)}>
-                    <Trash2 className="h-3 w-3 hover:text-danger-600" />
+                    <Trash2 className="h-3 w-3 hover:text-alerta" />
                   </button>
                 </div>
               </div>

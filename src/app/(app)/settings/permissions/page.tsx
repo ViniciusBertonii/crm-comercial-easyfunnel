@@ -17,8 +17,8 @@ export default async function SettingsPermissionsPage() {
   if (!membership || (membership.role !== 'admin' && membership.role !== 'gestor')) {
     return (
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-lg font-semibold text-gray-900">Permissões</h1>
-        <p className="mt-2 text-sm text-gray-500">Você não tem acesso a esta área.</p>
+        <h1 className="text-lg font-semibold text-texto-forte">Permissões</h1>
+        <p className="mt-2 text-sm text-texto-suave">Você não tem acesso a esta área.</p>
       </div>
     )
   }

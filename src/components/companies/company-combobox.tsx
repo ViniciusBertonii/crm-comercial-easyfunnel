@@ -62,7 +62,7 @@ export function CompanyCombobox({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           aria-label="Selecionar empresa"
-          className="flex-1 rounded-md border border-gray-200 px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-50"
+          className="flex-1 rounded-md border border-linha px-3 py-1.5 text-left text-sm text-texto hover:bg-superficie-2"
         >
           {selected ? selected.name : 'Selecionar empresa'}
         </PopoverTrigger>
@@ -71,16 +71,16 @@ export function CompanyCombobox({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar ou criar empresa..."
-            className="mb-2 w-full rounded-md border border-gray-200 px-2 py-1 text-sm"
+            className="mb-2 w-full rounded-md border border-linha px-2 py-1 text-sm"
           />
-          {createError && <p className="mb-2 text-xs text-danger-600">{createError}</p>}
+          {createError && <p className="mb-2 text-xs text-alerta">{createError}</p>}
           <ul role="listbox" className="max-h-48 space-y-1 overflow-y-auto">
             {matches.map((company) => (
               <li key={company.id}>
                 <button
                   type="button" role="option" aria-selected={company.id === selectedCompanyId}
                   onClick={() => handleSelect(company.id)}
-                  className="w-full rounded px-2 py-1 text-left text-sm hover:bg-gray-50"
+                  className="w-full rounded px-2 py-1 text-left text-sm hover:bg-superficie-2"
                 >
                   {company.name}
                 </button>
@@ -91,7 +91,7 @@ export function CompanyCombobox({
                 <button
                   type="button" role="option" aria-selected="false"
                   onClick={handleCreate}
-                  className="w-full rounded px-2 py-1 text-left text-sm text-accent hover:bg-gray-50"
+                  className="w-full rounded px-2 py-1 text-left text-sm text-destaque hover:bg-superficie-2"
                 >
                   Criar empresa &quot;{query.trim()}&quot;
                 </button>
@@ -105,7 +105,7 @@ export function CompanyCombobox({
         <button
           type="button" aria-label="Remover empresa"
           onClick={() => onSelect(null)}
-          className="text-gray-400 hover:text-danger-600"
+          className="text-texto-suave hover:text-alerta"
         >
           <X className="h-4 w-4" />
         </button>

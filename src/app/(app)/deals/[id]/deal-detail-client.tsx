@@ -154,32 +154,32 @@ export function DealDetailClient({
           <div>
             {isEditing ? (
               <div className="space-y-2">
-                <label htmlFor="edit-title" className="block text-xs text-gray-500">Título</label>
-                <input id="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-lg font-semibold" />
-                <label htmlFor="edit-value" className="block text-xs text-gray-500">Valor</label>
-                <input id="edit-value" type="number" value={value} onChange={(e) => setValue(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
-                <label htmlFor="edit-expected-date" className="block text-xs text-gray-500">Previsão de fechamento</label>
-                <input id="edit-expected-date" type="date" value={expectedCloseDate} onChange={(e) => setExpectedCloseDate(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
-                <label htmlFor="edit-probability" className="block text-xs text-gray-500">Probabilidade (%)</label>
-                <input id="edit-probability" type="number" min={0} max={100} value={probability} onChange={(e) => setProbability(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
-                <span className="block text-xs text-gray-500">Contato</span>
+                <label htmlFor="edit-title" className="block text-xs text-texto-suave">Título</label>
+                <input id="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} className="rounded-md border border-linha px-2 py-1 text-lg font-semibold" />
+                <label htmlFor="edit-value" className="block text-xs text-texto-suave">Valor</label>
+                <input id="edit-value" type="number" value={value} onChange={(e) => setValue(e.target.value)} className="rounded-md border border-linha px-2 py-1 text-sm" />
+                <label htmlFor="edit-expected-date" className="block text-xs text-texto-suave">Previsão de fechamento</label>
+                <input id="edit-expected-date" type="date" value={expectedCloseDate} onChange={(e) => setExpectedCloseDate(e.target.value)} className="rounded-md border border-linha px-2 py-1 text-sm" />
+                <label htmlFor="edit-probability" className="block text-xs text-texto-suave">Probabilidade (%)</label>
+                <input id="edit-probability" type="number" min={0} max={100} value={probability} onChange={(e) => setProbability(e.target.value)} className="rounded-md border border-linha px-2 py-1 text-sm" />
+                <span className="block text-xs text-texto-suave">Contato</span>
                 <ContactCombobox availableContacts={availableContacts} selectedContactId={contactId} onSelect={setContactId} onCreateContact={handleCreateContact} />
-                <span className="block text-xs text-gray-500">Empresa</span>
+                <span className="block text-xs text-texto-suave">Empresa</span>
                 <CompanyCombobox availableCompanies={availableCompanies} selectedCompanyId={companyId} onSelect={setCompanyId} onCreateCompany={handleCreateCompany} />
-                <button type="button" onClick={handleSaveEdit} className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-white">Salvar</button>
+                <button type="button" onClick={handleSaveEdit} className="rounded-md bg-destaque px-3 py-1 text-sm font-medium text-sobre-destaque">Salvar</button>
               </div>
             ) : (
               <>
-                <h1 className="text-lg font-semibold text-gray-900">{deal.title}</h1>
-                <p className="text-sm text-gray-500">
+                <h1 className="text-lg font-semibold text-texto-forte">{deal.title}</h1>
+                <p className="text-sm text-texto-suave">
                   Etapa: {deal.stage_name}
                   {' · '}
                   <Link href="/pipeline" className="hover:underline">Ver no pipeline</Link>
                 </p>
-                <p className="text-xs text-gray-400">{daysInStageLabel(deal.stage_entered_at)}</p>
-                {deal.value !== null && <p className="text-sm text-gray-700">{deal.value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>}
-                {deal.company && <Link href={`/companies/${deal.company.id}`} className="text-sm text-gray-500 hover:underline">{deal.company.name}</Link>}
-                {deal.contact && <Link href={`/contacts/${deal.contact.id}`} className="block text-sm text-gray-500 hover:underline">{deal.contact.name}</Link>}
+                <p className="text-xs text-texto-suave">{daysInStageLabel(deal.stage_entered_at)}</p>
+                {deal.value !== null && <p className="text-sm text-texto">{deal.value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>}
+                {deal.company && <Link href={`/companies/${deal.company.id}`} className="text-sm text-texto-suave hover:underline">{deal.company.name}</Link>}
+                {deal.contact && <Link href={`/contacts/${deal.contact.id}`} className="block text-sm text-texto-suave hover:underline">{deal.contact.name}</Link>}
               </>
             )}
             <div className="mt-2">
@@ -201,16 +201,16 @@ export function DealDetailClient({
                 onCreateTag={handleCreateTagAndAttach}
               />
             </div>
-            {actionError && <p className="mt-1 text-xs text-danger-600">{actionError}</p>}
+            {actionError && <p className="mt-1 text-xs text-alerta">{actionError}</p>}
           </div>
 
-          <button type="button" onClick={() => setIsEditing((v) => !v)} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          <button type="button" onClick={() => setIsEditing((v) => !v)} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
             {isEditing ? 'Cancelar' : 'Editar'}
           </button>
         </div>
 
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-gray-700">Tarefas e atividades</h2>
+          <h2 className="mb-2 text-sm font-semibold text-texto">Tarefas e atividades</h2>
           <EntityTasksPanel
             tasks={openTasks}
             onCreateTask={() => openTaskDialog('general')}
@@ -221,7 +221,7 @@ export function DealDetailClient({
         </section>
 
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-gray-700">Histórico</h2>
+          <h2 className="mb-2 text-sm font-semibold text-texto">Histórico</h2>
           <Timeline
             activityLog={activityLog}
             notes={notes}
@@ -250,7 +250,7 @@ export function DealDetailClient({
 
       <div className="space-y-4">
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-gray-700">Campos personalizados</h2>
+          <h2 className="mb-2 text-sm font-semibold text-texto">Campos personalizados</h2>
           <CustomFieldsPanel
             definitions={customFieldDefinitions}
             values={customFieldValues}

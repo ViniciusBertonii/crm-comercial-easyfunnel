@@ -38,24 +38,24 @@ export function TaskCompleteDialog({
         {!completed ? (
           <div className="space-y-3">
             <div>
-              <label htmlFor="complete-result" className="block text-xs text-gray-500">Resultado (opcional)</label>
+              <label htmlFor="complete-result" className="block text-xs text-texto-suave">Resultado (opcional)</label>
               <input
                 id="complete-result" value={result} onChange={(e) => setResult(e.target.value)}
-                className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+                className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
               />
             </div>
             <div>
-              <label htmlFor="complete-observations" className="block text-xs text-gray-500">Observações (opcional)</label>
+              <label htmlFor="complete-observations" className="block text-xs text-texto-suave">Observações (opcional)</label>
               <textarea
                 id="complete-observations" value={observations} onChange={(e) => setObservations(e.target.value)}
-                rows={2} className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+                rows={2} className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
               />
             </div>
-            {error && <p className="text-xs text-danger-600">{error}</p>}
+            {error && <p className="text-xs text-alerta">{error}</p>}
             <DialogFooter>
               <button
                 type="button" disabled={submitting} onClick={handleComplete}
-                className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+                className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50"
               >
                 {submitting ? 'Concluindo...' : 'Concluir'}
               </button>
@@ -63,18 +63,18 @@ export function TaskCompleteDialog({
           </div>
         ) : (
           <div className="space-y-3 text-sm">
-            <p className="text-gray-700">Tarefa concluída.</p>
+            <p className="text-texto">Tarefa concluída.</p>
             <DialogFooter>
               <button
                 type="button" onClick={() => handleOpenChange(false)}
-                className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+                className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2"
               >
                 Fechar
               </button>
               <button
                 type="button"
                 onClick={() => { handleOpenChange(false); onCreateNext() }}
-                className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover"
+                className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90"
               >
                 Criar próxima tarefa
               </button>

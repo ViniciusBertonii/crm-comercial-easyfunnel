@@ -65,7 +65,7 @@ export function ConversationThread({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 border-b border-gray-200 p-3">
+      <div className="flex items-center gap-2 border-b border-linha p-3">
         <ChannelBadge channel={channel} />
       </div>
       <div className="flex-1 space-y-2 overflow-y-auto p-4">
@@ -73,11 +73,11 @@ export function ConversationThread({
           <div
             key={m.id} data-testid="message-bubble"
             className={`max-w-[70%] rounded-lg px-3 py-2 text-sm ${
-              m.direction === 'outbound' ? 'ml-auto bg-accent text-white' : 'bg-gray-100 text-gray-800'
+              m.direction === 'outbound' ? 'ml-auto bg-destaque text-sobre-destaque' : 'bg-superficie-2 text-texto-forte'
             }`}
           >
             <p>{m.body}</p>
-            <p className={`mt-1 text-xs ${m.direction === 'outbound' ? 'text-white/70' : 'text-gray-400'}`}>
+            <p className={`mt-1 text-xs ${m.direction === 'outbound' ? 'text-sobre-destaque/70' : 'text-texto-suave'}`}>
               {m.authorName ? `${m.authorName} · ` : ''}{formatRelativeTime(m.sentAt)}
             </p>
           </div>

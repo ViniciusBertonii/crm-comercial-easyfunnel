@@ -21,21 +21,21 @@ export function TeamMembersPanel({
   const available = orgMembers.filter((m) => !memberIds.has(m.userId))
 
   return (
-    <div className="mt-3 border-t border-gray-100 pt-3">
-      <ul className="divide-y divide-gray-100">
+    <div className="mt-3 border-t border-linha pt-3">
+      <ul className="divide-y divide-linha">
         {team.members.map((member) => (
           <li key={member.userId} className="flex items-center justify-between py-1.5 text-sm">
             <span>{memberLabel(member)}</span>
             <button
               type="button" onClick={() => onRemoveMember(member.userId)}
-              className="text-xs text-gray-400 hover:text-danger-600"
+              className="text-xs text-texto-suave hover:text-alerta"
             >
               Remover
             </button>
           </li>
         ))}
         {team.members.length === 0 && (
-          <li className="py-1.5 text-sm text-gray-400">Nenhum membro nesta equipe.</li>
+          <li className="py-1.5 text-sm text-texto-suave">Nenhum membro nesta equipe.</li>
         )}
       </ul>
 
@@ -45,7 +45,7 @@ export function TeamMembersPanel({
             aria-label="Adicionar membro à equipe"
             value={selected}
             onChange={(e) => setSelected(e.target.value)}
-            className="flex-1 rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+            className="flex-1 rounded-md border border-linha px-2 py-1.5 text-sm"
           >
             <option value="">Selecione um membro…</option>
             {available.map((member) => (
@@ -56,13 +56,13 @@ export function TeamMembersPanel({
             type="button"
             disabled={!selected}
             onClick={() => { onAddMember(selected); setSelected('') }}
-            className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+            className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50"
           >
             Adicionar
           </button>
         </div>
       ) : (
-        <p className="mt-3 text-xs text-gray-400">Todos os membros da organização já estão nesta equipe.</p>
+        <p className="mt-3 text-xs text-texto-suave">Todos os membros da organização já estão nesta equipe.</p>
       )}
     </div>
   )

@@ -10,13 +10,13 @@ export function RecentLeadsCard({ leads }: { leads: HomeLeadItem[] }) {
   return (
     <HomeCard title="Leads recentes" viewAllHref="/leads">
       {leads.length === 0 ? (
-        <p className="text-sm text-gray-500">Nenhum lead recente.</p>
+        <p className="text-sm text-texto-suave">Nenhum lead recente.</p>
       ) : (
-        <ul className="divide-y divide-gray-100">
+        <ul className="divide-y divide-linha">
           {leads.map((lead) => (
             <li key={lead.id} className="flex items-center justify-between py-1.5 text-sm">
-              <Link href={`/leads/${lead.id}`} className="text-gray-800 hover:text-accent">{lead.name}</Link>
-              <span className="text-xs text-gray-400">{lead.source ?? '—'} · {formatDate(lead.createdAt)}</span>
+              <Link href={`/leads/${lead.id}`} className="text-texto-forte hover:text-destaque">{lead.name}</Link>
+              <span className="text-xs text-texto-suave">{lead.source ?? '—'} · {formatDate(lead.createdAt)}</span>
             </li>
           ))}
         </ul>

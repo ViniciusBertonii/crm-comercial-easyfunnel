@@ -39,40 +39,40 @@ export function MessageComposer({
   }
 
   return (
-    <div className="border-t border-gray-200 p-3">
-      {error && <p className="mb-1 text-xs text-danger-600">{error}</p>}
+    <div className="border-t border-linha p-3">
+      {error && <p className="mb-1 text-xs text-alerta">{error}</p>}
       <form onSubmit={handleSend} className="flex items-end gap-2">
         <textarea
           value={body} onChange={(e) => setBody(e.target.value)}
           placeholder="Escreva uma resposta…" rows={2}
-          className="flex-1 resize-none rounded-md border border-gray-200 px-3 py-2 text-sm"
+          className="flex-1 resize-none rounded-md border border-linha px-3 py-2 text-sm"
         />
         <button
           type="submit" disabled={sending}
-          className="rounded-md bg-accent px-3 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+          className="rounded-md bg-destaque px-3 py-2 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50"
         >
           {sending ? 'Enviando…' : 'Enviar'}
         </button>
       </form>
       <Popover open={inboundOpen} onOpenChange={setInboundOpen}>
         <PopoverTrigger asChild>
-          <button type="button" className="mt-2 text-xs text-gray-500 hover:text-gray-700 hover:underline">
+          <button type="button" className="mt-2 text-xs text-texto-suave hover:text-texto hover:underline">
             Registrar mensagem recebida
           </button>
         </PopoverTrigger>
         <PopoverContent className="w-72 space-y-2">
           <form onSubmit={handleLogInbound} className="space-y-2">
-            <label htmlFor="inbound-body" className="block text-xs text-gray-500">Texto recebido</label>
+            <label htmlFor="inbound-body" className="block text-xs text-texto-suave">Texto recebido</label>
             <textarea
               id="inbound-body" value={inboundBody} onChange={(e) => setInboundBody(e.target.value)} rows={2}
-              className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+              className="w-full rounded-md border border-linha px-2 py-1.5 text-sm"
             />
-            <label htmlFor="inbound-at" className="block text-xs text-gray-500">Quando (opcional)</label>
+            <label htmlFor="inbound-at" className="block text-xs text-texto-suave">Quando (opcional)</label>
             <input
               id="inbound-at" type="datetime-local" value={inboundAt} onChange={(e) => setInboundAt(e.target.value)}
-              className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+              className="w-full rounded-md border border-linha px-2 py-1.5 text-sm"
             />
-            <button type="submit" className="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-700 hover:bg-gray-50">
+            <button type="submit" className="rounded-md border border-linha px-2 py-1 text-xs text-texto hover:bg-superficie-2">
               Registrar
             </button>
           </form>

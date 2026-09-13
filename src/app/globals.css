@@ -2,195 +2,184 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* A variante `dark:` dos primitivos do shadcn passa a seguir o atributo de tema (Fase V). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-manrope);
   --font-mono: var(--font-jetbrains-mono);
   --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent: #0f766e;
-  --color-accent-foreground: #ffffff;
-  --color-accent-hover: #0c5f58;
-  --color-accent-press: #0a4f49;
-  --color-accent-soft: #edf5f3;
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
+
+  /* Tokens semânticos da Fase V — fonte: src/lib/theme/tokens.ts */
+  --color-fundo: var(--fundo);
+  --color-navegacao: var(--navegacao);
+  --color-superficie: var(--superficie);
+  --color-superficie-2: var(--superficie-2);
+  --color-foco: var(--foco);
+  --color-linha: var(--linha);
+  --color-linha-forte: var(--linha-forte);
+  --color-texto-forte: var(--texto-forte);
+  --color-texto: var(--texto);
+  --color-texto-suave: var(--texto-suave);
+  --color-texto-apagado: var(--texto-apagado);
+  --color-destaque: var(--destaque);
+  --color-sobre-destaque: var(--sobre-destaque);
+  --color-sobre-etiqueta: var(--sobre-etiqueta);
+  --color-ok: var(--ok);
+  --color-aviso: var(--aviso);
+  --color-alerta: var(--alerta);
+  --color-grafico-1: var(--grafico-1);
+  --color-grafico-2: var(--grafico-2);
+  --color-grafico-3: var(--grafico-3);
+  --color-grafico-4: var(--grafico-4);
+  --color-grafico-5: var(--grafico-5);
+
+  /* Variáveis do shadcn (primitivos em src/components/ui) apontando para os tokens. */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 9px;
-  --radius-xl: 10px;
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* `accent` é o realce neutro do shadcn (itens de menu, comando). A cor da marca é `destaque`. */
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  /* Raio de canto: 0 a 4px (spec A.2). */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --radius-3xl: 4px;
+  --radius-4xl: 4px;
   --radius-pill: 999px;
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+:root,
+:root[data-theme="dark"] {
+  --fundo: #09191a;
+  --navegacao: #071415;
+  --superficie: #0f2627;
+  --superficie-2: #123233;
+  --foco: #1a4a49;
+  --linha: #13292a;
+  --linha-forte: #1d3d3d;
+  --texto-forte: #f3f8f7;
+  --texto: #dfece9;
+  --texto-suave: #8fb0aa;
+  --texto-apagado: #4f7a75;
+  --destaque: #e9d9b0;
+  --sobre-destaque: #09191a;
+  --sobre-etiqueta: #ffffff;
+  --ok: #1f7a74;
+  --aviso: #d8a23c;
+  --alerta: #f08a6a;
+  --grafico-1: #e9d9b0;
+  --grafico-2: #3aa597;
+  --grafico-3: #9cc7bf;
+  --grafico-4: #f08a6a;
+  --grafico-5: #6b9a94;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --fundo: #f3f6f5;
+  --navegacao: #e8eeec;
+  --superficie: #ffffff;
+  --superficie-2: #dde9e6;
+  --foco: #c3e0d9;
+  --linha: #d3dedb;
+  --linha-forte: #c3d1ce;
+  --texto-forte: #0d1b1a;
+  --texto: #1d2d2b;
+  --texto-suave: #4a6460;
+  --texto-apagado: #7f9591;
+  --destaque: #0f766e;
+  --sobre-destaque: #ffffff;
+  --sobre-etiqueta: #ffffff;
+  --ok: #0f766e;
+  --aviso: #964607;
+  --alerta: #a8380a;
+  --grafico-1: #0f766e;
+  --grafico-2: #b45309;
+  --grafico-3: #4a6460;
+  --grafico-4: #a8380a;
+  --grafico-5: #5b8f88;
+  color-scheme: light;
+}
+
+/* Mapeamento shadcn → tokens (vale para os dois temas porque só referencia variáveis). */
 :root {
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  /* Sequência de gráficos derivada da marca: ancorada no --accent (#0f766e,
-   * ~oklch(0.48 0.09 178)), variando luminosidade/croma no mesmo eixo teal —
-   * sem cores ad-hoc fora da paleta. */
-  --chart-1: oklch(0.48 0.09 178);
-  --chart-2: oklch(0.62 0.1 172);
-  --chart-3: oklch(0.72 0.08 195);
-  --chart-4: oklch(0.4 0.055 200);
-  --chart-5: oklch(0.83 0.045 185);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.55 0.09 178);
-  --chart-2: oklch(0.68 0.1 172);
-  --chart-3: oklch(0.78 0.08 195);
-  --chart-4: oklch(0.47 0.055 200);
-  --chart-5: oklch(0.86 0.045 185);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: var(--fundo);
+  --foreground: var(--texto);
+  --card: var(--superficie);
+  --card-foreground: var(--texto);
+  --popover: var(--superficie);
+  --popover-foreground: var(--texto);
+  --primary: var(--destaque);
+  --primary-foreground: var(--sobre-destaque);
+  --secondary: var(--superficie-2);
+  --secondary-foreground: var(--texto-forte);
+  --muted: var(--superficie-2);
+  --muted-foreground: var(--texto-suave);
+  --accent: var(--superficie-2);
+  --accent-foreground: var(--texto-forte);
+  --destructive: var(--alerta);
+  --border: var(--linha);
+  --input: var(--linha-forte);
+  --ring: var(--destaque);
+  --chart-1: var(--grafico-1);
+  --chart-2: var(--grafico-2);
+  --chart-3: var(--grafico-3);
+  --chart-4: var(--grafico-4);
+  --chart-5: var(--grafico-5);
+  --sidebar: var(--navegacao);
+  --sidebar-foreground: var(--texto-suave);
+  --sidebar-primary: var(--destaque);
+  --sidebar-primary-foreground: var(--sobre-destaque);
+  --sidebar-accent: var(--superficie);
+  --sidebar-accent-foreground: var(--texto-forte);
+  --sidebar-border: var(--linha);
+  --sidebar-ring: var(--destaque);
+  --radius: 0.25rem;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
     @apply font-sans;
   }
+  body {
+    background-color: var(--fundo);
+    color: var(--texto);
+  }
 }
 
-/*
- * EasyFunnel brand design tokens (Task 2).
- * Tailwind v4 is CSS-first, so `tailwind.config.ts` (kept as the literal source
- * of truth for these values, and imported directly by the design-tokens test)
- * is wired in below via the `@config` directive. That adds the brand color,
- * font and radius scales as Tailwind utility classes on top of the shadcn/ui
- * base theme generated above (the "teal", "gray", "success", "danger" and
- * "warning" color scales, plus the border radius "pill" size, all come from
- * this file this way). Keys that shadcn's own theme block above already
- * defines (the accent color and the sm/md/lg/xl radius sizes) were edited
- * directly in that block instead, since a CSS-authored theme key always wins
- * over the same key coming from this JS config compatibility layer.
- */
 @config "../../tailwind.config.ts";
-
-:root {
-  --color-accent: #0f766e;
-  --color-accent-hover: #0c5f58;
-  --color-accent-press: #0a4f49;
-  --color-accent-soft: #edf5f3;
-
-  --color-gray-0: #ffffff;
-  --color-gray-25: #fafbfa;
-  --color-gray-50: #f6f7f6;
-  --color-gray-100: #edefee;
-  --color-gray-200: #dce1e0;
-  --color-gray-300: #c3cac8;
-  --color-gray-400: #98a1a0;
-  --color-gray-500: #6e7877;
-  --color-gray-600: #5b6568;
-  --color-gray-700: #3c4446;
-  --color-gray-800: #242a2c;
-  --color-gray-900: #14181a;
-  --color-gray-950: #0e1113;
-
-  --color-success-50: #e9f5ee;
-  --color-success-600: #157f4c;
-  --color-success-700: #11623b;
-
-  --color-danger-50: #fdecea;
-  --color-danger-600: #b42318;
-  --color-danger-700: #8f1c13;
-
-  --color-warning-50: #fdf3e3;
-  --color-warning-600: #b45309;
-  --color-warning-700: #8f4107;
-
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 9px;
-  --radius-xl: 10px;
-  --radius-pill: 999px;
-}
-
-body {
-  background-color: var(--color-gray-25);
-  color: var(--color-gray-900);
-}

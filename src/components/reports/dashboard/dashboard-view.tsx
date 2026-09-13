@@ -59,7 +59,7 @@ export function DashboardView({
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
-        <button type="button" onClick={handleExportCsv} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+        <button type="button" onClick={handleExportCsv} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
           Exportar CSV
         </button>
       </div>
@@ -74,8 +74,8 @@ export function DashboardView({
         ))}
       </div>
 
-      <div className="rounded-lg border border-gray-200 p-4">
-        <h2 className="mb-3 text-sm font-medium text-gray-700">Receita ganha no período</h2>
+      <div className="rounded-lg border border-linha p-4">
+        <h2 className="mb-3 text-sm font-medium text-texto">Receita ganha no período</h2>
         <TimeSeries
           data={result.revenueSeries}
           valueFormat={formatBRL}

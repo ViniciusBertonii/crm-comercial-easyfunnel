@@ -7,7 +7,7 @@ export type CustomFieldDefinitionLike = {
   required: boolean
 }
 
-const INPUT_CLASS = 'w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm'
+const INPUT_CLASS = 'w-full rounded-md border border-linha px-3 py-1.5 text-sm'
 
 export function CustomFieldInput({
   definition, value, onChange,

@@ -41,14 +41,14 @@ export function FilterBuilder({
   }
 
   return (
-    <div className="space-y-2 rounded-lg border border-gray-200 p-3">
-      <label className="flex items-center gap-2 text-xs text-gray-500">
+    <div className="space-y-2 rounded-lg border border-linha p-3">
+      <label className="flex items-center gap-2 text-xs text-texto-suave">
         Combinar condições com
         <select
           aria-label="Combinar condições"
           value={value.combinator}
           onChange={(e) => onChange({ ...value, combinator: e.target.value as 'and' | 'or' })}
-          className="rounded border border-gray-200 text-xs"
+          className="rounded border border-linha text-xs"
         >
           <option value="and">E (todas)</option>
           <option value="or">OU (qualquer uma)</option>
@@ -66,7 +66,7 @@ export function FilterBuilder({
                 const nextField = fields.find((f) => f.key === e.target.value)!
                 updateCondition(index, { field: nextField.key, operator: OPERATORS_BY_TYPE[nextField.type][0].value })
               }}
-              className="rounded border border-gray-200 px-2 py-1 text-sm"
+              className="rounded border border-linha px-2 py-1 text-sm"
             >
               {fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
             </select>
@@ -75,7 +75,7 @@ export function FilterBuilder({
               aria-label="Operador"
               value={condition.operator}
               onChange={(e) => updateCondition(index, { operator: e.target.value })}
-              className="rounded border border-gray-200 px-2 py-1 text-sm"
+              className="rounded border border-linha px-2 py-1 text-sm"
             >
               {OPERATORS_BY_TYPE[field.type].map((op) => <option key={op.value} value={op.value}>{op.label}</option>)}
             </select>
@@ -85,7 +85,7 @@ export function FilterBuilder({
                 aria-label="Valor"
                 value={condition.value as string}
                 onChange={(e) => updateCondition(index, { value: e.target.value })}
-                className="rounded border border-gray-200 px-2 py-1 text-sm"
+                className="rounded border border-linha px-2 py-1 text-sm"
               >
                 <option value="">Selecione...</option>
                 {field.options?.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
@@ -96,18 +96,18 @@ export function FilterBuilder({
                 type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
                 value={condition.value as string}
                 onChange={(e) => updateCondition(index, { value: e.target.value })}
-                className="rounded border border-gray-200 px-2 py-1 text-sm"
+                className="rounded border border-linha px-2 py-1 text-sm"
               />
             )}
 
-            <button type="button" aria-label="Remover condição" onClick={() => removeCondition(index)} className="text-xs text-gray-400 hover:text-danger-600">
+            <button type="button" aria-label="Remover condição" onClick={() => removeCondition(index)} className="text-xs text-texto-suave hover:text-alerta">
               Remover
             </button>
           </div>
         )
       })}
 
-      <button type="button" onClick={addCondition} className="text-xs font-medium text-accent hover:text-accent-hover">
+      <button type="button" onClick={addCondition} className="text-xs font-medium text-destaque hover:text-destaque/80">
         + Adicionar condição
       </button>
     </div>

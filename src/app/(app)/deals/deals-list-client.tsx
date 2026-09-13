@@ -178,7 +178,7 @@ export function DealsListClient({
       return {
         ...column,
         render: (row) => (
-          <Link href={`/deals/${row.id}`} className="font-medium text-gray-900 hover:underline">
+          <Link href={`/deals/${row.id}`} className="font-medium text-texto-forte hover:underline">
             {row.title as string}
           </Link>
         ),
@@ -222,18 +222,18 @@ export function DealsListClient({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-gray-900">Negócios</h1>
+        <h1 className="text-lg font-semibold text-texto-forte">Negócios</h1>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setShowFilters((v) => !v)} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          <button type="button" onClick={() => setShowFilters((v) => !v)} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
             Filtros
           </button>
-          <button type="button" onClick={handleSaveView} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          <button type="button" onClick={handleSaveView} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
             Salvar view
           </button>
-          <button type="button" onClick={handleExportCsv} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          <button type="button" onClick={handleExportCsv} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
             Exportar CSV
           </button>
-          <button type="button" onClick={() => setDrawerOpen(true)} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+          <button type="button" onClick={() => setDrawerOpen(true)} className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90">
             Novo negócio
           </button>
         </div>
@@ -275,7 +275,7 @@ export function DealsListClient({
         />
       )}
 
-      {actionError && <p className="text-xs text-danger-600">{actionError}</p>}
+      {actionError && <p className="text-xs text-alerta">{actionError}</p>}
 
       <EntityTable
         columns={columns}
@@ -287,7 +287,7 @@ export function DealsListClient({
         onSortChange={handleSortChange}
         selectedIds={selectedIds}
         onSelectionChange={setSelectedIds}
-        emptyState={<p className="text-sm text-gray-500">Você ainda não tem negócios cadastrados.</p>}
+        emptyState={<p className="text-sm text-texto-suave">Você ainda não tem negócios cadastrados.</p>}
       />
 
       <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
@@ -297,35 +297,35 @@ export function DealsListClient({
           </DialogHeader>
           <form onSubmit={handleCreateSubmit} className="space-y-3">
             <div>
-              <label htmlFor="deal-title" className="mb-1 block text-xs text-gray-500">Título</label>
-              <input id="deal-title" required value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm" />
+              <label htmlFor="deal-title" className="mb-1 block text-xs text-texto-suave">Título</label>
+              <input id="deal-title" required value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-md border border-linha px-3 py-1.5 text-sm" />
             </div>
             <div>
-              <label htmlFor="deal-pipeline" className="mb-1 block text-xs text-gray-500">Pipeline</label>
-              <select id="deal-pipeline" value={pipelineId} onChange={(e) => handlePipelineChange(e.target.value)} className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm">
+              <label htmlFor="deal-pipeline" className="mb-1 block text-xs text-texto-suave">Pipeline</label>
+              <select id="deal-pipeline" value={pipelineId} onChange={(e) => handlePipelineChange(e.target.value)} className="w-full rounded-md border border-linha px-3 py-1.5 text-sm">
                 {pipelines.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
             <div>
-              <label htmlFor="deal-stage" className="mb-1 block text-xs text-gray-500">Etapa</label>
-              <select id="deal-stage" value={stageId} onChange={(e) => setStageId(e.target.value)} className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm">
+              <label htmlFor="deal-stage" className="mb-1 block text-xs text-texto-suave">Etapa</label>
+              <select id="deal-stage" value={stageId} onChange={(e) => setStageId(e.target.value)} className="w-full rounded-md border border-linha px-3 py-1.5 text-sm">
                 {selectedPipeline?.stages.filter((s) => s.stage_type === 'open').map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </div>
             <div>
-              <span className="mb-1 block text-xs text-gray-500">Contato</span>
+              <span className="mb-1 block text-xs text-texto-suave">Contato</span>
               <ContactCombobox availableContacts={availableContacts} selectedContactId={contactId} onSelect={setContactId} onCreateContact={handleCreateContact} />
             </div>
             <div>
-              <span className="mb-1 block text-xs text-gray-500">Empresa</span>
+              <span className="mb-1 block text-xs text-texto-suave">Empresa</span>
               <CompanyCombobox availableCompanies={availableCompanies} selectedCompanyId={companyId} onSelect={setCompanyId} onCreateCompany={handleCreateCompany} />
             </div>
             <div>
-              <label htmlFor="deal-value" className="mb-1 block text-xs text-gray-500">Valor</label>
-              <input id="deal-value" type="number" value={value} onChange={(e) => setValue(e.target.value)} className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm" />
+              <label htmlFor="deal-value" className="mb-1 block text-xs text-texto-suave">Valor</label>
+              <input id="deal-value" type="number" value={value} onChange={(e) => setValue(e.target.value)} className="w-full rounded-md border border-linha px-3 py-1.5 text-sm" />
             </div>
-            {formError && <p className="text-xs text-danger-600">{formError}</p>}
-            <button type="submit" disabled={isPending} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50">
+            {formError && <p className="text-xs text-alerta">{formError}</p>}
+            <button type="submit" disabled={isPending} className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50">
               {isPending ? 'Criando...' : 'Criar negócio'}
             </button>
           </form>

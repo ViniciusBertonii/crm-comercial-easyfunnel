@@ -31,7 +31,7 @@ export function ForecastView({ result }: { result: ForecastResult }) {
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
-        <button type="button" onClick={handleExportCsv} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+        <button type="button" onClick={handleExportCsv} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
           Exportar CSV
         </button>
       </div>
@@ -43,7 +43,7 @@ export function ForecastView({ result }: { result: ForecastResult }) {
       </div>
 
       {unprobabilized > 0 && (
-        <p className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 text-xs text-gray-500">
+        <p className="rounded-lg border border-linha bg-superficie-2 px-4 py-2 text-xs text-texto-suave">
           {integerFormatter.format(unprobabilized)}{' '}
           {unprobabilized === 1
             ? 'negócio sem probabilidade definida não entra'
@@ -52,10 +52,10 @@ export function ForecastView({ result }: { result: ForecastResult }) {
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-gray-200">
+      <div className="overflow-x-auto rounded-lg border border-linha">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-500">
+            <tr className="border-b border-linha text-left text-texto-suave">
               <th className="px-4 py-2 font-medium">Vendedor</th>
               <th className="px-4 py-2 text-right font-medium">Pipeline total</th>
               <th className="px-4 py-2 text-right font-medium">Ponderado</th>
@@ -66,16 +66,16 @@ export function ForecastView({ result }: { result: ForecastResult }) {
             {byOwner.map((owner) => (
               <tr
                 key={owner.ownerId ?? 'sem-responsavel'}
-                className="border-b border-gray-100 last:border-0"
+                className="border-b border-linha last:border-0"
               >
-                <td className="px-4 py-2 text-gray-900">{owner.ownerName}</td>
-                <td className="px-4 py-2 text-right tabular-nums text-gray-900">
+                <td className="px-4 py-2 text-texto-forte">{owner.ownerName}</td>
+                <td className="px-4 py-2 text-right tabular-nums text-texto-forte">
                   {brl(owner.pipelineTotal)}
                 </td>
-                <td className="px-4 py-2 text-right tabular-nums text-gray-600">
+                <td className="px-4 py-2 text-right tabular-nums text-texto-suave">
                   {brl(owner.weighted)}
                 </td>
-                <td className="px-4 py-2 text-right tabular-nums text-gray-600">
+                <td className="px-4 py-2 text-right tabular-nums text-texto-suave">
                   {brl(owner.closed)}
                 </td>
               </tr>
@@ -84,8 +84,8 @@ export function ForecastView({ result }: { result: ForecastResult }) {
         </table>
       </div>
 
-      <div className="rounded-lg border border-gray-200 p-4">
-        <h2 className="mb-3 text-sm font-medium text-gray-700">Previsto vs. fechado por mês</h2>
+      <div className="rounded-lg border border-linha p-4">
+        <h2 className="mb-3 text-sm font-medium text-texto">Previsto vs. fechado por mês</h2>
         <GroupedBar
           groups={byMonth.map((m) => ({
             label: m.label,

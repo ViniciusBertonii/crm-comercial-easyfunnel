@@ -23,22 +23,22 @@ export function ConversationListItem({
   return (
     <Link
       href={href}
-      className={`block border-b border-gray-100 px-3 py-2.5 text-sm hover:bg-gray-50 ${active ? 'bg-gray-50' : ''}`}
+      className={`block border-b border-linha px-3 py-2.5 text-sm hover:bg-superficie-2 ${active ? 'bg-superficie-2' : ''}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className={`truncate ${data.unreadCount > 0 ? 'font-semibold text-gray-900' : 'text-gray-800'}`}>
+        <span className={`truncate ${data.unreadCount > 0 ? 'font-semibold text-texto-forte' : 'text-texto-forte'}`}>
           {data.subjectName}
         </span>
-        <span className="shrink-0 text-xs text-gray-400">
+        <span className="shrink-0 text-xs text-texto-suave">
           {data.lastMessageAt ? formatRelativeTime(data.lastMessageAt) : ''}
         </span>
       </div>
       <div className="mt-0.5 flex items-center justify-between gap-2">
-        <span className="truncate text-xs text-gray-500">{data.lastMessagePreview ?? 'Sem mensagens ainda'}</span>
+        <span className="truncate text-xs text-texto-suave">{data.lastMessagePreview ?? 'Sem mensagens ainda'}</span>
         {data.unreadCount > 0 && (
           <span
             aria-label={`${data.unreadCount} mensagens não lidas`}
-            className="shrink-0 rounded-full bg-accent px-1.5 text-xs font-medium text-white"
+            className="shrink-0 rounded-sm bg-destaque px-1.5 text-xs font-medium text-sobre-destaque"
           >
             {data.unreadCount}
           </span>

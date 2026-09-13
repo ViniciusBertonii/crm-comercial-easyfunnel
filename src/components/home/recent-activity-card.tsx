@@ -14,15 +14,15 @@ export function RecentActivityCard({ items }: { items: HomeActivityItem[] }) {
   return (
     <HomeCard title="Atividade recente">
       {items.length === 0 ? (
-        <p className="text-sm text-gray-500">Nenhuma atividade recente.</p>
+        <p className="text-sm text-texto-suave">Nenhuma atividade recente.</p>
       ) : (
         <ul className="space-y-2">
           {items.map((item) => (
             <li key={item.id} className="text-sm">
-              <Link href={`${RECORD_ROUTES[item.recordType]}/${item.recordId}`} className="text-gray-700 hover:text-accent">
+              <Link href={`${RECORD_ROUTES[item.recordType]}/${item.recordId}`} className="text-texto hover:text-destaque">
                 {item.description}
               </Link>
-              <span className="ml-2 text-xs text-gray-400">{formatDate(item.createdAt)}</span>
+              <span className="ml-2 text-xs text-texto-suave">{formatDate(item.createdAt)}</span>
             </li>
           ))}
         </ul>
