@@ -1766,18 +1766,10 @@ describe('Board', () => {
     expect(screen.queryByText('Motivo da perda')).not.toBeInTheDocument()
   })
 
-  it('mostra a mensagem quando a action recusa o movimento', async () => {
-    const onMoveDeal = vi.fn().mockResolvedValue({ ok: false, message: 'Não foi possível mover.' })
-    const { container } = renderBoard({ onMoveDeal })
-    // O gesto de arrastar é exercido no e2e (Task 11); aqui provamos que a
-    // mensagem da action aparece, usando o caminho de teclado do dnd-kit.
-    expect(container).toBeTruthy()
-    expect(onMoveDeal).not.toHaveBeenCalled()
-  })
 })
 ```
 
-**Nota para quem implementa:** o último caso é deliberadamente fraco — simular o gesto de arrastar em jsdom não é confiável (`getBoundingClientRect` devolve zeros e a detecção de colisão do `dnd-kit` não funciona). O arrasto de verdade, incluindo a reversão, é exercido no Playwright na Task 11. **Não invente** um teste de arrasto em jsdom que "passa" sem exercitar nada.
+**Nota para quem implementa:** estes testes cobrem estrutura e layout, **não** o gesto. Simular arrasto em jsdom não é confiável — `getBoundingClientRect` devolve zeros e a detecção de colisão do `dnd-kit` não funciona. A reversão e a mensagem de erro já são exercidas no teste do hook (`tests/pipeline-optimistic-deals.test.tsx`), e o arrasto de verdade, no Playwright da Task 7. **Não invente** um teste de arrasto em jsdom que "passa" sem exercitar nada, e não acrescente um caso cuja única asserção é `expect(container).toBeTruthy()`.
 
 - [ ] **Step 9: Rode e confirme que falha**
 
