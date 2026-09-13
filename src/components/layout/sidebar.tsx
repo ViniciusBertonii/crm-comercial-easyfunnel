@@ -48,9 +48,10 @@ export function Sidebar({
         key={item.href}
         href={item.href}
         data-active={isActive}
+        aria-current={isActive ? 'page' : undefined}
         title={collapsed ? item.label : undefined}
         className={cn(
-          'flex h-[31px] items-center gap-3 px-5 text-[13px] font-semibold text-texto-suave hover:text-texto-forte',
+          'flex h-[31px] items-center gap-3 px-5 text-[13px] font-semibold text-texto-suave hover:text-texto-forte focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-destaque',
           isActive && 'bg-superficie text-texto-forte shadow-[inset_3px_0_0_var(--destaque)] [&>svg]:text-destaque',
           collapsed && 'justify-center px-0',
         )}
@@ -61,7 +62,7 @@ export function Sidebar({
           <span
             className={cn(
               'ml-auto font-mono text-[11px] tabular-nums',
-              item.counter === 'unreadConversations' ? 'bg-destaque px-1.5 font-bold text-sobre-destaque' : 'text-texto-apagado',
+              item.counter === 'unreadConversations' ? 'bg-destaque px-1.5 font-bold text-sobre-destaque' : 'text-texto-suave',
             )}
           >
             {counter}
@@ -109,7 +110,7 @@ export function Sidebar({
           type="button"
           onClick={toggle}
           aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
-          className="mt-1 flex w-full items-center justify-center p-2 text-texto-apagado hover:text-texto-forte"
+          className="mt-1 flex w-full items-center justify-center p-2 text-texto-apagado hover:text-texto-forte focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque"
         >
           {collapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
         </button>

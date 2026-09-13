@@ -59,7 +59,7 @@ export default function AcceptInvitationPage() {
   }
 
   if (accept.phase === 'accepted') {
-    return <Centered><p className="text-sm text-ok">Convite aceito! Redirecionando...</p></Centered>
+    return <Centered><p className="text-sm text-texto-forte">Convite aceito! Redirecionando...</p></Centered>
   }
 
   return <Centered><p className="text-sm text-texto-suave">Verificando convite...</p></Centered>

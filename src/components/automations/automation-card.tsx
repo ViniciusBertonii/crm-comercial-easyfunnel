@@ -25,7 +25,7 @@ export function AutomationCard({ automation }: { automation: AutomationRow }) {
         </Link>
         <button
           type="button" onClick={handleToggle} disabled={pending}
-          className={`rounded-sm px-2 py-0.5 text-xs font-medium ${isActive ? 'bg-ok/10 text-ok' : 'bg-superficie-2 text-texto-suave'}`}
+          className={`rounded-sm px-2 py-0.5 text-xs font-medium ${isActive ? 'bg-ok/10 text-texto-forte' : 'bg-superficie-2 text-texto-suave'}`}
         >
           {isActive ? 'Ativa' : 'Inativa'}
         </button>

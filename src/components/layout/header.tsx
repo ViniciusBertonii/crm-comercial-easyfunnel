@@ -10,10 +10,8 @@ import { searchEntities, type SearchResult } from '@/server/search.actions'
 import { markNotificationRead, markAllNotificationsRead } from '@/server/notifications.actions'
 import { unreadCount, resolveNotificationHref } from '@/lib/notifications'
 import type { NotificationRow } from '@/server/notifications'
-import type { Theme } from '@/lib/theme/theme'
+import { useTheme } from '@/components/theme/theme-provider'
 import { UserMenuTheme } from './user-menu-theme'
-import { setTheme as saveTheme } from '@/server/theme.actions'
-import { applyThemeToDocument } from '@/lib/theme/apply'
 
 const CREATE_OPTIONS = [
   { label: 'Lead', href: '/leads?new=1' },
@@ -23,18 +21,19 @@ const CREATE_OPTIONS = [
   { label: 'Tarefa', href: '/tasks?new=1' },
 ]
 
+const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque'
+
 const ROUTE_BY_TYPE: Record<SearchResult['type'], string> = {
   lead: '/leads', contact: '/contacts', company: '/companies', deal: '/deals',
 }
 
 export function Header({
-  userEmail, organizationId, initialNotifications = [], initialUnreadCount, theme: initialTheme,
+  userEmail, organizationId, initialNotifications = [], initialUnreadCount,
 }: {
   userEmail: string
   organizationId: string
   initialNotifications?: NotificationRow[]
   initialUnreadCount?: number
-  theme: Theme
 }) {
   const router = useRouter()
   const [query, setQuery] = useState('')
@@ -42,26 +41,7 @@ export function Header({
   const [searchOpen, setSearchOpen] = useState(false)
   const [notifications, setNotifications] = useState(initialNotifications)
   const [unread, setUnread] = useState(initialUnreadCount ?? unreadCount(initialNotifications))
-  // O estado do tema fica aqui, e não no item do menu: o Radix desmonta o conteúdo do menu ao
-  // fechar, então uma guarda local se perderia se o menu fosse reaberto com a troca em voo.
-  const [theme, setCurrentTheme] = useState<Theme>(initialTheme)
-  const [themePending, setThemePending] = useState(false)
-
-  async function toggleTheme() {
-    if (themePending) return
-    const previous = theme
-    const next: Theme = previous === 'dark' ? 'light' : 'dark'
-    setThemePending(true)
-    setCurrentTheme(next)
-    applyThemeToDocument(next)
-    const result = await saveTheme(next)
-    if (!result.ok) {
-      setCurrentTheme(previous)
-      applyThemeToDocument(previous)
-      window.alert(result.message)
-    }
-    setThemePending(false)
-  }
+  const { error: themeError } = useTheme()
 
   async function handleMarkRead(id: string) {
     const target = notifications.find((n) => n.id === id)
@@ -102,7 +82,7 @@ export function Header({
     <header className="flex h-[52px] items-center gap-3 border-b border-linha bg-fundo px-5">
       <Popover open={searchOpen} onOpenChange={setSearchOpen}>
         <PopoverTrigger asChild>
-          <div className="flex h-8 w-[420px] max-w-full items-center gap-2 border border-linha-forte bg-superficie px-2.5 text-texto-apagado">
+          <div className="flex h-8 w-[420px] max-w-full items-center gap-2 border border-linha-forte bg-superficie px-2.5 text-texto-apagado focus-within:border-destaque">
             <Search className="h-4 w-4 shrink-0" strokeWidth={1.7} />
             <input
               value={query}
@@ -140,7 +120,7 @@ export function Header({
       <div className="flex items-center gap-2">
 
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex h-8 items-center gap-1.5 bg-destaque px-3 text-[12.5px] font-extrabold text-sobre-destaque hover:bg-destaque/90">
+          <DropdownMenuTrigger className={`flex h-8 items-center gap-1.5 bg-destaque px-3 text-[12.5px] font-extrabold text-sobre-destaque hover:bg-destaque/90 ${FOCUS}`}>
             <Plus className="h-4 w-4" />
             Novo
           </DropdownMenuTrigger>
@@ -154,10 +134,10 @@ export function Header({
         </DropdownMenu>
 
         <Popover>
-          <PopoverTrigger aria-label="Notificações" className="relative rounded-md p-2 hover:bg-superficie-2">
+          <PopoverTrigger aria-label="Notificações" className={`relative rounded-md p-2 hover:bg-superficie-2 ${FOCUS}`}>
             <Bell className="h-4 w-4 text-texto-suave" />
             {unread > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center bg-alerta px-1 text-[10px] font-medium text-sobre-destaque">
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center bg-alerta px-1 font-mono text-[10px] font-medium tabular-nums text-sobre-destaque">
                 {unread}
               </span>
             )}
@@ -195,8 +175,9 @@ export function Header({
           </PopoverContent>
         </Popover>
 
+        {themeError && <p role="alert" className="text-xs text-alerta">{themeError}</p>}
         <DropdownMenu>
-          <DropdownMenuTrigger aria-label="Menu do perfil" className="grid h-7 w-7 place-items-center bg-superficie-2 text-[11px] font-extrabold text-texto-forte">
+          <DropdownMenuTrigger aria-label="Menu do perfil" className={`grid h-7 w-7 place-items-center bg-superficie-2 text-[11px] font-extrabold text-texto-forte ${FOCUS}`}>
             {userEmail.slice(0, 2).toUpperCase()}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -204,7 +185,7 @@ export function Header({
             <DropdownMenuItem asChild>
               <Link href="/settings">Configurações</Link>
             </DropdownMenuItem>
-            <UserMenuTheme theme={theme} pending={themePending} onToggle={toggleTheme} />
+            <UserMenuTheme />
             <DropdownMenuItem asChild>
               <form action="/api/auth/sign-out" method="post">
                 <button type="submit" className="w-full text-left">Sair</button>

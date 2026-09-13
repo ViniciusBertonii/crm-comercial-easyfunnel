@@ -24,6 +24,8 @@ describe('Sidebar (N1)', () => {
     render(<Sidebar organizationName="Org" memberCount={1} counters={counters} />)
     expect(screen.getByRole('link', { name: /tarefas/i })).toHaveAttribute('data-active', 'true')
     expect(screen.getByRole('link', { name: /leads/i })).toHaveAttribute('data-active', 'false')
+    expect(screen.getByRole('link', { name: /tarefas/i })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: /leads/i })).not.toHaveAttribute('aria-current')
   })
 
   it('mostra os contadores, com "hoje" nas tarefas, e esconde contador zerado', () => {

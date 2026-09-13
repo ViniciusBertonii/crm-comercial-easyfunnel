@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Header } from '@/components/layout/header'
+import { renderWithTheme } from '../helpers/theme'
 import * as notificationsActions from '@/server/notifications.actions'
 
 const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }))
@@ -22,7 +23,7 @@ describe('Header — notificações', () => {
   beforeEach(() => pushMock.mockClear())
 
   it('mostra o contador de não lidas e lista os títulos', async () => {
-    render(<Header userEmail="ana@empresa.com" organizationId="org-1" theme="dark" initialNotifications={notifications} />)
+    renderWithTheme(<Header userEmail="ana@empresa.com" organizationId="org-1" initialNotifications={notifications} />)
     expect(screen.getByText('1')).toBeInTheDocument() // badge de contagem
     await userEvent.click(screen.getByLabelText(/notificações/i))
     expect(screen.getByText('Tarefa vencendo')).toBeInTheDocument()
@@ -30,7 +31,7 @@ describe('Header — notificações', () => {
   })
 
   it('marcar uma como lida chama a action e some do contador', async () => {
-    render(<Header userEmail="ana@empresa.com" organizationId="org-1" theme="dark" initialNotifications={notifications} />)
+    renderWithTheme(<Header userEmail="ana@empresa.com" organizationId="org-1" initialNotifications={notifications} />)
     await userEvent.click(screen.getByLabelText(/notificações/i))
     await userEvent.click(screen.getByText('Tarefa vencendo'))
     expect(notificationsActions.markNotificationRead).toHaveBeenCalledWith('n1')
@@ -38,26 +39,26 @@ describe('Header — notificações', () => {
   })
 
   it('marcar todas como lidas chama a action', async () => {
-    render(<Header userEmail="ana@empresa.com" organizationId="org-1" theme="dark" initialNotifications={notifications} />)
+    renderWithTheme(<Header userEmail="ana@empresa.com" organizationId="org-1" initialNotifications={notifications} />)
     await userEvent.click(screen.getByLabelText(/notificações/i))
     await userEvent.click(screen.getByRole('button', { name: /marcar todas/i }))
     expect(notificationsActions.markAllNotificationsRead).toHaveBeenCalled()
   })
 
   it('usa initialUnreadCount (contagem real) em vez de derivar da lista truncada', () => {
-    render(<Header userEmail="ana@empresa.com" organizationId="org-1" theme="dark" initialNotifications={notifications} initialUnreadCount={12} />)
+    renderWithTheme(<Header userEmail="ana@empresa.com" organizationId="org-1" initialNotifications={notifications} initialUnreadCount={12} />)
     expect(screen.getByText('12')).toBeInTheDocument()
   })
 
   it('clicar numa notificação com link_record_type navega pro registro', async () => {
-    render(<Header userEmail="ana@empresa.com" organizationId="org-1" theme="dark" initialNotifications={notifications} />)
+    renderWithTheme(<Header userEmail="ana@empresa.com" organizationId="org-1" initialNotifications={notifications} />)
     await userEvent.click(screen.getByLabelText(/notificações/i))
     await userEvent.click(screen.getByText('Lead quente'))
     expect(pushMock).toHaveBeenCalledWith('/leads/l1')
   })
 
   it('clicar numa notificação task_due sem link navega pra /tasks', async () => {
-    render(<Header userEmail="ana@empresa.com" organizationId="org-1" theme="dark" initialNotifications={notifications} />)
+    renderWithTheme(<Header userEmail="ana@empresa.com" organizationId="org-1" initialNotifications={notifications} />)
     await userEvent.click(screen.getByLabelText(/notificações/i))
     await userEvent.click(screen.getByText('Tarefa vencendo'))
     expect(pushMock).toHaveBeenCalledWith('/tasks')

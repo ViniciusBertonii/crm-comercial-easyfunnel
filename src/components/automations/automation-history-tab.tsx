@@ -30,7 +30,7 @@ export function AutomationHistoryTab({ runs }: { runs: AutomationRunRow[] }) {
                 <td className="py-2 pr-4 text-texto-suave">{new Date(run.created_at).toLocaleString('pt-BR')}</td>
                 <td className="py-2 pr-4 text-texto">{run.record_type} · {run.record_id.slice(0, 8)}</td>
                 <td className="py-2 pr-4">
-                  <span className={run.status === 'success' ? 'text-ok' : run.status === 'error' ? 'text-alerta' : 'text-texto-suave'}>
+                  <span className={run.status === 'success' ? 'text-texto-forte' : run.status === 'error' ? 'text-alerta' : 'text-texto-suave'}>
                     {STATUS_LABELS[run.status] ?? run.status}
                   </span>
                 </td>

@@ -22,9 +22,9 @@ export const CLASS_MAP: Record<string, string> = {
   'text-accent-hover': 'text-destaque/80',
   'text-danger-600': 'text-alerta',
   'text-warning-700': 'text-aviso',
-  'text-success-600': 'text-ok',
-  'text-emerald-600': 'text-ok',
-  'text-emerald-700': 'text-ok',
+  'text-success-600': 'text-texto-forte',
+  'text-emerald-600': 'text-texto-forte',
+  'text-emerald-700': 'text-texto-forte',
 
   // fundos
   'bg-white': 'bg-superficie',
@@ -68,6 +68,8 @@ export const ACTION_BACKGROUNDS = ['bg-accent', 'bg-danger-600', 'bg-danger-700'
  * Cobre a paleta padrão inteira do Tailwind (para nenhuma cor "escapar" sem virar pendência,
  * já que Task 7 reusa este mesmo padrão como trava) mais as escalas do projeto.
  * `transparent`, `current` e `inherit` não são cor de paleta e ficam de fora de propósito.
+ * `accent-` como PREFIXO é o utilitário `accent-color` (ex.: `accent-gray-500`); o lookbehind
+ * `(?<![\w-])` impede que ele case dentro de `bg-accent`/`text-accent-foreground`.
  */
 export const LEGACY_COLOR_PATTERN =
-  /(?<![\w-])(?:[a-z-]+:)*(?:bg|text|border|divide|ring|fill|stroke|outline|placeholder|shadow|from|to|via)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black|success|danger|warning|accent)(?:-(?:soft|hover|press|foreground|\d{1,3}))?(?:\/\d{1,3})?(?![\w-])/g
+  /(?<![\w-])(?:[a-z-]+:)*(?:bg|text|border|divide|ring-offset|ring|fill|stroke|outline|placeholder|shadow|from|to|via|caret|decoration|accent)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black|success|danger|warning|accent)(?:-(?:soft|hover|press|foreground|\d{1,3}))?(?:\/\d{1,3})?(?![\w-])/g

@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { Sidebar } from '@/components/layout/sidebar'
 import { Header } from '@/components/layout/header'
 import { CommandPalette } from '@/components/layout/command-palette'
-import { ThemeSync } from '@/components/theme/theme-sync'
+import { ThemeProvider } from '@/components/theme/theme-provider'
 import { getUserThemeWithClient } from '@/server/theme'
 import { getNavCountersWithClient } from '@/server/nav-counters'
 import { listNotificationsForUserWithClient, countUnreadNotificationsWithClient } from '@/server/notifications'
@@ -37,24 +37,25 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ])
 
   return (
-    <div className="flex h-screen bg-fundo">
-      <ThemeSync theme={theme} />
-      <Sidebar
-        organizationName={memberships[0].organizations?.name ?? ''}
-        memberCount={members.count ?? 1}
-        counters={counters}
-      />
-      <div className="flex flex-1 flex-col overflow-hidden">
-        <Header
-          userEmail={user.email!}
-          organizationId={organizationId}
-          initialNotifications={initialNotifications}
-          initialUnreadCount={initialUnreadCount}
-          theme={theme}
+    // ThemeProvider: fonte única do tema (menu do perfil + Configurações) e sincronia DOM/cookie.
+    <ThemeProvider initialTheme={theme}>
+      <div className="flex h-screen bg-fundo">
+        <Sidebar
+          organizationName={memberships[0].organizations?.name ?? ''}
+          memberCount={members.count ?? 1}
+          counters={counters}
         />
-        <main className="flex-1 overflow-y-auto p-6">{children}</main>
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <Header
+            userEmail={user.email!}
+            organizationId={organizationId}
+            initialNotifications={initialNotifications}
+            initialUnreadCount={initialUnreadCount}
+          />
+          <main className="flex-1 overflow-y-auto p-6">{children}</main>
+        </div>
+        <CommandPalette />
       </div>
-      <CommandPalette />
-    </div>
+    </ThemeProvider>
   )
 }

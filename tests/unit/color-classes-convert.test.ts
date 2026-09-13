@@ -71,4 +71,23 @@ describe('convertSource', () => {
       LEGACY_COLOR_PATTERN.lastIndex = 0
     }
   })
+
+  it('trava cobre caret, decoration, ring-offset e accent-color sem pegar o accent semântico do shadcn', () => {
+    const hit = (value: string) => { LEGACY_COLOR_PATTERN.lastIndex = 0; const r = LEGACY_COLOR_PATTERN.test(value); LEGACY_COLOR_PATTERN.lastIndex = 0; return r }
+    for (const legacy of ['caret-gray-500', 'decoration-blue-600', 'ring-offset-white', 'accent-gray-500', 'hover:accent-emerald-600/50']) {
+      expect(hit(legacy), legacy).toBe(true)
+    }
+    for (const allowed of ['accent-destaque', 'caret-destaque', 'ring-offset-fundo', 'decoration-destaque']) {
+      expect(hit(allowed), allowed).toBe(false)
+    }
+    // `bg-accent`/`text-accent-foreground` continuam casando só pelo prefixo bg/text (a exceção
+    // de components/ui no teste da trava cuida deles); o prefixo `accent-` não duplica o match.
+    LEGACY_COLOR_PATTERN.lastIndex = 0
+    expect('bg-accent text-accent-foreground'.match(LEGACY_COLOR_PATTERN)).toEqual(['bg-accent', 'text-accent-foreground'])
+  })
+
+  it('text-emerald/success viram texto legível, nunca text-ok', () => {
+    expect(convertSource(`"text-emerald-600"`).output).toBe(`"text-texto-forte"`)
+    expect(convertSource(`"text-success-600"`).output).toBe(`"text-texto-forte"`)
+  })
 })

@@ -2,12 +2,10 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { InviteMemberForm } from '@/components/settings/invite-member-form'
 import { ThemeToggle } from '@/components/theme/theme-toggle'
-import { getUserThemeWithClient } from '@/server/theme'
 
 export default async function SettingsPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const theme = await getUserThemeWithClient(supabase, user!.id)
 
   const { data: memberships } = await supabase
     .from('memberships')
@@ -33,7 +31,7 @@ export default async function SettingsPage() {
 
       <section>
         <h2 className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-texto-apagado">Aparência</h2>
-        <ThemeToggle initialTheme={theme} />
+        <ThemeToggle />
       </section>
 
       <section>
