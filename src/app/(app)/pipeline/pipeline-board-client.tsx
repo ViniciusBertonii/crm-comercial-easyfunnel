@@ -9,9 +9,11 @@ import { moveDealToStage } from '@/server/deals.actions'
 import { toggleFavorite } from '@/server/favorites.actions'
 import type { PipelineBoardData } from '@/server/pipeline-board'
 import type { DealDetail } from '@/server/deal-detail'
+import type { DealConversation } from '@/server/deal-conversations'
 
 export function PipelineBoardClient({
   organizationId, currentUserId, pipelines, selectedPipelineId, favoritePipelineId, board, lossReasons, dealDetail,
+  dealConversations,
 }: {
   organizationId: string
   currentUserId: string
@@ -21,6 +23,7 @@ export function PipelineBoardClient({
   board: PipelineBoardData
   lossReasons: { id: string; label: string }[]
   dealDetail: DealDetail | null
+  dealConversations: DealConversation[]
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -85,6 +88,7 @@ export function PipelineBoardClient({
           now={new Date()}
           onClose={() => setParam('negocio', null)}
           onMoveDeal={handleMoveDeal}
+          conversations={dealConversations}
         />
       ) : null}
     </div>

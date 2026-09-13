@@ -11,9 +11,11 @@ import { Dialog } from 'radix-ui'
 import { ExternalLink, X } from 'lucide-react'
 import { StageRuler, type RulerStage } from './stage-ruler'
 import { DealDrawerData } from './deal-drawer-data'
+import { DealDrawerConversation } from './deal-drawer-conversation'
 import { formatDays } from '@/lib/format'
 import { daysSince } from '@/lib/pipeline/board'
 import type { DealDetail } from '@/server/deal-detail'
+import type { DealConversation } from '@/server/deal-conversations'
 
 type MoveResult = { ok: true; data: unknown } | { ok: false; message: string }
 
@@ -29,7 +31,7 @@ const NUMBER = 'font-mono tabular-nums'
  * etapa — no quadro, o arrasto é gesto de ponteiro (ver comentário em `board.tsx`).
  */
 export function DealDrawer({
-  detail, stages, lossReasons, now, onClose, onMoveDeal,
+  detail, stages, lossReasons, now, onClose, onMoveDeal, conversations = [],
 }: {
   detail: DealDetail
   stages: RulerStage[]
@@ -37,6 +39,9 @@ export function DealDrawer({
   now: Date
   onClose: () => void
   onMoveDeal: (dealId: string, stageId: string, lossReasonId?: string) => Promise<MoveResult>
+  // Opcional (padrão []) para não quebrar quem já montava `DealDrawer` antes desta task
+  // (tests/pipeline-deal-drawer.test.tsx não passa esta prop).
+  conversations?: DealConversation[]
 }) {
   const [error, setError] = useState('')
   const [moving, setMoving] = useState(false)
@@ -171,8 +176,14 @@ export function DealDrawer({
             <div className="min-h-0 overflow-y-auto border-r border-linha px-5 py-4">
               <DealDrawerData detail={detail} />
             </div>
-            {/* A coluna da conversa entra na Task 10. */}
-            <div className="min-h-0 overflow-y-auto px-5 py-4" data-coluna="conversa" />
+            <div className="min-h-0 overflow-y-auto px-5 py-4" data-coluna="conversa">
+              <DealDrawerConversation
+                organizationId={detail.organizationId}
+                contact={deal.contact}
+                conversations={conversations}
+                timelineMessages={detail.timelineMessages}
+              />
+            </div>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

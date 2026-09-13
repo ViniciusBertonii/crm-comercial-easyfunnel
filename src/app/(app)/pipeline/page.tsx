@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { listFavoriteEntityIdsWithClient } from '@/server/favorites'
 import { loadPipelineBoardWithClient } from '@/server/pipeline-board'
 import { loadDealDetailWithClient } from '@/server/deal-detail'
+import { loadDealConversationsWithClient } from '@/server/deal-conversations'
 import { PipelineBoardClient } from './pipeline-board-client'
 
 export default async function PipelinePage({
@@ -43,6 +44,13 @@ export default async function PipelinePage({
     ? await loadDealDetailWithClient(supabase, params.negocio)
     : null
 
+  // Carrega ao lado do detalhe, não dentro dele: `loadDealDetailWithClient` é reusado pela
+  // página cheia do negócio (que não precisa de conversas), então a coluna da conversa busca
+  // separadamente, só quando o painel lateral está de fato aberto.
+  const dealConversations = dealDetail
+    ? await loadDealConversationsWithClient(supabase, dealDetail.deal.contact?.id ?? null)
+    : []
+
   return (
     <PipelineBoardClient
       organizationId={organizationId}
@@ -53,6 +61,7 @@ export default async function PipelinePage({
       board={board}
       lossReasons={lossReasons ?? []}
       dealDetail={dealDetail}
+      dealConversations={dealConversations}
     />
   )
 }
