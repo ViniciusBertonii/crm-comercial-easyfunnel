@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { setTheme } from '@/server/theme.actions'
 import type { Theme } from '@/lib/theme/theme'
+import { applyThemeToDocument } from '@/lib/theme/apply'
 
 const OPTIONS: { value: Theme; label: string }[] = [
   { value: 'dark', label: 'Escuro' },
@@ -20,11 +21,11 @@ export function ThemeToggle({ initialTheme }: { initialTheme: Theme }) {
     setPending(true)
     setCurrent(next)
     setError('')
-    document.documentElement.dataset.theme = next
+    applyThemeToDocument(next)
     const result = await setTheme(next)
     if (!result.ok) {
       setCurrent(previous)
-      document.documentElement.dataset.theme = previous
+      applyThemeToDocument(previous)
       setError(result.message)
     }
     setPending(false)

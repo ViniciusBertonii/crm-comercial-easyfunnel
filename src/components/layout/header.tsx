@@ -12,6 +12,8 @@ import { unreadCount, resolveNotificationHref } from '@/lib/notifications'
 import type { NotificationRow } from '@/server/notifications'
 import type { Theme } from '@/lib/theme/theme'
 import { UserMenuTheme } from './user-menu-theme'
+import { setTheme as saveTheme } from '@/server/theme.actions'
+import { applyThemeToDocument } from '@/lib/theme/apply'
 
 const CREATE_OPTIONS = [
   { label: 'Lead', href: '/leads?new=1' },
@@ -26,7 +28,7 @@ const ROUTE_BY_TYPE: Record<SearchResult['type'], string> = {
 }
 
 export function Header({
-  userEmail, organizationId, initialNotifications = [], initialUnreadCount, theme,
+  userEmail, organizationId, initialNotifications = [], initialUnreadCount, theme: initialTheme,
 }: {
   userEmail: string
   organizationId: string
@@ -40,6 +42,26 @@ export function Header({
   const [searchOpen, setSearchOpen] = useState(false)
   const [notifications, setNotifications] = useState(initialNotifications)
   const [unread, setUnread] = useState(initialUnreadCount ?? unreadCount(initialNotifications))
+  // O estado do tema fica aqui, e não no item do menu: o Radix desmonta o conteúdo do menu ao
+  // fechar, então uma guarda local se perderia se o menu fosse reaberto com a troca em voo.
+  const [theme, setCurrentTheme] = useState<Theme>(initialTheme)
+  const [themePending, setThemePending] = useState(false)
+
+  async function toggleTheme() {
+    if (themePending) return
+    const previous = theme
+    const next: Theme = previous === 'dark' ? 'light' : 'dark'
+    setThemePending(true)
+    setCurrentTheme(next)
+    applyThemeToDocument(next)
+    const result = await saveTheme(next)
+    if (!result.ok) {
+      setCurrentTheme(previous)
+      applyThemeToDocument(previous)
+      window.alert(result.message)
+    }
+    setThemePending(false)
+  }
 
   async function handleMarkRead(id: string) {
     const target = notifications.find((n) => n.id === id)
@@ -182,7 +204,7 @@ export function Header({
             <DropdownMenuItem asChild>
               <Link href="/settings">Configurações</Link>
             </DropdownMenuItem>
-            <UserMenuTheme initialTheme={theme} />
+            <UserMenuTheme theme={theme} pending={themePending} onToggle={toggleTheme} />
             <DropdownMenuItem asChild>
               <form action="/api/auth/sign-out" method="post">
                 <button type="submit" className="w-full text-left">Sair</button>

@@ -1,6 +1,6 @@
 // tests/unit/header.test.tsx
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Header } from '@/components/layout/header'
 
@@ -15,6 +15,13 @@ vi.mock('@/server/theme.actions', () => ({ setTheme: vi.fn().mockResolvedValue({
 const props = { userEmail: 'ana@empresa.com', organizationId: 'org-1', theme: 'dark' as const }
 
 describe('Header', () => {
+  beforeEach(async () => {
+    const { setTheme } = await import('@/server/theme.actions')
+    vi.mocked(setTheme).mockReset()
+    vi.mocked(setTheme).mockResolvedValue({ ok: true, data: 'light' })
+    document.documentElement.dataset.theme = 'dark'
+  })
+
   it('mostra a busca global com o atalho ⌘K', () => {
     render(<Header {...props} />)
     expect(screen.getByLabelText(/busca global/i)).toBeInTheDocument()
@@ -34,6 +41,34 @@ describe('Header', () => {
     await userEvent.click(screen.getByLabelText('Menu do perfil'))
     await userEvent.click(screen.getByRole('menuitem', { name: /tema claro/i }))
     expect(setTheme).toHaveBeenCalledWith('light')
+  })
+
+  it('volta ao tema anterior e avisa quando salvar o tema falha', async () => {
+    const { setTheme } = await import('@/server/theme.actions')
+    vi.mocked(setTheme).mockResolvedValue({ ok: false, message: 'Não foi possível salvar o tema.' })
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    render(<Header {...props} />)
+    await userEvent.click(screen.getByLabelText('Menu do perfil'))
+    await userEvent.click(screen.getByRole('menuitem', { name: /tema claro/i }))
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Não foi possível salvar o tema.'))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    alertSpy.mockRestore()
+  })
+
+  it('reabrir o menu com a troca em voo mostra o tema novo, desabilitado, sem segunda chamada', async () => {
+    const { setTheme } = await import('@/server/theme.actions')
+    let resolve!: (value: { ok: true; data: 'light' }) => void
+    vi.mocked(setTheme).mockReturnValue(new Promise((r) => { resolve = r }))
+    render(<Header {...props} />)
+    await userEvent.click(screen.getByLabelText('Menu do perfil'))
+    await userEvent.click(screen.getByRole('menuitem', { name: /tema claro/i }))
+    await userEvent.click(screen.getByLabelText('Menu do perfil'))
+    const item = await screen.findByRole('menuitem', { name: 'Usar tema escuro' })
+    expect(item).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(item, { pointerEventsCheck: 0 })
+    expect(setTheme).toHaveBeenCalledTimes(1)
+    resolve({ ok: true, data: 'light' })
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Usar tema escuro' })).not.toHaveAttribute('aria-disabled'))
   })
 
   it('mostra estado vazio no popover de notificacoes', async () => {

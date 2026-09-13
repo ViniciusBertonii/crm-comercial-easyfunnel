@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect } from 'react'
-import { THEME_COOKIE, THEME_COOKIE_MAX_AGE, type Theme } from '@/lib/theme/theme'
+import { THEME_COOKIE, type Theme } from '@/lib/theme/theme'
+import { applyThemeToDocument, persistThemeCookie } from '@/lib/theme/apply'
 
 /**
  * O layout raiz renderiza o tema do cookie. Num dispositivo novo o cookie ainda não existe e a
@@ -12,10 +13,10 @@ import { THEME_COOKIE, THEME_COOKIE_MAX_AGE, type Theme } from '@/lib/theme/them
 export function ThemeSync({ theme }: { theme: Theme }) {
   useEffect(() => {
     if (document.documentElement.dataset.theme !== theme) {
-      document.documentElement.dataset.theme = theme
+      applyThemeToDocument(theme)
     }
     if (!document.cookie.split('; ').includes(`${THEME_COOKIE}=${theme}`)) {
-      document.cookie = `${THEME_COOKIE}=${theme}; path=/; max-age=${THEME_COOKIE_MAX_AGE}; samesite=lax`
+      persistThemeCookie(theme)
     }
   }, [theme])
   return null
