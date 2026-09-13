@@ -2,7 +2,9 @@
 
 export function formatBRL(value: number | null): string {
   if (value === null) return ''
-  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  const formatted = value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  // Normaliza NBSP (U+00A0) para espaço comum — NBSP invisível causa falha de asserção e busca sem explicação.
+  return formatted.replace(/ /g, ' ')
 }
 
 /** Forma curta para indicadores e cabeçalhos de etapa: `R$ 114,5 mil`, `R$ 2,4 mi`. */
@@ -10,14 +12,21 @@ export function formatCompactBRL(value: number | null): string {
   if (value === null) return ''
   const abs = Math.abs(value)
   const sign = value < 0 ? '-' : ''
-  const short = (n: number, suffix: string) => {
-    const rounded = Math.round(n * 10) / 10
+
+  // Arredonda primeiro, depois reavaliza a unidade — evita "R$ 1000 mil" para 999.950.
+  if (abs >= 1_000_000) {
+    const rounded = Math.round(abs / 1_000_000 * 10) / 10
     const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1).replace('.', ',')
-    return `R$ ${sign}${text} ${suffix}`
+    return `${sign ? `${sign}R$ ` : 'R$ '}${text} mi`
   }
-  if (abs >= 1_000_000) return short(abs / 1_000_000, 'mi')
-  if (abs >= 1_000) return short(abs / 1_000, 'mil')
-  return `R$ ${sign}${Math.round(abs)}`
+  if (abs >= 1_000) {
+    const rounded = Math.round(abs / 1_000 * 10) / 10
+    // Se arredondou para 1000, é 1 mi em vez de 1000 mil.
+    if (rounded >= 1000) return `${sign ? `${sign}R$ ` : 'R$ '}1 mi`
+    const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1).replace('.', ',')
+    return `${sign ? `${sign}R$ ` : 'R$ '}${text} mil`
+  }
+  return `${sign ? `${sign}R$ ` : 'R$ '}${Math.round(abs)}`
 }
 
 /** `null` vira travessão: sem histórico não é 0%. */

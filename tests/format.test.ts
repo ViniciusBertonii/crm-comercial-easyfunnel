@@ -3,10 +3,13 @@ import { formatBRL, formatCompactBRL, formatPercent, formatDays } from '@/lib/fo
 
 describe('formatBRL', () => {
   it('formata em reais com duas casas', () => {
-    expect(formatBRL(1234.5)).toBe('R$ 1.234,50')
+    expect(formatBRL(1234.5)).toBe('R$ 1.234,50')
   })
   it('trata nulo como vazio', () => {
     expect(formatBRL(null)).toBe('')
+  })
+  it('formata negativo com sinal antes do R$', () => {
+    expect(formatBRL(-1234.5)).toBe('-R$ 1.234,50')
   })
 })
 
@@ -20,6 +23,13 @@ describe('formatCompactBRL', () => {
   })
   it('trata nulo como vazio', () => {
     expect(formatCompactBRL(null)).toBe('')
+  })
+  it('arredonda para unidade seguinte na fronteira (999.950)', () => {
+    expect(formatCompactBRL(999950)).toBe('R$ 1 mi')
+    expect(formatCompactBRL(999949)).toBe('R$ 999,9 mil')
+  })
+  it('formata negativo com sinal antes do R$', () => {
+    expect(formatCompactBRL(-114500)).toBe('-R$ 114,5 mil')
   })
 })
 
