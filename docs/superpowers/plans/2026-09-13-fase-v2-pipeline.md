@@ -16,7 +16,7 @@
 - **RLS é o único isolamento multi-tenant.** Nenhuma checagem de organização em código de aplicação. Teste de isolamento sempre com **dois usuários reais em duas organizações reais**, contra o Supabase de verdade — nunca mockando o cliente Supabase.
 - **Server Actions retornam `ActionResult<T>`** (`{ ok: true, data }` ou `{ ok: false, message }`) e **nunca** `throw`. Quem chama verifica `result.ok`; nunca `try/catch` em volta da chamada.
 - **`'use server'` não divide arquivo com outras exportações.** Funções puras em `nome.ts`; Server Actions em `nome.actions.ts` com `'use server'` no topo do arquivo.
-- **Cores só por token semântico.** Proibida qualquer classe de cor fixa do Tailwind (`bg-gray-50`, `text-emerald-600`…) e qualquer hex literal — o teste `tests/no-legacy-colors.test.ts` falha. Tokens disponíveis: `fundo`, `navegacao`, `superficie`, `superficie-2`, `foco`, `linha`, `linha-forte`, `texto-forte`, `texto`, `texto-suave`, `texto-apagado`, `destaque`, `sobre-destaque`, `sobre-etiqueta`, `ok`, `aviso`, `alerta`, `grafico-1..5`.
+- **Cores só por token semântico.** Proibida qualquer classe de cor fixa do Tailwind (`bg-gray-50`, `text-emerald-600`…) e qualquer hex literal — o teste `tests/unit/no-legacy-colors.test.ts` falha. Tokens disponíveis: `fundo`, `navegacao`, `superficie`, `superficie-2`, `foco`, `linha`, `linha-forte`, `texto-forte`, `texto`, `texto-suave`, `texto-apagado`, `destaque`, `sobre-destaque`, `sobre-etiqueta`, `ok`, `aviso`, `alerta`, `grafico-1..5`.
 - **Nunca texto sobre `ok`.** `text-ok` é proibido pelo guard (contraste insuficiente no tema escuro).
 - **Regras visuais (A.2), sem exceção:** proibido gradiente, glow, sombra decorativa e pílula. Sombra **apenas** no cartão levantado durante o arrasto e em superfícies sobrepostas (painel lateral, menus, diálogos). Raio de canto de 0 a 4px. Estrutura por linhas de 1px. **Todo número em JetBrains Mono** (`font-mono`) com `tabular-nums`. Rótulos de seção em mono, caixa-alta, `tracking-[0.12em]`, `texto-apagado`. Ícones lucide com `strokeWidth={1.7}`, nunca preenchidos nem coloridos.
 - **Nome do cliente:** sempre `13.5px`, peso 700, `texto-forte`, quebrando em até **duas** linhas antes de reticências. Requisito literal do usuário — não "melhore" isso.
@@ -1203,7 +1203,7 @@ Expected: PASS.
 - [ ] **Step 9: Verifique e faça o commit**
 
 ```bash
-npx tsc --noEmit && npm run lint && npx vitest run tests/no-legacy-colors.test.ts
+npx tsc --noEmit && npm run lint && npx vitest run tests/unit/no-legacy-colors.test.ts
 git add src/lib/format.ts src/components/pipeline/board-header.tsx tests/format.test.ts tests/pipeline-board-header.test.tsx
 git commit -m "feat(pipeline): faixa de indicadores do cabecalho Funil reto"
 ```
@@ -1489,7 +1489,7 @@ Expected: PASS.
 - [ ] **Step 7: Verifique e faça o commit**
 
 ```bash
-npx tsc --noEmit && npm run lint && npx vitest run tests/no-legacy-colors.test.ts
+npx tsc --noEmit && npm run lint && npx vitest run tests/unit/no-legacy-colors.test.ts
 git add src/components/pipeline/deal-card.tsx src/lib/format.ts tests/pipeline-deal-card.test.tsx tests/format.test.ts
 git commit -m "feat(pipeline): cartao K1 com cliente legivel, friso de estado e proximo passo"
 ```
@@ -2142,7 +2142,7 @@ Expected: PASS.
 - [ ] **Step 13: Verifique e faça o commit**
 
 ```bash
-npx tsc --noEmit && npm run lint && npx vitest run tests/no-legacy-colors.test.ts
+npx tsc --noEmit && npm run lint && npx vitest run tests/unit/no-legacy-colors.test.ts
 git add package.json package-lock.json src/components/pipeline src/lib/pipeline/board.ts tests/pipeline-board-render.test.tsx tests/pipeline-optimistic-deals.test.tsx tests/pipeline-board-lib.test.ts
 git commit -m "feat(pipeline): quadro com dnd-kit, espaco de destino e movimento reversivel"
 ```
@@ -3047,7 +3047,7 @@ e passe `dealDetail` ao `PipelineBoardClient`. No cliente, renderize o painel qu
 
 ```bash
 npx vitest run tests/pipeline-deal-drawer.test.tsx tests/pipeline-stage-ruler.test.tsx
-npx tsc --noEmit && npm run lint && npx vitest run tests/no-legacy-colors.test.ts
+npx tsc --noEmit && npm run lint && npx vitest run tests/unit/no-legacy-colors.test.ts
 ```
 
 - [ ] **Step 10: Commit**
@@ -3307,7 +3307,7 @@ Em `deal-drawer.tsx`, troque o `<div data-coluna="conversa" />` por `<DealDrawer
 
 ```bash
 npx vitest run tests/pipeline-deal-drawer-conversation.test.tsx tests/pipeline-deal-drawer.test.tsx tests/integration/deal-conversations.test.ts
-npx tsc --noEmit && npm run lint && npx vitest run tests/no-legacy-colors.test.ts
+npx tsc --noEmit && npm run lint && npx vitest run tests/unit/no-legacy-colors.test.ts
 ```
 
 - [ ] **Step 7: Commit**
