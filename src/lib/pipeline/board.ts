@@ -111,3 +111,8 @@ export function dropIndex(dealsWithoutDragged: BoardDeal[], dragged: BoardDeal):
   const ordered = sortStageDeals([...dealsWithoutDragged, dragged])
   return ordered.findIndex((d) => d.id === dragged.id)
 }
+
+/** Move o cartão de etapa numa cópia. A lista original é o estado a restaurar se a action falhar. */
+export function applyOptimisticMove(deals: BoardDeal[], dealId: string, stageId: string): BoardDeal[] {
+  return deals.map((d) => (d.id === dealId ? { ...d, stageId } : d))
+}

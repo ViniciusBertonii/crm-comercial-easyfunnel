@@ -1,0 +1,227 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import {
+  DndContext, DragOverlay, KeyboardSensor, PointerSensor, useSensor, useSensors,
+  useDraggable,
+  type DragEndEvent, type DragOverEvent, type DragStartEvent,
+} from '@dnd-kit/core'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { DealCard } from './deal-card'
+import { StageColumn, ClosedColumn } from './stage-column'
+import { useOptimisticDeals } from './use-optimistic-deals'
+import { formatPercent } from '@/lib/format'
+import { computeStageWidths, dropIndex, sortStageDeals, type BoardDeal } from '@/lib/pipeline/board'
+import type { BoardStage } from '@/server/pipeline-board'
+
+const MIN_STAGE_WIDTH = 272
+const CLOSED_COLUMNS_WIDTH = 220
+
+type MoveResult = { ok: true; data: unknown } | { ok: false; message: string }
+
+function DraggableCard({
+  deal, now, onOpenDeal,
+}: {
+  deal: BoardDeal
+  now: Date
+  onOpenDeal: (dealId: string) => void
+}) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: deal.id })
+  return (
+    <div ref={setNodeRef} {...attributes} {...listeners}>
+      <DealCard deal={deal} now={now} onOpen={onOpenDeal} isDragging={isDragging} />
+    </div>
+  )
+}
+
+export function Board({
+  stages, deals: serverDeals, lossReasons, now, onMoveDeal, onOpenDeal,
+}: {
+  stages: BoardStage[]
+  deals: BoardDeal[]
+  lossReasons: { id: string; label: string }[]
+  now: Date
+  onMoveDeal: (dealId: string, stageId: string, lossReasonId?: string) => Promise<MoveResult>
+  onOpenDeal: (dealId: string) => void
+}) {
+  const { deals, error, move, clearError } = useOptimisticDeals(serverDeals, onMoveDeal)
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [overStageId, setOverStageId] = useState<string | null>(null)
+  const [dragHeight, setDragHeight] = useState(120)
+  const [pendingLoss, setPendingLoss] = useState<{ dealId: string; stageId: string } | null>(null)
+  const [selectedReasonId, setSelectedReasonId] = useState('')
+  const boardRef = useRef<HTMLDivElement>(null)
+  const [available, setAvailable] = useState(0)
+
+  // Largura disponível para repartir entre as etapas abertas. Medida no cliente
+  // porque a proporção depende do espaço real da janela.
+  useEffect(() => {
+    const element = boardRef.current
+    if (!element) return
+    const update = () => setAvailable(Math.max(0, element.clientWidth - CLOSED_COLUMNS_WIDTH))
+    update()
+    // jsdom não tem ResizeObserver: sem ele a largura fica a do primeiro cálculo,
+    // que é o bastante para os testes e para a primeira pintura no navegador.
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(update)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), // clique abre, arrasto move
+    useSensor(KeyboardSensor),
+  )
+
+  const openStages = stages.filter((s) => s.stageType === 'open').sort((a, b) => a.position - b.position)
+  const closedStages = stages.filter((s) => s.stageType !== 'open').sort((a, b) => a.position - b.position)
+
+  const dealsByStage = new Map<string, BoardDeal[]>()
+  for (const stage of stages) dealsByStage.set(stage.id, [])
+  for (const deal of deals) dealsByStage.get(deal.stageId)?.push(deal)
+
+  const widths = computeStageWidths(
+    openStages.map((s) => dealsByStage.get(s.id)!.reduce((sum, d) => sum + (d.value ?? 0), 0)),
+    Math.max(available, MIN_STAGE_WIDTH * openStages.length),
+    MIN_STAGE_WIDTH,
+  )
+
+  const activeDeal = activeId ? deals.find((d) => d.id === activeId) ?? null : null
+
+  function handleDragStart(event: DragStartEvent) {
+    setActiveId(String(event.active.id))
+    const height = event.active.rect.current.initial?.height
+    if (height) setDragHeight(height)
+    clearError()
+  }
+
+  function handleDragOver(event: DragOverEvent) {
+    setOverStageId(event.over ? String(event.over.id) : null)
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    const dealId = String(event.active.id)
+    const stageId = event.over ? String(event.over.id) : null
+    setActiveId(null)
+    setOverStageId(null)
+    if (!stageId) return
+
+    const deal = deals.find((d) => d.id === dealId)
+    if (!deal || deal.stageId === stageId) return
+
+    if (stages.find((s) => s.id === stageId)?.stageType === 'lost') {
+      setPendingLoss({ dealId, stageId })
+      setSelectedReasonId('')
+      return
+    }
+    void move(dealId, stageId)
+  }
+
+  function confirmLoss() {
+    if (!pendingLoss || !selectedReasonId) return
+    void move(pendingLoss.dealId, pendingLoss.stageId, selectedReasonId)
+    setPendingLoss(null)
+  }
+
+  return (
+    <DndContext
+      sensors={sensors}
+      onDragStart={handleDragStart}
+      onDragOver={handleDragOver}
+      onDragEnd={handleDragEnd}
+      onDragCancel={() => { setActiveId(null); setOverStageId(null) }}
+    >
+      {error ? <p role="alert" className="pb-2 text-[12px] text-alerta">{error}</p> : null}
+
+      <div ref={boardRef} className="flex items-stretch gap-0 overflow-x-auto pb-4">
+        {openStages.map((stage, index) => {
+          const stageDeals = dealsByStage.get(stage.id)!
+          const isOver = overStageId === stage.id
+          const movingHere = isOver && activeDeal !== null && activeDeal.stageId !== stage.id
+
+          return (
+            <div key={stage.id} className="flex items-stretch">
+              {index > 0 ? (
+                <div className="flex w-12 flex-shrink-0 items-center justify-center">
+                  <span className="font-mono text-[11px] tabular-nums text-texto-apagado">
+                    {formatPercent(stage.entryConversionPct)}
+                  </span>
+                </div>
+              ) : null}
+
+              <StageColumn
+                stage={{
+                  ...stage,
+                  openValue: stageDeals.reduce((sum, d) => sum + (d.value ?? 0), 0),
+                  openCount: stageDeals.length,
+                }}
+                deals={stageDeals}
+                width={widths[index] ?? MIN_STAGE_WIDTH}
+                isOver={isOver}
+                dropAt={
+                  movingHere
+                    ? dropIndex(sortStageDeals(stageDeals).filter((d) => d.id !== activeDeal.id), activeDeal)
+                    : null
+                }
+                dropHeight={dragHeight}
+                previewValue={
+                  movingHere
+                    ? stageDeals.reduce((sum, d) => sum + (d.value ?? 0), 0) + (activeDeal.value ?? 0)
+                    : null
+                }
+                renderCard={(deal) => <DraggableCard deal={deal} now={now} onOpenDeal={onOpenDeal} />}
+              />
+            </div>
+          )
+        })}
+
+        <div className="ml-4 flex flex-shrink-0 items-stretch gap-2">
+          {closedStages.map((stage) => (
+            <ClosedColumn
+              key={stage.id}
+              stage={stage}
+              isDragging={activeId !== null}
+              isOver={overStageId === stage.id}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Única sombra permitida no quadro (A.2.1): o cartão levantado. */}
+      <DragOverlay>
+        {activeDeal ? (
+          <div className="shadow-lg">
+            <DealCard deal={activeDeal} now={now} onOpen={() => {}} />
+          </div>
+        ) : null}
+      </DragOverlay>
+
+      <Dialog open={pendingLoss !== null} onOpenChange={(open) => !open && setPendingLoss(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Motivo da perda</DialogTitle>
+          </DialogHeader>
+          <select
+            aria-label="Motivo da perda"
+            value={selectedReasonId}
+            onChange={(e) => setSelectedReasonId(e.target.value)}
+            className="w-full rounded-sm border border-linha bg-superficie px-3 py-1.5 text-sm text-texto"
+          >
+            <option value="">Selecione...</option>
+            {lossReasons.map((reason) => <option key={reason.id} value={reason.id}>{reason.label}</option>)}
+          </select>
+          <DialogFooter>
+            <button
+              type="button"
+              disabled={!selectedReasonId}
+              onClick={confirmLoss}
+              className="rounded-sm bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50"
+            >
+              Confirmar perda
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </DndContext>
+  )
+}
