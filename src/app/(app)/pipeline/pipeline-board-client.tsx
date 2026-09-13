@@ -4,12 +4,14 @@ import { useState, useTransition } from 'react'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import { BoardHeader } from '@/components/pipeline/board-header'
 import { Board } from '@/components/pipeline/board'
+import { DealDrawer } from '@/components/pipeline/deal-drawer'
 import { moveDealToStage } from '@/server/deals.actions'
 import { toggleFavorite } from '@/server/favorites.actions'
 import type { PipelineBoardData } from '@/server/pipeline-board'
+import type { DealDetail } from '@/server/deal-detail'
 
 export function PipelineBoardClient({
-  organizationId, currentUserId, pipelines, selectedPipelineId, favoritePipelineId, board, lossReasons,
+  organizationId, currentUserId, pipelines, selectedPipelineId, favoritePipelineId, board, lossReasons, dealDetail,
 }: {
   organizationId: string
   currentUserId: string
@@ -18,6 +20,7 @@ export function PipelineBoardClient({
   favoritePipelineId: string | null
   board: PipelineBoardData
   lossReasons: { id: string; label: string }[]
+  dealDetail: DealDetail | null
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -73,6 +76,17 @@ export function PipelineBoardClient({
         onMoveDeal={handleMoveDeal}
         onOpenDeal={(dealId) => setParam('negocio', dealId)}
       />
+
+      {dealDetail ? (
+        <DealDrawer
+          detail={dealDetail}
+          stages={board.stages}
+          lossReasons={lossReasons}
+          now={new Date()}
+          onClose={() => setParam('negocio', null)}
+          onMoveDeal={handleMoveDeal}
+        />
+      ) : null}
     </div>
   )
 }

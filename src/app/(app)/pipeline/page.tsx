@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { listFavoriteEntityIdsWithClient } from '@/server/favorites'
 import { loadPipelineBoardWithClient } from '@/server/pipeline-board'
+import { loadDealDetailWithClient } from '@/server/deal-detail'
 import { PipelineBoardClient } from './pipeline-board-client'
 
 export default async function PipelinePage({
@@ -35,6 +36,13 @@ export default async function PipelinePage({
   const { data: lossReasons } = await supabase
     .from('loss_reasons').select('id, label').eq('organization_id', organizationId).order('label')
 
+  // `?negocio=` com um id que a RLS não deixa ver (ou que não existe) devolve `null` aqui —
+  // o painel simplesmente não abre, sem mensagem de erro: não é um estado de falha, é o
+  // comportamento correto de isolamento multi-tenant.
+  const dealDetail = params.negocio
+    ? await loadDealDetailWithClient(supabase, params.negocio)
+    : null
+
   return (
     <PipelineBoardClient
       organizationId={organizationId}
@@ -44,6 +52,7 @@ export default async function PipelinePage({
       favoritePipelineId={favoritePipelineId}
       board={board}
       lossReasons={lossReasons ?? []}
+      dealDetail={dealDetail}
     />
   )
 }
