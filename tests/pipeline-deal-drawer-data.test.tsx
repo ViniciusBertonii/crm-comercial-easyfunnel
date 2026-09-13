@@ -31,7 +31,6 @@ function makeDetail(customFieldDefinitions: unknown[], customFieldValues: unknow
   } as unknown as DealDetail
 }
 
-const now = new Date('2026-09-13T12:00:00.000Z')
 
 describe('DealDrawerData — campos personalizados', () => {
   it('formata currency em reais', () => {
@@ -39,7 +38,7 @@ describe('DealDrawerData — campos personalizados', () => {
       [{ id: 'f1', name: 'Valor do contrato', field_type: 'currency', options: null }],
       [{ definition_id: 'f1', value: 12345.6 }],
     )
-    render(<DealDrawerData detail={detail} now={now} />)
+    render(<DealDrawerData detail={detail} />)
     expect(screen.getByText('Valor do contrato')).toBeInTheDocument()
     expect(screen.getByText('R$ 12.345,60')).toBeInTheDocument()
   })
@@ -49,7 +48,7 @@ describe('DealDrawerData — campos personalizados', () => {
       [{ id: 'f2', name: 'Assinado em', field_type: 'date', options: null }],
       [{ definition_id: 'f2', value: '2026-01-01' }],
     )
-    render(<DealDrawerData detail={detail} now={now} />)
+    render(<DealDrawerData detail={detail} />)
     expect(screen.getByText('01/01/2026')).toBeInTheDocument()
   })
 
@@ -61,7 +60,7 @@ describe('DealDrawerData — campos personalizados', () => {
       }],
       [{ definition_id: 'f3', value: 'b' }],
     )
-    render(<DealDrawerData detail={detail} now={now} />)
+    render(<DealDrawerData detail={detail} />)
     expect(screen.getByText('Indústria')).toBeInTheDocument()
     expect(screen.queryByText('b')).not.toBeInTheDocument()
   })
@@ -77,7 +76,7 @@ describe('DealDrawerData — campos personalizados', () => {
         { definition_id: 'f5', value: false },
       ],
     )
-    render(<DealDrawerData detail={detail} now={now} />)
+    render(<DealDrawerData detail={detail} />)
     expect(screen.getByText('Sim')).toBeInTheDocument()
     expect(screen.getByText('Não')).toBeInTheDocument()
   })
@@ -90,7 +89,7 @@ describe('DealDrawerData — campos personalizados', () => {
       ],
       [{ definition_id: 'f6', value: 'preenchido' }],
     )
-    render(<DealDrawerData detail={detail} now={now} />)
+    render(<DealDrawerData detail={detail} />)
     expect(screen.getByText('Com valor')).toBeInTheDocument()
     expect(screen.queryByText('Sem valor')).not.toBeInTheDocument()
   })
@@ -100,13 +99,13 @@ describe('DealDrawerData — campos personalizados', () => {
       [{ id: 'f8', name: 'Campo vazio', field_type: 'text', options: null }],
       [],
     )
-    render(<DealDrawerData detail={detail} now={now} />)
+    render(<DealDrawerData detail={detail} />)
     expect(screen.queryByText('Campos personalizados')).not.toBeInTheDocument()
   })
 
   it('não mostra a seção quando a organização não tem definições de campo', () => {
     const detail = makeDetail([], [])
-    render(<DealDrawerData detail={detail} now={now} />)
+    render(<DealDrawerData detail={detail} />)
     expect(screen.queryByText('Campos personalizados')).not.toBeInTheDocument()
   })
 
@@ -118,7 +117,7 @@ describe('DealDrawerData — campos personalizados', () => {
       }],
       [{ definition_id: 'f9', value: ['x', 'z'] }],
     )
-    render(<DealDrawerData detail={detail} now={now} />)
+    render(<DealDrawerData detail={detail} />)
     expect(screen.getByText('Rede social, SMS')).toBeInTheDocument()
   })
 
@@ -133,7 +132,7 @@ describe('DealDrawerData — campos personalizados', () => {
         { definition_id: 'f11', value: 'contato@acme.com' },
       ],
     )
-    render(<DealDrawerData detail={detail} now={now} />)
+    render(<DealDrawerData detail={detail} />)
     expect(screen.getByRole('link', { name: 'https://acme.com' })).toHaveAttribute('href', 'https://acme.com')
     expect(screen.getByRole('link', { name: 'contato@acme.com' })).toHaveAttribute('href', 'mailto:contato@acme.com')
   })
@@ -143,7 +142,7 @@ describe('DealDrawerData — campos personalizados', () => {
       [{ id: 'f12', name: 'Última reunião', field_type: 'datetime', options: null }],
       [{ definition_id: 'f12', value: '2026-03-05T14:30:00.000Z' }],
     )
-    render(<DealDrawerData detail={detail} now={now} />)
+    render(<DealDrawerData detail={detail} />)
     expect(screen.getByText('Última reunião')).toBeInTheDocument()
     // Não fixamos hora exata (depende do fuso local de quem roda o teste); só que a data e
     // a hora aparecem juntas, no formato pt-BR.

@@ -169,7 +169,7 @@ export function DealDrawer({
 
           <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div className="min-h-0 overflow-y-auto border-r border-linha px-5 py-4">
-              <DealDrawerData detail={detail} now={now} />
+              <DealDrawerData detail={detail} />
             </div>
             {/* A coluna da conversa entra na Task 10. */}
             <div className="min-h-0 overflow-y-auto px-5 py-4" data-coluna="conversa" />

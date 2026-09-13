@@ -156,14 +156,11 @@ function CustomFieldsSection({
 /**
  * Coluna esquerda do painel, em leitura: os dados estruturados do negócio.
  *
- * `now` faz parte da assinatura (pedida pela task) para manter simetria com o resto do
- * painel, que usa `now` para idade/prazos relativos a hoje — nenhuma seção desta coluna
- * precisa disso hoje, então fica só como propriedade de `props`, sem virar variável: uma
- * variável desestruturada e nunca lida acende aviso de lint (`no-unused-vars`), e não
- * inventa uso frágil só para calar o linter.
+ * Não recebe `now`: nada aqui depende da hora atual. Todas as datas exibidas são colunas
+ * `DATE` formatadas como estão no banco, e a idade do negócio — que depende de agora — mora
+ * no cabeçalho do painel, não nesta coluna.
  */
-export function DealDrawerData(props: { detail: DealDetail; now: Date }) {
-  const { detail } = props
+export function DealDrawerData({ detail }: { detail: DealDetail }) {
   const { deal } = detail
   const ownerName = detail.owners.find((o) => o.id === deal.owner_id)?.name ?? '—'
   const customFieldDefinitions = detail.customFieldDefinitions as unknown as CustomFieldDefinitionRow[]
