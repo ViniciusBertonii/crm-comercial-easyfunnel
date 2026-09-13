@@ -1,0 +1,143 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  .mono { font-family:'JetBrains Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+  .scroll { overflow-x:auto; border-radius:8px; box-shadow:0 12px 36px rgba(0,0,0,.28); }
+  .v-head { display:flex; align-items:baseline; gap:12px; margin-bottom:4px; flex-wrap:wrap; }
+  .v-num { font-family:'JetBrains Mono',monospace; font-size:12px; opacity:.5; }
+  .v-desc { max-width:76ch; font-size:14px; line-height:1.55; margin:0 0 14px; opacity:.85; }
+  .variant { margin-bottom:44px; }
+  .pc { display:flex; gap:28px; flex-wrap:wrap; font-size:13px; line-height:1.5; margin:-4px 0 14px; max-width:900px; }
+  .pc div { flex:1; min-width:260px; }
+  .pc b { font-family:'JetBrains Mono',monospace; font-size:10.5px; letter-spacing:.1em; opacity:.55; display:block; margin-bottom:2px; }
+
+  /* ================= casca Petróleo, tamanho real ================= */
+  .shell { width:1180px; height:560px; display:flex; background:#09191a; color:#dfece9; font-family:'Manrope',system-ui,sans-serif; position:relative; overflow:hidden; }
+  .shell svg.i { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:0 0 18px; }
+  .content { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .topbar { height:52px; flex:0 0 52px; border-bottom:1px solid #13292a; display:flex; align-items:center; gap:12px; padding:0 18px; }
+  .search { flex:0 1 420px; height:32px; background:#0f2627; border:1px solid #1d3d3d; display:flex; align-items:center; gap:8px; padding:0 10px; color:#6f958f; font-size:13px; }
+  .search kbd { margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:10.5px; border:1px solid #2a4a49; padding:0 5px; color:#8fb0aa; }
+  .topbar .sp { flex:1; }
+  .new { height:32px; background:#e9d9b0; color:#09191a; font-weight:800; font-size:12.5px; padding:0 12px; display:flex; align-items:center; gap:6px; }
+  .bell { width:32px; height:32px; display:grid; place-items:center; color:#8fb0aa; position:relative; }
+  .bell i { position:absolute; top:5px; right:5px; font-style:normal; font-family:'JetBrains Mono',monospace; font-size:9px; background:#f08a6a; color:#09191a; padding:0 3px; font-weight:800; }
+  .me { display:flex; align-items:center; gap:8px; font-size:12.5px; color:#b3cfca; }
+  .me .av { width:28px; height:28px; background:#1a3a3a; display:grid; place-items:center; font-weight:800; font-size:11px; color:#dfece9; }
+  .page { flex:1; padding:16px 22px; display:flex; flex-direction:column; gap:14px; min-height:0; }
+  .ph { display:flex; justify-content:space-between; align-items:flex-end; }
+  .ph .h1 { font-size:22px; font-weight:800; letter-spacing:-.035em; }
+  .ph .h1 small { font-family:'JetBrains Mono',monospace; font-size:10.5px; color:#4f7a75; font-weight:500; letter-spacing:.08em; margin-left:10px; }
+  .kpis { display:flex; gap:26px; }
+  .kpi .l { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.12em; color:#4f7a75; }
+  .kpi .n { font-family:'JetBrains Mono',monospace; font-size:16px; font-weight:600; }
+  .stages { display:flex; }
+  .stg { height:64px; background:#123233; border-right:2px solid #09191a; padding:9px 12px; }
+  .stg .l { font-weight:800; font-size:12.5px; }
+  .stg .n { font-family:'JetBrains Mono',monospace; font-size:16px; font-weight:700; letter-spacing:-.03em; }
+  .cards { display:flex; gap:0; }
+  .cards > div { padding-right:8px; display:flex; flex-direction:column; gap:8px; }
+  .mini { background:#0f2627; border-left:3px solid #1f7a74; padding:10px 12px; }
+  .mini .c { font-size:13.5px; font-weight:700; color:#f3f8f7; }
+  .mini .d { font-size:12px; color:#8fb0aa; }
+  .mini .v { font-family:'JetBrains Mono',monospace; font-size:13px; margin-top:4px; }
+
+  /* ---------- N1: trilho de siglas ---------- */
+  .n1 { width:64px; flex:0 0 64px; background:#071415; border-right:1px solid #13292a; display:flex; flex-direction:column; align-items:center; padding:12px 0; gap:3px; }
+  .n1 .logo { font-weight:800; color:#e9d9b0; font-size:17px; letter-spacing:-.06em; height:36px; }
+  .n1 .it { width:48px; height:30px; display:grid; place-items:center; font-family:'JetBrains Mono',monospace; font-size:11px; color:#6f958f; }
+  .n1 .it.on { background:#e9d9b0; color:#09191a; font-weight:800; }
+  .n1 .it.clash { outline:1px dashed #f08a6a; color:#f08a6a; }
+  .n1 .gap { height:8px; }
+
+  /* ---------- N2: trilho de ícones que abre ---------- */
+  .n2 { width:60px; flex:0 0 60px; background:#071415; border-right:1px solid #13292a; }
+  .n2fly { position:absolute; left:0; top:0; bottom:0; width:232px; background:#071415; border-right:1px solid #2a4a49; box-shadow:24px 0 48px rgba(0,0,0,.45); z-index:5; padding:12px 0; display:flex; flex-direction:column; }
+  .n2fly .logo { font-weight:800; color:#e9d9b0; font-size:17px; letter-spacing:-.04em; height:36px; padding:0 21px; display:flex; align-items:center; }
+  .n2fly .grp { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.14em; color:#3f6461; padding:10px 21px 4px; }
+  .n2fly .it { display:flex; align-items:center; gap:14px; height:32px; padding:0 21px; font-size:13px; font-weight:600; color:#8fb0aa; }
+  .n2fly .it .k { margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:10.5px; color:#4f7a75; }
+  .n2fly .it.on { color:#f3f8f7; background:#0f2627; box-shadow:inset 3px 0 #e9d9b0; }
+  .n2fly .it.on svg { color:#e9d9b0; }
+  .n2fly .foot { margin-top:auto; }
+  .hint { position:absolute; left:244px; top:150px; z-index:6; font-family:'JetBrains Mono',monospace; font-size:10.5px; color:#e9d9b0; background:#09191a; border:1px solid #2a4a49; padding:5px 8px; }
+  .n2closed { position:absolute; left:0; top:0; bottom:0; width:60px; z-index:4; padding:12px 0; display:flex; flex-direction:column; align-items:center; gap:0; }
+
+  /* ---------- N3: barra lateral agrupada ---------- */
+  .n3 { width:224px; flex:0 0 224px; background:#071415; border-right:1px solid #13292a; padding:12px 0; display:flex; flex-direction:column; }
+  .n3 .org { margin:0 12px 10px; height:40px; border:1px solid #1d3d3d; display:flex; align-items:center; gap:9px; padding:0 9px; }
+  .n3 .org .sq { width:24px; height:24px; background:#e9d9b0; color:#09191a; font-weight:800; font-size:11px; display:grid; place-items:center; }
+  .n3 .org .nm { font-size:13px; font-weight:800; line-height:1.1; }
+  .n3 .org .pl { font-size:11px; color:#6f958f; }
+  .n3 .org .ch { margin-left:auto; color:#6f958f; font-size:11px; }
+  .n3 .grp { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.14em; color:#3f6461; padding:10px 20px 4px; }
+  .n3 .it { display:flex; align-items:center; gap:12px; height:31px; padding:0 20px; font-size:13px; font-weight:600; color:#8fb0aa; }
+  .n3 .it .c { margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:11px; color:#4f7a75; }
+  .n3 .it .c.hot { color:#09191a; background:#e9d9b0; padding:0 5px; font-weight:800; }
+  .n3 .it.on { color:#f3f8f7; background:#0f2627; box-shadow:inset 3px 0 #e9d9b0; }
+  .n3 .it.on svg { color:#e9d9b0; }
+  .n3 .foot { margin-top:auto; border-top:1px solid #13292a; padding-top:6px; }
+  .n3 .collapse { font-family:'JetBrains Mono',monospace; font-size:10.5px; color:#4f7a75; padding:6px 20px; }
+</style>
+
+<!-- ícones reutilizados (desenhados à mão, traço simples) -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></symbol>
+  <symbol id="i-lead" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/><path d="M19 3v4M17 5h4"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.3-5 6.5-5s5.7 1.6 6.5 5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 15c2 .6 3.2 2.2 3.6 5"/></symbol>
+  <symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/></symbol>
+  <symbol id="i-deal" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13"/><path d="M8 7V4h8v3M3 12h18"/></symbol>
+  <symbol id="i-pipe" viewBox="0 0 24 24"><path d="M3 4h18l-6 8v7l-6 2v-9z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/><path d="M8 12l3 3 5-6"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="6"/><rect x="14" y="15" width="7" height="6"/><path d="M6.5 9v4.5h11V15"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
+</svg>
+
+
+<h2>ESCOLHIDO: N1 Barra lateral agrupada</h2>
+<div class="options">
+<!-- ======================= N3 ======================= -->
+<div class="variant option" data-choice="barra-agrupada" onclick="toggleSelect(this)">
+  <div class="v-head"><span class="v-num">N1</span><h3 style="margin:0">Barra lateral agrupada</h3><span class="mono" style="font-size:11px;opacity:.6">minha recomendação</span></div>
+  <p class="v-desc">São 13 destinos, e 13 itens soltos numa lista é o que deixa a navegação de hoje cansativa. Aqui eles se dividem em <strong>três grupos que seguem o dia do vendedor</strong>: Vendas, Atendimento e Gestão. Cada item mostra um contador útil (conversas não lidas em areia, tarefas do dia), e o seletor de organização sobe para o topo da barra. Dá para recolher para só os ícones quando precisar de espaço, como já acontece hoje.</p>
+  <div class="pc"><div><b>A FAVOR</b>Ninguém precisa adivinhar nada: cliente novo navega na primeira demo. Os contadores transformam o menu em lista de pendências.</div><div><b>CONTRA</b>Ocupa 224px da tela. Em notebook de 13" o Pipeline perde espaço (resolvido recolhendo).</div></div>
+  <div class="scroll"><div class="shell">
+    <nav class="n3">
+      <div class="org"><span class="sq">MF</span><div><div class="nm">Agência MFL</div><div class="pl">4 usuários</div></div><span class="ch">⇅</span></div>
+      <div class="grp">VENDAS</div>
+      <div class="it"><svg class="i"><use href="#i-home"/></svg>Início</div>
+      <div class="it"><svg class="i"><use href="#i-lead"/></svg>Leads<span class="c">12</span></div>
+      <div class="it"><svg class="i"><use href="#i-users"/></svg>Contatos</div>
+      <div class="it"><svg class="i"><use href="#i-building"/></svg>Empresas</div>
+      <div class="it"><svg class="i"><use href="#i-deal"/></svg>Negócios</div>
+      <div class="it on"><svg class="i"><use href="#i-pipe"/></svg>Pipeline<span class="c">18</span></div>
+      <div class="grp">ATENDIMENTO</div>
+      <div class="it"><svg class="i"><use href="#i-chat"/></svg>Conversas<span class="c hot">3</span></div>
+      <div class="it"><svg class="i"><use href="#i-check"/></svg>Tarefas<span class="c">7 hoje</span></div>
+      <div class="it"><svg class="i"><use href="#i-cal"/></svg>Agenda</div>
+      <div class="grp">GESTÃO</div>
+      <div class="it"><svg class="i"><use href="#i-chart"/></svg>Relatórios</div>
+      <div class="it"><svg class="i"><use href="#i-target"/></svg>Metas</div>
+      <div class="it"><svg class="i"><use href="#i-flow"/></svg>Automações</div>
+      <div class="it"><svg class="i"><use href="#i-box"/></svg>Produtos</div>
+      <div class="foot"><div class="it"><svg class="i"><use href="#i-gear"/></svg>Configurações</div><div class="collapse">« recolher</div></div>
+    </nav>
+    <div class="content">
+      <div class="topbar"><div class="search"><svg class="i"><use href="#i-search"/></svg>Buscar cliente, negócio ou ação…<kbd>⌘K</kbd></div><span class="sp"></span><span class="new">+ Novo</span><span class="bell"><svg class="i"><use href="#i-bell"/></svg><i>2</i></span><span class="me"><span class="av">MV</span>Vini</span></div>
+      <div class="page">
+        <div class="ph"><div class="h1">Pipeline<small>VENDAS B2B ▾</small></div><div class="kpis"><div class="kpi"><div class="l">EM ABERTO</div><div class="n">R$ 214.800</div></div><div class="kpi"><div class="l">PREVISÃO</div><div class="n" style="color:#e9d9b0">R$ 96.300</div></div><div class="kpi"><div class="l">TRAVADOS</div><div class="n" style="color:#f08a6a">R$ 35.900</div></div></div></div>
+        <div class="stages"><div class="stg" style="flex:60"><div class="l">Qualificação</div><div class="n">48.000</div></div><div class="stg" style="flex:92"><div class="l">Proposta</div><div class="n">92.000</div></div><div class="stg" style="flex:72"><div class="l">Negociação</div><div class="n">61.000</div></div><div class="stg" style="flex:44;border-right:0"><div class="l">Fecham.</div><div class="n">13.000</div></div></div>
+        <div class="cards"><div style="flex:60"><div class="mini"><div class="c">Agência Duo</div><div class="d">Retainer mensal</div><div class="v">R$ 12.400</div></div></div><div style="flex:92"><div class="mini"><div class="c">Clínica Vitta</div><div class="d">Implantação do CRM</div><div class="v">R$ 31.000</div></div></div><div style="flex:72"><div class="mini"><div class="c">Ímpar Contabilidade</div><div class="d">Plano anual</div><div class="v">R$ 22.500</div></div></div><div style="flex:44"><div class="mini"><div class="c">Vega Odonto</div><div class="d">Setup</div><div class="v">R$ 6.700</div></div></div></div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+</div>

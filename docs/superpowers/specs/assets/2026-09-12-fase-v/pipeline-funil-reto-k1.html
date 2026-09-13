@@ -1,0 +1,163 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  .v-head { display:flex; align-items:baseline; gap:12px; margin-bottom:4px; flex-wrap:wrap; }
+  .v-num { font-family:'JetBrains Mono',monospace; font-size:12px; opacity:.5; }
+  .v-q { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.04em; opacity:.65; }
+  .v-desc { max-width:74ch; font-size:14px; line-height:1.55; margin:0 0 14px; opacity:.85; }
+  .variant { margin-bottom:40px; }
+  .shot { border-radius:6px; overflow:hidden; box-shadow:0 10px 32px rgba(0,0,0,.25); }
+  .app { display:flex; height:430px; font-family:'Manrope',system-ui,sans-serif; font-size:11px; position:relative; }
+  .mono { font-family:'JetBrains Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+
+  /* ---------- casca aprovada: Petróleo + cabeçalho do Funil reto ---------- */
+  .P { background:#09191a; color:#dfece9; }
+  .P .rail { width:56px; flex:0 0 56px; background:#071415; border-right:1px solid #13292a; display:flex; flex-direction:column; align-items:center; padding:14px 0; gap:6px; }
+  .P .logo { font-weight:800; color:#e9d9b0; font-size:15px; letter-spacing:-.06em; margin-bottom:10px; }
+  .P .ic { width:30px; height:24px; display:grid; place-items:center; font-family:'JetBrains Mono',monospace; font-size:8.5px; color:#6f958f; }
+  .P .ic.on { color:#09191a; background:#e9d9b0; font-weight:800; }
+  .P .main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .P .top { padding:12px 18px; display:flex; justify-content:space-between; align-items:flex-end; border-bottom:1px solid #13292a; }
+  .P .h1 { font-size:18px; font-weight:800; letter-spacing:-.04em; }
+  .P .h1 small { font-family:'JetBrains Mono',monospace; font-size:9px; color:#4f7a75; font-weight:500; letter-spacing:.08em; margin-left:8px; }
+  .P .kpis { display:flex; gap:18px; }
+  .P .kpi .l { font-family:'JetBrains Mono',monospace; font-size:8px; letter-spacing:.12em; color:#4f7a75; }
+  .P .kpi .n { font-family:'JetBrains Mono',monospace; font-size:13px; font-weight:600; }
+  .P .alert { color:#f08a6a; }
+  .P .sand { color:#e9d9b0; }
+  .P .muted { color:#6f958f; }
+  .P .dim { opacity:.3; }
+  .P .board { flex:1; display:flex; padding:12px 18px 10px; min-height:0; }
+  .P .band { display:flex; flex-direction:column; min-width:0; position:relative; }
+  .P .hd { height:58px; flex:0 0 58px; background:#123233; padding:8px 10px; border-right:2px solid #09191a; }
+  .P .band.focus .hd { background:#1a4a49; box-shadow:inset 0 0 0 1px #e9d9b0; }
+  .P .hd .l { font-weight:800; font-size:10px; }
+  .P .hd .n { font-family:'JetBrains Mono',monospace; font-size:14px; font-weight:700; letter-spacing:-.04em; }
+  .P .hd .c { font-family:'JetBrains Mono',monospace; font-size:8.5px; color:#83a7a1; }
+  .P .rate { position:absolute; right:-18px; top:20px; z-index:2; width:28px; font-family:'JetBrains Mono',monospace; font-size:8.5px; font-weight:700; color:#e9d9b0; background:#09191a; padding:3px 0; border:1px solid #2a4a49; text-align:center; }
+  .P .body { flex:1; padding:8px 6px 0 0; display:flex; flex-direction:column; gap:5px; min-height:0; overflow:hidden; }
+  .P .av { width:15px; height:15px; flex:0 0 15px; background:#1a3a3a; color:#a9c6c1; font-size:7px; font-weight:800; display:inline-grid; place-items:center; }
+
+  /* ---------- K1 cartões ---------- */
+  .k1 .card { background:#0f2627; padding:7px 8px; display:flex; flex-direction:column; gap:4px; border-left:2px solid #1f7a74; }
+  .k1 .card.stale { border-left-color:#f08a6a; }
+  .k1 .r1 { display:flex; justify-content:space-between; gap:6px; align-items:baseline; }
+  .k1 .t { font-weight:700; font-size:10.5px; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .k1 .v { font-family:'JetBrains Mono',monospace; font-size:10.5px; font-weight:600; }
+  .k1 .r2 { display:flex; justify-content:space-between; align-items:center; font-size:9px; color:#6f958f; gap:6px; }
+  .k1 .r2 > span:first-child { display:flex; align-items:center; gap:5px; white-space:nowrap; overflow:hidden; }
+  .k1 .nx { font-size:9px; color:#83a7a1; border-top:1px solid #173536; padding-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .k1 .nx b { color:#f08a6a; font-weight:700; }
+  .k1 .slot { height:52px; flex:0 0 52px; border:1px dashed #e9d9b0; background:rgba(233,217,176,.05); display:grid; place-items:center; font-family:'JetBrains Mono',monospace; font-size:8px; color:#e9d9b0; letter-spacing:.08em; }
+  .k1 .more { font-family:'JetBrains Mono',monospace; font-size:8.5px; color:#4f7a75; padding:2px 0; }
+
+  /* ---------- K2 tabela ---------- */
+  .k2 .body { gap:0; padding-top:0; }
+  .k2 .thead, .k2 .tr { display:grid; grid-template-columns:1fr 26px 30px 50px; gap:4px; align-items:center; padding:0 6px; }
+  .k2 .thead { height:22px; font-family:'JetBrains Mono',monospace; font-size:7.5px; letter-spacing:.1em; color:#4f7a75; border-bottom:1px solid #1d3d3d; }
+  .k2 .thead .sort { color:#e9d9b0; }
+  .k2 .tr { height:25px; border-bottom:1px solid #102829; font-size:9.5px; }
+  .k2 .tr:nth-child(odd) { background:#0b1d1e; }
+  .k2 .tr .t { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .k2 .tr .d, .k2 .tr .v { font-family:'JetBrains Mono',monospace; text-align:right; }
+  .k2 .tr .d.bad { color:#f08a6a; font-weight:700; }
+  .k2 .tr.sel { background:#1a4a49; box-shadow:inset 2px 0 #e9d9b0; }
+  .k2 .ins { height:0; border-top:2px solid #e9d9b0; position:relative; }
+  .k2 .ins span { position:absolute; right:6px; top:-8px; background:#09191a; font-family:'JetBrains Mono',monospace; font-size:7.5px; color:#e9d9b0; padding:0 3px; }
+  .k2 .tf { display:grid; grid-template-columns:1fr 50px; padding:5px 6px; font-family:'JetBrains Mono',monospace; font-size:8.5px; color:#6f958f; }
+  .k2 .tf span:last-child { text-align:right; color:#dfece9; }
+  .k2 .narrow .thead, .k2 .narrow .tr { grid-template-columns:1fr 44px; }
+  .k2 .narrow .hide { display:none; }
+
+  /* ---------- K3 régua de prazo ---------- */
+  .k3 .card { background:#0f2627; padding:7px 8px 8px; display:flex; flex-direction:column; gap:4px; }
+  .k3 .r1 { display:flex; justify-content:space-between; gap:6px; }
+  .k3 .t { font-weight:700; font-size:10.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .k3 .v { font-family:'JetBrains Mono',monospace; font-size:10.5px; font-weight:600; }
+  .k3 .sla { position:relative; height:6px; background:#133132; }
+  .k3 .sla .fill { position:absolute; left:0; top:0; bottom:0; background:#2f8c84; }
+  .k3 .sla .fill.over { background:#f08a6a; }
+  .k3 .sla .avg { position:absolute; top:-3px; bottom:-3px; width:1px; background:#e9d9b0; }
+  .k3 .r3 { display:flex; justify-content:space-between; font-family:'JetBrains Mono',monospace; font-size:8.5px; color:#6f958f; }
+  .k3 .r3 .bad { color:#f08a6a; font-weight:700; }
+  .k3 .prob { display:flex; gap:2px; }
+  .k3 .prob i { width:5px; height:5px; background:#1a3a3a; display:block; }
+  .k3 .prob i.on { background:#e9d9b0; }
+  .k3 .slot { height:56px; flex:0 0 56px; border:1px dashed #e9d9b0; display:grid; place-items:center; font-family:'JetBrains Mono',monospace; font-size:8px; color:#e9d9b0; letter-spacing:.08em; }
+  .k3 .key { display:flex; gap:14px; padding:0 18px 9px; font-family:'JetBrains Mono',monospace; font-size:8.5px; color:#4f7a75; align-items:center; }
+  .k3 .key i { display:inline-block; vertical-align:middle; margin-right:4px; }
+
+  /* ---------- K4 mosaico ---------- */
+  .k4 .body { padding:6px 6px 0 0; }
+  .k4 .mosaic { flex:1; display:grid; gap:3px; min-height:0; }
+  .k4 .tile { background:#123e3d; padding:6px 7px; display:flex; flex-direction:column; justify-content:space-between; overflow:hidden; min-width:0; }
+  .k4 .tile.stale { background:#4b2a22; }
+  .k4 .tile.small { background:#0f2d2d; }
+  .k4 .tile .t { font-weight:700; font-size:10px; line-height:1.15; }
+  .k4 .tile .v { font-family:'JetBrains Mono',monospace; font-weight:700; letter-spacing:-.03em; }
+  .k4 .tile .s { font-size:8.5px; color:#8fb3ad; }
+  .k4 .tile.stale .s { color:#f5b19a; }
+  .k4 .tile.ghost { background:transparent; border:1px dashed #e9d9b0; color:#e9d9b0; font-family:'JetBrains Mono',monospace; font-size:8px; letter-spacing:.08em; align-items:center; justify-content:center; }
+  .k4 .foot { font-family:'JetBrains Mono',monospace; font-size:8.5px; color:#4f7a75; padding:6px 0 0; }
+
+  /* ---------- K5 raias por vendedor ---------- */
+  .k5 .grid { flex:1; display:flex; flex-direction:column; padding:12px 18px 10px; min-height:0; }
+  .k5 .row { display:flex; }
+  .k5 .who { width:74px; flex:0 0 74px; padding:6px 8px 6px 0; display:flex; flex-direction:column; gap:2px; border-right:1px solid #13292a; }
+  .k5 .who .nm { display:flex; align-items:center; gap:5px; font-weight:800; font-size:10px; }
+  .k5 .who .tot { font-family:'JetBrains Mono',monospace; font-size:8.5px; color:#83a7a1; }
+  .k5 .cells { flex:1; display:flex; min-width:0; }
+  .k5 .cell { padding:5px 5px 5px 6px; border-right:1px solid #102829; display:flex; flex-direction:column; gap:3px; min-width:0; position:relative; }
+  .k5 .cell.focus { background:#0c2223; }
+  .k5 .hdrow .cell { padding:0; border-right:2px solid #09191a; }
+  .k5 .hdrow .hd { flex:1; }
+  .k5 .lane { border-bottom:1px solid #13292a; flex:1; }
+  .k5 .mini { background:#0f2627; padding:4px 6px; display:flex; justify-content:space-between; gap:4px; font-size:9px; border-left:2px solid #1f7a74; }
+  .k5 .mini.stale { border-left-color:#f08a6a; }
+  .k5 .mini span:first-child { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .k5 .mini .mono { color:#dfece9; }
+  .k5 .mini.ghost { background:transparent; border:1px dashed #e9d9b0; color:#e9d9b0; font-family:'JetBrains Mono',monospace; font-size:7.5px; justify-content:center; letter-spacing:.06em; }
+  .k5 .empty { font-family:'JetBrains Mono',monospace; font-size:8px; color:#2f4f4d; }
+</style>
+<h2>ESCOLHIDO: K1 Cartões completos sobre o Funil reto</h2>
+<div class="options">
+<!-- ======================= K1 CARTÕES ======================= -->
+<div class="variant option" data-choice="k1-cartoes" onclick="toggleSelect(this)">
+  <div class="v-head"><span class="v-num">K1</span><h3 style="margin:0">Cartões completos</h3><span class="v-q">o que o vendedor precisa, sem abrir o negócio</span></div>
+  <p class="v-desc">O kanban clássico bem feito. Cada cartão responde às quatro perguntas de quem está vendendo: <strong>quanto vale, com quem, há quanto tempo e qual o próximo passo</strong>. Um friso na esquerda fica coral quando o negócio está parado, então dá para achar os problemas passando o olho na tela. O retângulo tracejado ao arrastar tem a altura exata do cartão, o que acaba com o teleporte. É a opção mais fácil de entender numa demonstração.</p>
+  <div class="shot"><div class="app P k1">
+    <div class="rail"><div class="logo">ef</div><div class="ic">INI</div><div class="ic">LEA</div><div class="ic on">PIP</div><div class="ic">NEG</div><div class="ic">CON</div><div class="ic">TAR</div><div class="ic">AUT</div><div class="ic">REL</div></div>
+    <div class="main">
+      <div class="top"><div class="h1">Pipeline<small>VENDAS B2B</small></div><div class="kpis"><div class="kpi"><div class="l">EM ABERTO</div><div class="n">R$ 214.800</div></div><div class="kpi"><div class="l">PREVISÃO</div><div class="n sand">R$ 96.300</div></div><div class="kpi"><div class="l">CONVERSÃO</div><div class="n">18%</div></div><div class="kpi"><div class="l">TRAVADOS</div><div class="n alert">R$ 35.900</div></div></div></div>
+      <div class="board">
+        <div class="band" style="flex:60"><div class="hd"><div class="l">Qualificação</div><div class="n">48.000</div><div class="c">6 · 7d</div></div><div class="rate">62%</div>
+          <div class="body">
+            <div class="card"><div class="r1"><span class="t">Agência Duo</span><span class="v">12.400</span></div><div class="r2"><span><i class="av">MA</i>Marina Alves</span><span class="mono">3d</span></div><div class="nx">Ligar qui 14h</div></div>
+            <div class="card stale"><div class="r1"><span class="t">Studio Norte</span><span class="v">8.900</span></div><div class="r2"><span><i class="av">RL</i>Rafael Lima</span><span class="mono alert">19d</span></div><div class="nx"><b>Sem próximo passo</b></div></div>
+            <div class="card"><div class="r1"><span class="t">Mercado Rosa</span><span class="v">5.200</span></div><div class="r2"><span><i class="av">MA</i>Carla Rosa</span><span class="mono">1d</span></div><div class="nx">Aguardando e-mail</div></div>
+            <div class="more">+ 3 negócios · 21.500</div>
+          </div></div>
+        <div class="band focus" style="flex:92"><div class="hd"><div class="l">Proposta</div><div class="n">92.000 <span class="sand" style="font-size:10px">→ 114.500</span></div><div class="c">5 · 9d</div></div><div class="rate">48%</div>
+          <div class="body">
+            <div class="card"><div class="r1"><span class="t">Clínica Vitta — implantação</span><span class="v">31.000</span></div><div class="r2"><span><i class="av">BS</i>Dra. Helena Vitta</span><span class="mono">6d</span></div><div class="nx">Revisar proposta v2 · sex</div></div>
+            <div class="slot">SOLTA AQUI · ÍMPAR 22.500</div>
+            <div class="card stale"><div class="r1"><span class="t">Grupo Alvo</span><span class="v">27.000</span></div><div class="r2"><span><i class="av">LP</i>Marcos Alvo</span><span class="mono">8d</span></div><div class="nx"><b>Retorno vence hoje</b></div></div>
+            <div class="more">+ 2 negócios · 34.000</div>
+          </div></div>
+        <div class="band" style="flex:72"><div class="hd"><div class="l">Negociação</div><div class="n">61.000</div><div class="c">4 · 5d</div></div><div class="rate">71%</div>
+          <div class="body">
+            <div class="card dim"><div class="r1"><span class="t">Ímpar Contabilidade</span><span class="v">22.500</span></div><div class="r2"><span><i class="av">LP</i>Léo Prado</span><span class="mono">4d</span></div><div class="nx">Contraproposta</div></div>
+            <div class="card"><div class="r1"><span class="t">Bloom Ecommerce</span><span class="v">15.200</span></div><div class="r2"><span><i class="av">AD</i>Ana Dias</span><span class="mono">2d</span></div><div class="nx">Reunião seg 10h</div></div>
+            <div class="more">+ 2 negócios · 23.300</div>
+          </div></div>
+        <div class="band" style="flex:44"><div class="hd" style="border-right:0"><div class="l">Fechamento</div><div class="n">13.000</div><div class="c">3 · 3d</div></div>
+          <div class="body">
+            <div class="card"><div class="r1"><span class="t">Vega Odonto</span><span class="v">6.700</span></div><div class="r2"><span><i class="av">PR</i>Paula</span><span class="mono">1d</span></div><div class="nx">Contrato enviado</div></div>
+            <div class="more">+ 2 · 6.300</div>
+          </div></div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+</div>

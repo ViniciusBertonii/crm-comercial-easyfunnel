@@ -1,0 +1,271 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  .sec { margin:34px 0 6px; font-size:20px; }
+  .sec-sub { max-width:76ch; font-size:14px; line-height:1.55; opacity:.82; margin:0 0 18px; }
+  .note { max-width:76ch; font-size:13.5px; line-height:1.55; padding:12px 14px; border-left:3px solid #d8a23c; background:rgba(216,162,60,.08); margin:0 0 22px; }
+  .mono { font-family:'JetBrains Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+  .scroll { overflow-x:auto; border-radius:8px; box-shadow:0 12px 36px rgba(0,0,0,.28); }
+  .v-head { display:flex; align-items:baseline; gap:12px; margin-bottom:4px; flex-wrap:wrap; }
+  .v-num { font-family:'JetBrains Mono',monospace; font-size:12px; opacity:.5; }
+  .v-desc { max-width:76ch; font-size:14px; line-height:1.55; margin:0 0 14px; opacity:.85; }
+  .variant { margin-bottom:44px; }
+
+  /* =================== Paleta Petróleo, tamanho real =================== */
+  .pt { background:#09191a; color:#dfece9; font-family:'Manrope',system-ui,sans-serif; }
+  .pt .muted { color:#7fa39d; }
+  .pt .faint { color:#4f7a75; }
+  .pt .alert { color:#f08a6a; }
+  .pt .sand { color:#e9d9b0; }
+
+  /* ---------- anatomia ---------- */
+  .anat { display:grid; grid-template-columns:repeat(4, 248px); gap:22px; padding:26px; min-width:1100px; align-items:start; }
+  .anat .cap { font-family:'JetBrains Mono',monospace; font-size:10.5px; letter-spacing:.08em; color:#4f7a75; margin-bottom:8px; }
+  .card { background:#0f2627; border-left:3px solid #1f7a74; padding:11px 12px 10px; display:flex; flex-direction:column; gap:6px; cursor:pointer; }
+  .card.stale { border-left-color:#f08a6a; }
+  .card.hover { background:#133031; box-shadow:0 0 0 1px #2d5654; }
+  .card .client { font-size:13.5px; font-weight:700; line-height:1.3; color:#f3f8f7; letter-spacing:-.005em; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .card .deal { font-size:12px; color:#8fb0aa; line-height:1.3; margin-top:-3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .card .val { font-family:'JetBrains Mono',monospace; font-size:13px; font-weight:600; color:#dfece9; }
+  .card .who { display:flex; align-items:center; gap:6px; font-size:11.5px; color:#8fb0aa; }
+  .card .av { width:20px; height:20px; background:#1a3a3a; color:#b3cfca; font-size:9px; font-weight:800; display:grid; place-items:center; }
+  .card .days { font-family:'JetBrains Mono',monospace; font-size:11.5px; color:#8fb0aa; }
+  .card .next { border-top:1px solid #1a3a3a; padding-top:7px; font-size:11.5px; color:#a9c6c1; display:flex; justify-content:space-between; gap:8px; }
+  .card .next b { color:#f08a6a; font-weight:700; }
+  .card .unread { font-family:'JetBrains Mono',monospace; font-size:10px; color:#09191a; background:#e9d9b0; padding:1px 5px; font-weight:700; }
+  .card .open { font-family:'JetBrains Mono',monospace; font-size:10px; color:#e9d9b0; }
+  .anno { font-size:12px; line-height:1.5; color:#8fb0aa; margin-top:10px; }
+  .anno b { color:#dfece9; }
+
+  /* ---------- expansão A: painel lateral ---------- */
+  .scene { position:relative; width:1180px; height:720px; display:flex; overflow:hidden; }
+  .scene .rail { width:60px; flex:0 0 60px; background:#071415; border-right:1px solid #13292a; }
+  .scene .boardbg { flex:1; padding:18px 22px; filter:saturate(.6); opacity:.35; display:flex; gap:10px; }
+  .scene .boardbg .colbg { background:#123233; height:70px; }
+  .scene .boardbg .cardbg { background:#0f2627; height:92px; margin-top:8px; }
+  .drawer { position:absolute; top:0; right:0; bottom:0; width:860px; background:#0b1e1f; border-left:1px solid #2a4a49; box-shadow:-30px 0 60px rgba(0,0,0,.5); display:flex; flex-direction:column; }
+  .dh { padding:18px 22px 14px; border-bottom:1px solid #173536; display:flex; justify-content:space-between; gap:16px; }
+  .dh .eyebrow { font-family:'JetBrains Mono',monospace; font-size:10.5px; letter-spacing:.1em; color:#4f7a75; }
+  .dh .client { font-size:19px; font-weight:800; letter-spacing:-.025em; color:#f3f8f7; margin-top:4px; }
+  .dh .deal { font-size:13px; color:#8fb0aa; margin-top:2px; }
+  .dh .actions { display:flex; gap:6px; align-items:flex-start; }
+  .btn { font-size:12px; font-weight:700; padding:7px 11px; border:1px solid #2a4a49; color:#dfece9; background:transparent; white-space:nowrap; }
+  .btn.pri { background:#e9d9b0; color:#09191a; border-color:#e9d9b0; }
+  .btn.x { font-family:'JetBrains Mono',monospace; padding:7px 9px; color:#7fa39d; }
+  .stagebar { display:flex; gap:3px; padding:12px 22px; border-bottom:1px solid #173536; align-items:center; }
+  .stagebar .st { flex:1; height:26px; background:#123233; font-size:11px; font-weight:700; display:grid; place-items:center; color:#7fa39d; }
+  .stagebar .st.done { background:#1f5452; color:#dfece9; }
+  .stagebar .st.cur { background:#e9d9b0; color:#09191a; }
+  .stagebar .win { font-family:'JetBrains Mono',monospace; font-size:11px; color:#7fa39d; margin-left:10px; white-space:nowrap; }
+  .split { flex:1; display:flex; min-height:0; }
+  .info { width:380px; flex:0 0 380px; border-right:1px solid #173536; overflow:hidden; padding:4px 0; }
+  .blk { padding:12px 22px; border-bottom:1px solid #132d2e; }
+  .blk h4 { margin:0 0 8px; font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.12em; color:#4f7a75; font-weight:600; display:flex; justify-content:space-between; }
+  .blk h4 a { color:#e9d9b0; letter-spacing:.04em; }
+  .kv { display:grid; grid-template-columns:118px 1fr; row-gap:6px; font-size:12.5px; }
+  .kv dt { color:#7fa39d; }
+  .kv dd { margin:0; color:#e6f0ee; }
+  .kv dd .mono { font-size:12.5px; }
+  .person { display:flex; gap:10px; align-items:center; }
+  .person .av { width:30px; height:30px; background:#1a3a3a; color:#b3cfca; font-weight:800; font-size:11px; display:grid; place-items:center; }
+  .person .nm { font-weight:700; font-size:13px; }
+  .person .ct { font-size:12px; color:#7fa39d; }
+  .tags { display:flex; flex-wrap:wrap; gap:5px; }
+  .tag { font-size:11px; padding:2px 7px; background:#133031; color:#b3cfca; }
+  .task { display:flex; gap:8px; align-items:flex-start; font-size:12.5px; padding:3px 0; }
+  .task i { width:13px; height:13px; border:1.5px solid #4f7a75; flex:0 0 13px; margin-top:2px; }
+  .task .due { font-family:'JetBrains Mono',monospace; font-size:11px; color:#7fa39d; margin-left:auto; white-space:nowrap; }
+  .task .due.bad { color:#f08a6a; }
+  .chat { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .chan { display:flex; gap:0; padding:0 18px; border-bottom:1px solid #173536; }
+  .chan span { font-size:12px; font-weight:700; padding:11px 12px 10px; color:#7fa39d; border-bottom:2px solid transparent; display:flex; gap:6px; align-items:center; }
+  .chan span.on { color:#f3f8f7; border-bottom-color:#e9d9b0; }
+  .chan span .lock { font-family:'JetBrains Mono',monospace; font-size:9.5px; color:#4f7a75; }
+  .chan .cnt { font-family:'JetBrains Mono',monospace; font-size:10px; background:#e9d9b0; color:#09191a; padding:0 4px; }
+  .thread { flex:1; padding:16px 20px; display:flex; flex-direction:column; gap:10px; overflow:hidden; }
+  .day { align-self:center; font-family:'JetBrains Mono',monospace; font-size:10px; color:#4f7a75; letter-spacing:.08em; }
+  .msg { max-width:78%; padding:9px 12px; font-size:13px; line-height:1.45; }
+  .msg.in { background:#133031; align-self:flex-start; }
+  .msg.out { background:#1f4d4a; align-self:flex-end; }
+  .msg .meta { font-family:'JetBrains Mono',monospace; font-size:10px; color:#7fa39d; margin-top:4px; }
+  .event { align-self:center; font-size:11.5px; color:#7fa39d; display:flex; gap:6px; align-items:center; }
+  .event::before, .event::after { content:''; width:36px; height:1px; background:#1f3f3f; }
+  .compose { border-top:1px solid #173536; padding:12px 18px 14px; }
+  .compose .box { background:#0f2627; border:1px solid #2a4a49; padding:10px 12px; font-size:13px; color:#7fa39d; min-height:44px; }
+  .compose .bar { display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:11.5px; color:#7fa39d; gap:10px; }
+  .compose .bar .l { display:flex; gap:12px; }
+  .compose .reg { font-size:11px; color:#d8a23c; font-family:'JetBrains Mono',monospace; }
+
+  /* ---------- expansão B: foco com abas ---------- */
+  .sceneB { position:relative; width:1180px; height:640px; overflow:hidden; background:#09191a; }
+  .sceneB .dimmer { position:absolute; inset:0; background:rgba(3,10,10,.72); }
+  .sceneB .ghostboard { position:absolute; inset:0; padding:20px 80px; display:flex; gap:12px; opacity:.4; }
+  .sceneB .ghostboard div { flex:1; background:#123233; height:70px; }
+  .modal { position:absolute; left:110px; right:110px; top:34px; bottom:34px; background:#0b1e1f; border:1px solid #2a4a49; box-shadow:0 30px 70px rgba(0,0,0,.6); display:flex; flex-direction:column; }
+  .tabs { display:flex; padding:0 22px; border-bottom:1px solid #173536; }
+  .tabs span { font-size:12.5px; font-weight:700; padding:11px 14px; color:#7fa39d; border-bottom:2px solid transparent; display:flex; gap:6px; }
+  .tabs span.on { color:#f3f8f7; border-bottom-color:#e9d9b0; }
+  .tabs .cnt { font-family:'JetBrains Mono',monospace; font-size:10px; background:#e9d9b0; color:#09191a; padding:0 4px; }
+  .bgrid { flex:1; display:grid; grid-template-columns:1fr 1fr 1fr; min-height:0; }
+  .bgrid > div { border-right:1px solid #173536; }
+  .bgrid > div:last-child { border-right:0; }
+</style>
+
+<h2>ESCOLHIDO: cartão K1 em tamanho real + abertura A (painel lateral dados/conversa)</h2>
+<p class="subtitle">Tudo aqui está em <strong>tamanho real</strong> — os mockups anteriores estavam reduzidos, o que não serve para julgar legibilidade. Se a tela ficar mais larga que a sua janela, role para o lado dentro do quadro.</p>
+
+<h3 class="sec">1 · O cartão, em tamanho real</h3>
+<p class="sec-sub">O <strong>nome do cliente passa a ser a primeira linha</strong>, em 13,5px e peso 700, com o maior contraste do cartão. Não é grande, mas é o que o olho acha primeiro. Nomes longos quebram em até duas linhas em vez de serem cortados com reticências. O título do negócio desce para uma linha menor logo abaixo. Considerei como cliente a <strong>empresa</strong> do negócio; se não houver empresa, entra o nome do contato (todo negócio tem pelo menos um dos dois).</p>
+
+<div class="scroll"><div class="pt anat">
+  <div>
+    <div class="cap">NORMAL</div>
+    <div class="card">
+      <div class="client">Clínica Vitta</div>
+      <div class="deal">Implantação do CRM · 12 usuários</div>
+      <div class="row"><span class="val">R$ 31.000</span><span class="days">6d</span></div>
+      <div class="row"><span class="who"><i class="av">BS</i>Bruno Sá</span></div>
+      <div class="next"><span>Revisar proposta v2</span><span class="mono muted">sex</span></div>
+    </div>
+    <p class="anno"><b>Ordem de leitura:</b> quem é o cliente → o que está sendo vendido → quanto vale → quem cuida → o que fazer agora.</p>
+  </div>
+  <div>
+    <div class="cap">NOME LONGO</div>
+    <div class="card">
+      <div class="client">Instituto de Educação Profissional Horizonte Norte</div>
+      <div class="deal">Plano anual · 3 unidades</div>
+      <div class="row"><span class="val">R$ 18.500</span><span class="days">2d</span></div>
+      <div class="row"><span class="who"><i class="av">AD</i>Ana Dias</span></div>
+      <div class="next"><span>Enviar case de escola</span><span class="mono muted">amanhã</span></div>
+    </div>
+    <p class="anno"><b>Quebra em 2 linhas</b>, nunca corta no meio do nome. Só a partir da 3ª linha entra reticências, e aí o nome completo aparece ao passar o mouse.</p>
+  </div>
+  <div>
+    <div class="cap">PARADO + MENSAGEM NOVA</div>
+    <div class="card stale">
+      <div class="client">Studio Norte</div>
+      <div class="deal">Site + tráfego pago</div>
+      <div class="row"><span class="val">R$ 8.900</span><span class="days alert">19d</span></div>
+      <div class="row"><span class="who"><i class="av">RL</i>Rafael Lima</span><span class="unread">2 novas</span></div>
+      <div class="next"><b>Sem próximo passo</b></div>
+    </div>
+    <p class="anno"><b>Friso e dias em coral</b> quando o negócio está parado. O selo areia avisa que o cliente respondeu e ninguém leu, já puxando para a conversa.</p>
+  </div>
+  <div>
+    <div class="cap">AO PASSAR O MOUSE</div>
+    <div class="card hover">
+      <div class="client">Mercado Rosa</div>
+      <div class="deal">Contato: Carla Rosa · sem empresa</div>
+      <div class="row"><span class="val">R$ 5.200</span><span class="days">1d</span></div>
+      <div class="row"><span class="who"><i class="av">MA</i>Marina Alves</span><span class="open">abrir ↗</span></div>
+      <div class="next"><span>Aguardando resposta</span><span class="mono muted">—</span></div>
+    </div>
+    <p class="anno"><b>Clique em qualquer ponto</b> abre o negócio. Clique e segure arrasta. Essa diferença é o que o <span class="mono">dnd-kit</span> resolve, com uma distância mínima antes de começar a arrastar.</p>
+  </div>
+</div></div>
+
+<h3 class="sec">2 · Ao clicar: duas formas de abrir</h3>
+<div class="note"><strong>Sobre “conversar com ele”:</strong> hoje a caixa de Conversas <strong>registra</strong> as mensagens no CRM, mas não envia nada para fora. O e-mail passa a sair de verdade na 9.3 (Resend, já configurado). O WhatsApp depende de uma integração que está fora do escopo da Fase 9, por isso aparece com cadeado, e não escondido, como já estava decidido. Nos mockups abaixo isso está sinalizado, para você não mostrar ao cliente um envio que ainda não existe.</div>
+
+<div class="options">
+
+<div class="variant option" data-choice="painel-lateral" onclick="toggleSelect(this)">
+  <div class="v-head"><span class="v-num">A</span><h3 style="margin:0">Painel lateral dividido</h3><span class="mono" style="font-size:11px;opacity:.6">minha recomendação</span></div>
+  <p class="v-desc">O negócio abre num painel que desliza da direita e cobre dois terços da tela. O pipeline continua visível atrás, então você não perde o contexto e fecha com <span class="mono">Esc</span>. O painel tem <strong>duas colunas lado a lado: os dados à esquerda e a conversa à direita</strong>, o que permite ler a proposta e responder o cliente ao mesmo tempo, sem trocar de aba. No topo, uma régua de etapas clicável move o negócio sem precisar arrastar.</p>
+  <div class="scroll"><div class="pt scene">
+    <div class="rail"></div>
+    <div class="boardbg">
+      <div style="flex:60"><div class="colbg"></div><div class="cardbg"></div><div class="cardbg"></div></div>
+      <div style="flex:92"><div class="colbg"></div><div class="cardbg"></div><div class="cardbg"></div></div>
+      <div style="flex:72"><div class="colbg"></div><div class="cardbg"></div></div>
+      <div style="flex:44"><div class="colbg"></div><div class="cardbg"></div></div>
+    </div>
+    <div class="drawer">
+      <div class="dh">
+        <div><div class="eyebrow">NEGÓCIO · VENDAS B2B · CRIADO HÁ 21 DIAS</div><div class="client">Clínica Vitta</div><div class="deal">Implantação do CRM · 12 usuários</div></div>
+        <div class="actions"><span class="btn">Ganho</span><span class="btn">Perdido</span><span class="btn">Abrir página ↗</span><span class="btn x">ESC</span></div>
+      </div>
+      <div class="stagebar">
+        <span class="st done">Qualificação</span><span class="st cur">Proposta · 6d</span><span class="st">Negociação</span><span class="st">Fechamento</span>
+        <span class="win">prob. 55% · previsão 30/set</span>
+      </div>
+      <div class="split">
+        <div class="info">
+          <div class="blk"><h4>RESUMO <a>editar</a></h4>
+            <dl class="kv">
+              <dt>Valor</dt><dd><span class="mono">R$ 31.000</span></dd>
+              <dt>Responsável</dt><dd>Bruno Sá</dd>
+              <dt>Fechamento previsto</dt><dd><span class="mono">30/09/2026</span></dd>
+              <dt>Probabilidade</dt><dd><span class="mono">55%</span></dd>
+              <dt>Origem</dt><dd>Indicação</dd>
+            </dl></div>
+          <div class="blk"><h4>CLIENTE</h4>
+            <div class="person"><i class="av">HV</i><div><div class="nm">Dra. Helena Vitta</div><div class="ct">sócia · (11) 98877-4412 · helena@vitta.med.br</div></div></div>
+            <div class="person" style="margin-top:8px"><i class="av">CV</i><div><div class="nm">Clínica Vitta</div><div class="ct">Saúde · 40 funcionários · São Paulo</div></div></div></div>
+          <div class="blk"><h4>TAGS <a>+ tag</a></h4><div class="tags"><span class="tag">quente</span><span class="tag">saúde</span><span class="tag">indicação</span></div></div>
+          <div class="blk"><h4>TAREFAS · 2 ABERTAS <a>+ tarefa</a></h4>
+            <div class="task"><i></i><span>Revisar proposta v2 com desconto</span><span class="due">sex 12/set</span></div>
+            <div class="task"><i></i><span>Reunião com a sócia</span><span class="due bad">atrasada 1d</span></div></div>
+          <div class="blk"><h4>CAMPOS PERSONALIZADOS <a>editar</a></h4>
+            <dl class="kv"><dt>Nº de usuários</dt><dd><span class="mono">12</span></dd><dt>Sistema atual</dt><dd>Planilha + WhatsApp</dd></dl></div>
+        </div>
+        <div class="chat">
+          <div class="chan"><span class="on">E-mail <span class="cnt">2</span></span><span>Telefone</span><span>WhatsApp <span class="lock">🔒 em breve</span></span><span>Histórico</span></div>
+          <div class="thread">
+            <div class="day">SEG, 8 DE SETEMBRO</div>
+            <div class="msg out">Oi, Helena! Segue a proposta com os 12 usuários e a implantação em duas etapas. Fico à disposição.<div class="meta">Bruno · 09:12</div></div>
+            <div class="event">negócio movido para Proposta</div>
+            <div class="day">ONTEM</div>
+            <div class="msg in">Bruno, gostamos. Consegue rever o valor da implantação? Queremos fechar ainda este mês.<div class="meta">Helena · 17:40</div></div>
+            <div class="msg in">E dá para começar só com a recepção?<div class="meta">Helena · 17:43</div></div>
+          </div>
+          <div class="compose">
+            <div class="box">Responder por e-mail para helena@vitta.med.br…</div>
+            <div class="bar"><span class="l"><span>Modelos</span><span>Anexar</span><span>Registrar recebida</span></span><span class="reg">envio real a partir da 9.3</span><span class="btn pri">Enviar</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div class="variant option" data-choice="foco-abas" onclick="toggleSelect(this)">
+  <div class="v-head"><span class="v-num">B</span><h3 style="margin:0">Foco central em três colunas</h3></div>
+  <p class="v-desc">O negócio abre no centro da tela, com o pipeline escurecido atrás. Tem mais espaço, então as informações se dividem em três colunas (dados, tarefas e histórico, conversa) e as abas no topo levam aos detalhes mais pesados, como campos personalizados, arquivos e histórico completo de etapas. É melhor para negócios com muita informação, mas esconde completamente o pipeline enquanto está aberto.</p>
+  <div class="scroll"><div class="pt sceneB">
+    <div class="ghostboard"><div></div><div></div><div></div><div></div></div>
+    <div class="dimmer"></div>
+    <div class="modal">
+      <div class="dh">
+        <div><div class="eyebrow">NEGÓCIO · PROPOSTA · 6 DIAS NA ETAPA</div><div class="client">Clínica Vitta</div><div class="deal">Implantação do CRM · 12 usuários · <span class="mono">R$ 31.000</span></div></div>
+        <div class="actions"><span class="btn">Mover etapa ▾</span><span class="btn">Ganho</span><span class="btn">Perdido</span><span class="btn x">ESC</span></div>
+      </div>
+      <div class="tabs"><span class="on">Visão geral</span><span>Conversa <span class="cnt">2</span></span><span>Tarefas</span><span>Campos</span><span>Histórico</span></div>
+      <div class="bgrid">
+        <div>
+          <div class="blk"><h4>RESUMO</h4><dl class="kv"><dt>Responsável</dt><dd>Bruno Sá</dd><dt>Previsão</dt><dd><span class="mono">30/09/2026</span></dd><dt>Probabilidade</dt><dd><span class="mono">55%</span></dd><dt>Origem</dt><dd>Indicação</dd></dl></div>
+          <div class="blk"><h4>CLIENTE</h4><div class="person"><i class="av">HV</i><div><div class="nm">Dra. Helena Vitta</div><div class="ct">(11) 98877-4412</div></div></div></div>
+          <div class="blk"><h4>TAGS</h4><div class="tags"><span class="tag">quente</span><span class="tag">saúde</span></div></div>
+        </div>
+        <div>
+          <div class="blk"><h4>TAREFAS</h4><div class="task"><i></i><span>Revisar proposta v2</span><span class="due">sex</span></div><div class="task"><i></i><span>Reunião com a sócia</span><span class="due bad">atrasada</span></div></div>
+          <div class="blk"><h4>LINHA DO TEMPO</h4>
+            <div class="task" style="color:#8fb0aa"><span>Helena respondeu por e-mail</span><span class="due">ontem</span></div>
+            <div class="task" style="color:#8fb0aa"><span>Movido para Proposta</span><span class="due">08/set</span></div>
+            <div class="task" style="color:#8fb0aa"><span>Proposta enviada</span><span class="due">08/set</span></div>
+            <div class="task" style="color:#8fb0aa"><span>Negócio criado por Bruno</span><span class="due">22/ago</span></div></div>
+        </div>
+        <div class="chat">
+          <div class="chan"><span class="on">E-mail</span><span>Telefone</span><span>WhatsApp <span class="lock">🔒</span></span></div>
+          <div class="thread"><div class="msg in">Bruno, gostamos. Consegue rever o valor da implantação?<div class="meta">Helena · ontem 17:40</div></div><div class="msg in">E dá para começar só com a recepção?<div class="meta">17:43</div></div></div>
+          <div class="compose"><div class="box">Responder…</div><div class="bar"><span class="reg">envio real a partir da 9.3</span><span class="btn pri">Enviar</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+</div>
+
+<p class="subtitle" style="margin-top:22px">Me diga no terminal: <strong>(1)</strong> se o cartão em tamanho real ficou legível do jeito que você quer, e se “cliente = empresa, ou contato quando não houver empresa” está certo; <strong>(2)</strong> qual das duas aberturas, A ou B.</p>

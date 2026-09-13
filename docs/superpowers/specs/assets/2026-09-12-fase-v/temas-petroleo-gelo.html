@@ -1,0 +1,176 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  .mono { font-family:'JetBrains Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+  .scroll { overflow-x:auto; border-radius:8px; box-shadow:0 12px 36px rgba(0,0,0,.22); }
+  .v-head { display:flex; align-items:baseline; gap:12px; margin-bottom:4px; flex-wrap:wrap; }
+  .v-num { font-family:'JetBrains Mono',monospace; font-size:12px; opacity:.5; }
+  .v-desc { max-width:76ch; font-size:14px; line-height:1.55; margin:0 0 12px; opacity:.85; }
+  .variant { margin-bottom:46px; }
+  .sw { display:flex; gap:8px; margin:0 0 14px; flex-wrap:wrap; }
+  .sw div { display:flex; flex-direction:column; align-items:center; gap:3px; font-family:'JetBrains Mono',monospace; font-size:10px; opacity:.85; }
+  .sw i { width:38px; height:28px; border:1px solid rgba(127,127,127,.35); display:block; }
+
+  /* ============ UMA estrutura, temas só por tokens ============ */
+  .t-dark {
+    --bg:#09191a; --nav:#071415; --surf:#0f2627; --surf2:#123233; --focus:#1a4a49;
+    --line:#13292a; --line2:#1d3d3d; --ink:#f3f8f7; --text:#dfece9; --text2:#8fb0aa; --text3:#4f7a75;
+    --accent:#e9d9b0; --on-accent:#09191a; --ok:#1f7a74; --alert:#f08a6a; --avatar:#1a3a3a;
+  }
+  .t-gelo {
+    --bg:#f3f6f5; --nav:#e8eeec; --surf:#ffffff; --surf2:#dde9e6; --focus:#c3e0d9;
+    --line:#d3dedb; --line2:#c3d1ce; --ink:#0d1b1a; --text:#1d2d2b; --text2:#51666261; --text2:#55706b; --text3:#7f9591;
+    --accent:#0f766e; --on-accent:#ffffff; --ok:#0f766e; --alert:#c2410c; --avatar:#dde9e6;
+  }
+  .t-papel {
+    --bg:#f5f1e8; --nav:#ece6d8; --surf:#fffdf8; --surf2:#e6e0d0; --focus:#d7e4dc;
+    --line:#ddd5c4; --line2:#cfc6b2; --ink:#13201f; --text:#22302e; --text2:#5f6b66; --text3:#8b8f82;
+    --accent:#0c4f4a; --on-accent:#f5f1e8; --ok:#2f7d73; --alert:#b4461d; --avatar:#e6e0d0;
+  }
+
+  .shell { width:1200px; height:600px; display:flex; background:var(--bg); color:var(--text); font-family:'Manrope',system-ui,sans-serif; overflow:hidden; }
+  .shell svg.i { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:0 0 18px; }
+  .nav { width:224px; flex:0 0 224px; background:var(--nav); border-right:1px solid var(--line); padding:12px 0; display:flex; flex-direction:column; }
+  .org { margin:0 12px 10px; height:40px; border:1px solid var(--line2); display:flex; align-items:center; gap:9px; padding:0 9px; }
+  .org .sq { width:24px; height:24px; background:var(--accent); color:var(--on-accent); font-weight:800; font-size:11px; display:grid; place-items:center; }
+  .org .nm { font-size:13px; font-weight:800; line-height:1.1; color:var(--ink); }
+  .org .pl { font-size:11px; color:var(--text2); }
+  .grp { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.14em; color:var(--text3); padding:10px 20px 4px; }
+  .it { display:flex; align-items:center; gap:12px; height:31px; padding:0 20px; font-size:13px; font-weight:600; color:var(--text2); }
+  .it .c { margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text3); }
+  .it .c.hot { color:var(--on-accent); background:var(--accent); padding:0 5px; font-weight:800; }
+  .it.on { color:var(--ink); background:var(--surf); box-shadow:inset 3px 0 var(--accent); }
+  .it.on svg { color:var(--accent); }
+  .content { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .topbar { height:52px; flex:0 0 52px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; padding:0 22px; }
+  .search { flex:0 1 420px; height:32px; background:var(--surf); border:1px solid var(--line2); display:flex; align-items:center; gap:8px; padding:0 10px; color:var(--text3); font-size:13px; }
+  .search kbd { margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:10.5px; border:1px solid var(--line2); padding:0 5px; color:var(--text2); }
+  .sp { flex:1; }
+  .new { height:32px; background:var(--accent); color:var(--on-accent); font-weight:800; font-size:12.5px; padding:0 12px; display:flex; align-items:center; }
+  .page { flex:1; padding:16px 22px; display:flex; flex-direction:column; gap:12px; min-height:0; }
+  .ph { display:flex; justify-content:space-between; align-items:flex-end; }
+  .ph .h1 { font-size:22px; font-weight:800; letter-spacing:-.035em; color:var(--ink); }
+  .ph .h1 small { font-family:'JetBrains Mono',monospace; font-size:10.5px; color:var(--text3); font-weight:500; letter-spacing:.08em; margin-left:10px; }
+  .kpis { display:flex; gap:24px; }
+  .kpi .l { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.12em; color:var(--text3); }
+  .kpi .n { font-family:'JetBrains Mono',monospace; font-size:16px; font-weight:600; color:var(--ink); }
+  .kpi .n.acc { color:var(--accent); }
+  .kpi .n.al { color:var(--alert); }
+  .board { flex:1; display:flex; min-height:0; }
+  .band { display:flex; flex-direction:column; min-width:0; position:relative; }
+  .hd { height:62px; background:var(--surf2); padding:9px 12px; border-right:2px solid var(--bg); }
+  .band.focus .hd { background:var(--focus); box-shadow:inset 0 0 0 1px var(--accent); }
+  .hd .l { font-weight:800; font-size:12.5px; color:var(--ink); }
+  .hd .n { font-family:'JetBrains Mono',monospace; font-size:16px; font-weight:700; letter-spacing:-.03em; color:var(--ink); }
+  .hd .c { font-family:'JetBrains Mono',monospace; font-size:10.5px; color:var(--text2); }
+  .rate { position:absolute; right:-18px; top:20px; z-index:2; width:32px; font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:700; color:var(--accent); background:var(--bg); padding:3px 0; border:1px solid var(--line2); text-align:center; }
+  .body { flex:1; padding:8px 8px 0 0; display:flex; flex-direction:column; gap:8px; overflow:hidden; }
+  .card { background:var(--surf); border-left:3px solid var(--ok); padding:10px 12px 9px; display:flex; flex-direction:column; gap:5px; box-shadow:0 0 0 1px var(--line) inset; }
+  .card.stale { border-left-color:var(--alert); }
+  .card .client { font-size:13.5px; font-weight:700; color:var(--ink); line-height:1.3; }
+  .card .deal { font-size:12px; color:var(--text2); margin-top:-3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card .row { display:flex; justify-content:space-between; align-items:center; }
+  .card .val { font-family:'JetBrains Mono',monospace; font-size:13px; font-weight:600; color:var(--text); }
+  .card .days { font-family:'JetBrains Mono',monospace; font-size:11.5px; color:var(--text2); }
+  .card .days.al { color:var(--alert); font-weight:700; }
+  .card .who { display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--text2); }
+  .card .av { width:20px; height:20px; background:var(--avatar); color:var(--text); font-size:9px; font-weight:800; display:grid; place-items:center; font-style:normal; }
+  .card .next { border-top:1px solid var(--line); padding-top:6px; font-size:11.5px; color:var(--text2); }
+  .card .next b { color:var(--alert); }
+  .card .unread { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--on-accent); background:var(--accent); padding:1px 5px; font-weight:700; }
+  .slot { height:88px; flex:0 0 88px; border:1px dashed var(--accent); display:grid; place-items:center; font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--accent); letter-spacing:.08em; }
+</style>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></symbol>
+  <symbol id="i-lead" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/><path d="M19 3v4M17 5h4"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.3-5 6.5-5s5.7 1.6 6.5 5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 15c2 .6 3.2 2.2 3.6 5"/></symbol>
+  <symbol id="i-deal" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13"/><path d="M8 7V4h8v3M3 12h18"/></symbol>
+  <symbol id="i-pipe" viewBox="0 0 24 24"><path d="M3 4h18l-6 8v7l-6 2v-9z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/><path d="M8 12l3 3 5-6"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="6"/><rect x="14" y="15" width="7" height="6"/><path d="M6.5 9v4.5h11V15"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></symbol>
+</svg>
+
+<template id="tela">
+  <div class="shell">
+    <nav class="nav">
+      <div class="org"><span class="sq">MF</span><div><div class="nm">Agência MFL</div><div class="pl">4 usuários</div></div></div>
+      <div class="grp">VENDAS</div>
+      <div class="it"><svg class="i"><use href="#i-home"/></svg>Início</div>
+      <div class="it"><svg class="i"><use href="#i-lead"/></svg>Leads<span class="c">12</span></div>
+      <div class="it"><svg class="i"><use href="#i-users"/></svg>Contatos</div>
+      <div class="it"><svg class="i"><use href="#i-deal"/></svg>Negócios</div>
+      <div class="it on"><svg class="i"><use href="#i-pipe"/></svg>Pipeline<span class="c">18</span></div>
+      <div class="grp">ATENDIMENTO</div>
+      <div class="it"><svg class="i"><use href="#i-chat"/></svg>Conversas<span class="c hot">3</span></div>
+      <div class="it"><svg class="i"><use href="#i-check"/></svg>Tarefas<span class="c">7 hoje</span></div>
+      <div class="grp">GESTÃO</div>
+      <div class="it"><svg class="i"><use href="#i-chart"/></svg>Relatórios</div>
+      <div class="it"><svg class="i"><use href="#i-flow"/></svg>Automações</div>
+    </nav>
+    <div class="content">
+      <div class="topbar"><div class="search"><svg class="i"><use href="#i-search"/></svg>Buscar cliente, negócio ou ação…<kbd>⌘K</kbd></div><span class="sp"></span><span class="new">+ Novo</span></div>
+      <div class="page">
+        <div class="ph"><div class="h1">Pipeline<small>VENDAS B2B ▾</small></div><div class="kpis"><div class="kpi"><div class="l">EM ABERTO</div><div class="n">R$ 214.800</div></div><div class="kpi"><div class="l">PREVISÃO</div><div class="n acc">R$ 96.300</div></div><div class="kpi"><div class="l">CONVERSÃO</div><div class="n">18%</div></div><div class="kpi"><div class="l">TRAVADOS</div><div class="n al">R$ 35.900</div></div></div></div>
+        <div class="board">
+          <div class="band" style="flex:60"><div class="hd"><div class="l">Qualificação</div><div class="n">48.000</div><div class="c">6 · 7d</div></div><div class="rate">62%</div>
+            <div class="body">
+              <div class="card"><div class="client">Agência Duo</div><div class="deal">Retainer mensal</div><div class="row"><span class="val">R$ 12.400</span><span class="days">3d</span></div><div class="row"><span class="who"><i class="av">MA</i>Marina Alves</span></div><div class="next">Ligar qui 14h</div></div>
+              <div class="card stale"><div class="client">Studio Norte</div><div class="deal">Site + tráfego pago</div><div class="row"><span class="val">R$ 8.900</span><span class="days al">19d</span></div><div class="row"><span class="who"><i class="av">RL</i>Rafael Lima</span><span class="unread">2 novas</span></div><div class="next"><b>Sem próximo passo</b></div></div>
+            </div></div>
+          <div class="band focus" style="flex:92"><div class="hd"><div class="l">Proposta</div><div class="n">92.000</div><div class="c">5 · 9d</div></div><div class="rate">48%</div>
+            <div class="body">
+              <div class="card"><div class="client">Clínica Vitta</div><div class="deal">Implantação do CRM · 12 usuários</div><div class="row"><span class="val">R$ 31.000</span><span class="days">6d</span></div><div class="row"><span class="who"><i class="av">BS</i>Bruno Sá</span></div><div class="next">Revisar proposta v2 · sex</div></div>
+              <div class="slot">SOLTA AQUI · ÍMPAR 22.500</div>
+            </div></div>
+          <div class="band" style="flex:72"><div class="hd"><div class="l">Negociação</div><div class="n">61.000</div><div class="c">4 · 5d</div></div><div class="rate">71%</div>
+            <div class="body">
+              <div class="card" style="opacity:.35"><div class="client">Ímpar Contabilidade</div><div class="deal">Plano anual</div><div class="row"><span class="val">R$ 22.500</span><span class="days">4d</span></div><div class="row"><span class="who"><i class="av">LP</i>Léo Prado</span></div><div class="next">Contraproposta</div></div>
+              <div class="card"><div class="client">Bloom Ecommerce</div><div class="deal">Loja + CRM</div><div class="row"><span class="val">R$ 15.200</span><span class="days">2d</span></div><div class="row"><span class="who"><i class="av">AD</i>Ana Dias</span></div><div class="next">Reunião seg 10h</div></div>
+            </div></div>
+          <div class="band" style="flex:44"><div class="hd" style="border-right:0"><div class="l">Fechamento</div><div class="n">13.000</div><div class="c">3 · 3d</div></div>
+            <div class="body">
+              <div class="card"><div class="client">Vega Odonto</div><div class="deal">Setup</div><div class="row"><span class="val">R$ 6.700</span><span class="days">1d</span></div><div class="row"><span class="who"><i class="av">PR</i>Paula</span></div><div class="next">Contrato enviado</div></div>
+            </div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<h2>Qual claro acompanha o Petróleo?</h2>
+<p class="subtitle">As três telas abaixo usam <strong>exatamente a mesma estrutura</strong>. Só troca o conjunto de cores. É assim que o tema vai funcionar no sistema: um interruptor nas configurações que troca os tokens, sem telas duplicadas. A escura está no topo como referência.</p>
+
+<div class="variant">
+  <div class="v-head"><span class="v-num">REF</span><h3 style="margin:0">Petróleo (escuro, padrão)</h3></div>
+  <div class="scroll"><div class="t-dark" data-mount="tela"></div></div>
+</div>
+
+<div class="options">
+
+<div class="variant option" data-choice="claro-gelo" onclick="toggleSelect(this)">
+  <div class="v-head"><span class="v-num">L1</span><h3 style="margin:0">Gelo</h3></div>
+  <p class="v-desc">Claro frio, com um leve tom verde-azulado de fundo que vem do Petróleo. <strong>O teal da marca volta a ser a cor de destaque</strong>, no lugar do areia, porque areia some em fundo claro. Laranja-queimado para alerta. É o claro mais limpo e mais parecido com os CRMs que o cliente já conhece.</p>
+  <div class="sw"><div><i style="background:#f3f6f5"></i>fundo</div><div><i style="background:#ffffff"></i>cartão</div><div><i style="background:#dde9e6"></i>etapa</div><div><i style="background:#0f766e"></i>destaque</div><div><i style="background:#c2410c"></i>alerta</div><div><i style="background:#0d1b1a"></i>texto</div></div>
+  <div class="scroll"><div class="t-gelo" data-mount="tela"></div></div>
+</div>
+
+<div class="variant option" data-choice="claro-papel" onclick="toggleSelect(this)">
+  <div class="v-head"><span class="v-num">L2</span><h3 style="margin:0">Papel</h3></div>
+  <p class="v-desc">Claro quente, fundo cor de papel e destaque em <strong>petróleo bem escuro</strong>, quase tinta. Mantém o parentesco com o areia do escuro (o papel é o areia clareado), então as duas versões parecem da mesma família. Tem mais personalidade que o Gelo e menos cara de "software de escritório", mas é menos neutro.</p>
+  <div class="sw"><div><i style="background:#f5f1e8"></i>fundo</div><div><i style="background:#fffdf8"></i>cartão</div><div><i style="background:#e6e0d0"></i>etapa</div><div><i style="background:#0c4f4a"></i>destaque</div><div><i style="background:#b4461d"></i>alerta</div><div><i style="background:#13201f"></i>texto</div></div>
+  <div class="scroll"><div class="t-papel" data-mount="tela"></div></div>
+</div>
+
+</div>
+
+<p class="subtitle" style="margin-top:22px">Qual claro, L1 Gelo ou L2 Papel?</p>
+
+<script>
+  document.querySelectorAll('[data-mount]').forEach(function (el) {
+    el.appendChild(document.getElementById(el.dataset.mount).content.cloneNode(true));
+  });
+</script>

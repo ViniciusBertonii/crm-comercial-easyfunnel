@@ -1,0 +1,211 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  .mono { font-family:'JetBrains Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+  .scroll { overflow-x:auto; border-radius:8px; box-shadow:0 12px 36px rgba(0,0,0,.28); }
+  .v-head { display:flex; align-items:baseline; gap:12px; margin-bottom:4px; flex-wrap:wrap; }
+  .v-num { font-family:'JetBrains Mono',monospace; font-size:12px; opacity:.5; }
+  .v-desc { max-width:76ch; font-size:14px; line-height:1.55; margin:0 0 14px; opacity:.85; }
+  .variant { margin-bottom:46px; }
+  .pc { display:flex; gap:28px; flex-wrap:wrap; font-size:13px; line-height:1.5; margin:-4px 0 14px; max-width:900px; }
+  .pc div { flex:1; min-width:260px; }
+  .pc b { font-family:'JetBrains Mono',monospace; font-size:10.5px; letter-spacing:.1em; opacity:.55; display:block; margin-bottom:2px; }
+
+  /* ================= casca N1 ================= */
+  .shell { width:1200px; height:740px; display:flex; background:#09191a; color:#dfece9; font-family:'Manrope',system-ui,sans-serif; overflow:hidden; }
+  .shell svg.i { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:0 0 18px; }
+  .n3 { width:224px; flex:0 0 224px; background:#071415; border-right:1px solid #13292a; padding:12px 0; display:flex; flex-direction:column; }
+  .n3 .org { margin:0 12px 10px; height:40px; border:1px solid #1d3d3d; display:flex; align-items:center; gap:9px; padding:0 9px; }
+  .n3 .org .sq { width:24px; height:24px; background:#e9d9b0; color:#09191a; font-weight:800; font-size:11px; display:grid; place-items:center; }
+  .n3 .org .nm { font-size:13px; font-weight:800; line-height:1.1; }
+  .n3 .org .pl { font-size:11px; color:#6f958f; }
+  .n3 .grp { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.14em; color:#3f6461; padding:10px 20px 4px; }
+  .n3 .it { display:flex; align-items:center; gap:12px; height:31px; padding:0 20px; font-size:13px; font-weight:600; color:#8fb0aa; }
+  .n3 .it .c { margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:11px; color:#4f7a75; }
+  .n3 .it .c.hot { color:#09191a; background:#e9d9b0; padding:0 5px; font-weight:800; }
+  .n3 .it.on { color:#f3f8f7; background:#0f2627; box-shadow:inset 3px 0 #e9d9b0; }
+  .n3 .it.on svg { color:#e9d9b0; }
+  .n3 .foot { margin-top:auto; border-top:1px solid #13292a; padding-top:6px; }
+  .content { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .topbar { height:52px; flex:0 0 52px; border-bottom:1px solid #13292a; display:flex; align-items:center; gap:12px; padding:0 22px; }
+  .search { flex:0 1 420px; height:32px; background:#0f2627; border:1px solid #1d3d3d; display:flex; align-items:center; gap:8px; padding:0 10px; color:#6f958f; font-size:13px; }
+  .search kbd { margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:10.5px; border:1px solid #2a4a49; padding:0 5px; color:#8fb0aa; }
+  .sp { flex:1; }
+  .new { height:32px; background:#e9d9b0; color:#09191a; font-weight:800; font-size:12.5px; padding:0 12px; display:flex; align-items:center; }
+  .me { display:flex; align-items:center; gap:8px; font-size:12.5px; color:#b3cfca; }
+  .me .av { width:28px; height:28px; background:#1a3a3a; display:grid; place-items:center; font-weight:800; font-size:11px; color:#dfece9; }
+  .page { flex:1; padding:20px 26px; display:flex; flex-direction:column; gap:18px; min-height:0; overflow:hidden; }
+
+  /* tipografia e blocos comuns */
+  .greet .d { font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:.1em; color:#4f7a75; }
+  .greet .h { font-size:24px; font-weight:800; letter-spacing:-.035em; margin-top:4px; }
+  .greet .s { font-size:14px; color:#8fb0aa; margin-top:3px; }
+  .greet .s b { color:#dfece9; font-weight:700; }
+  .lbl { font-family:'JetBrains Mono',monospace; font-size:10.5px; letter-spacing:.12em; color:#4f7a75; display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; }
+  .lbl a { color:#e9d9b0; letter-spacing:.04em; }
+  .alert { color:#f08a6a; }
+  .sand { color:#e9d9b0; }
+  .muted { color:#7fa39d; }
+  .btn { font-size:12px; font-weight:700; padding:6px 10px; border:1px solid #2a4a49; color:#dfece9; white-space:nowrap; }
+  .btn.pri { background:#e9d9b0; border-color:#e9d9b0; color:#09191a; }
+
+  /* ---------- H1: fila única ---------- */
+  .h1grid { flex:1; display:grid; grid-template-columns:1fr 300px; gap:26px; min-height:0; }
+  .queue { display:flex; flex-direction:column; min-height:0; }
+  .filters { display:flex; gap:6px; margin-bottom:10px; }
+  .filters span { font-size:12px; font-weight:700; padding:5px 10px; border:1px solid #1d3d3d; color:#8fb0aa; }
+  .filters span.on { background:#0f2627; color:#f3f8f7; border-color:#e9d9b0; }
+  .filters span .mono { margin-left:5px; color:#7fa39d; font-weight:500; }
+  .q { display:grid; grid-template-columns:4px 92px 1fr auto; gap:0 14px; align-items:center; padding:11px 14px 11px 0; border-bottom:1px solid #132d2e; background:#0b1e1f; }
+  .q + .q { margin-top:4px; }
+  .q .stripe { align-self:stretch; background:#1f7a74; }
+  .q.urg .stripe { background:#f08a6a; }
+  .q.msg .stripe { background:#e9d9b0; }
+  .q .kind { font-family:'JetBrains Mono',monospace; font-size:10.5px; letter-spacing:.06em; color:#7fa39d; line-height:1.35; }
+  .q.urg .kind b { color:#f08a6a; }
+  .q.msg .kind b { color:#e9d9b0; }
+  .q .kind b { display:block; font-weight:700; color:#b3cfca; }
+  .q .client { font-size:14px; font-weight:700; color:#f3f8f7; }
+  .q .what { font-size:12.5px; color:#8fb0aa; margin-top:2px; }
+  .q .what .mono { color:#b3cfca; }
+  .q .acts { display:flex; gap:6px; }
+  .side { display:flex; flex-direction:column; gap:22px; min-height:0; }
+  .goal .big { font-family:'JetBrains Mono',monospace; font-size:26px; font-weight:700; letter-spacing:-.04em; }
+  .goal .of { font-size:12.5px; color:#7fa39d; margin-top:2px; }
+  .goal .track { height:8px; background:#123233; margin-top:10px; position:relative; }
+  .goal .track b { position:absolute; left:0; top:0; bottom:0; background:#e9d9b0; }
+  .goal .track i { position:absolute; top:-4px; bottom:-4px; width:1px; background:#dfece9; }
+  .goal .pace { font-family:'JetBrains Mono',monospace; font-size:11px; color:#7fa39d; margin-top:7px; display:flex; justify-content:space-between; }
+  .agenda .ev { display:grid; grid-template-columns:48px 1fr; gap:10px; padding:8px 0; border-bottom:1px solid #132d2e; font-size:12.5px; }
+  .agenda .ev .t { font-family:'JetBrains Mono',monospace; font-size:12px; color:#b3cfca; }
+  .agenda .ev .n { font-weight:700; color:#e6f0ee; }
+  .agenda .ev .w { font-size:11.5px; color:#7fa39d; }
+  .agenda .now { position:relative; border-top:1px solid #e9d9b0; margin:2px 0; }
+  .agenda .now span { position:absolute; left:0; top:-8px; background:#09191a; font-family:'JetBrains Mono',monospace; font-size:9.5px; color:#e9d9b0; padding-right:5px; }
+  .week { display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; }
+  .week .n { font-family:'JetBrains Mono',monospace; font-size:17px; font-weight:600; }
+  .week .l { font-size:11.5px; color:#7fa39d; }
+
+  /* ---------- H2: painel em faixas ---------- */
+  .band { display:grid; grid-template-columns:1.35fr 1fr 1fr 1fr; background:#0b1e1f; border:1px solid #173536; }
+  .band > div { padding:12px 16px; border-right:1px solid #173536; }
+  .band > div:last-child { border-right:0; }
+  .band .l { font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.12em; color:#4f7a75; }
+  .band .n { font-family:'JetBrains Mono',monospace; font-size:20px; font-weight:600; letter-spacing:-.03em; margin-top:3px; }
+  .band .x { font-size:11.5px; color:#7fa39d; margin-top:1px; }
+  .band .bar { height:5px; background:#123233; margin-top:7px; position:relative; }
+  .band .bar b { position:absolute; left:0; top:0; bottom:0; background:#e9d9b0; }
+  .cols3 { flex:1; display:grid; grid-template-columns:1fr 1fr 1fr; gap:22px; min-height:0; }
+  .colx { display:flex; flex-direction:column; min-height:0; }
+  .colx .lbl { border-bottom:1px solid #173536; padding-bottom:8px; }
+  .colx .lbl .cnt { font-family:'JetBrains Mono',monospace; background:#123233; color:#dfece9; padding:0 5px; letter-spacing:0; }
+  .colx .lbl .cnt.hot { background:#e9d9b0; color:#09191a; }
+  .row { padding:9px 0; border-bottom:1px solid #132d2e; }
+  .row .c { font-size:13.5px; font-weight:700; color:#f3f8f7; display:flex; justify-content:space-between; gap:8px; }
+  .row .c .mono { font-size:12px; font-weight:500; color:#b3cfca; }
+  .row .w { font-size:12px; color:#8fb0aa; margin-top:2px; }
+  .row .w b { font-weight:700; }
+  .chk { display:flex; gap:9px; align-items:flex-start; }
+  .chk i { width:14px; height:14px; border:1.5px solid #4f7a75; flex:0 0 14px; margin-top:3px; }
+  .chk.over i { border-color:#f08a6a; }
+  .bubble { background:#0f2627; padding:8px 10px; font-size:12.5px; color:#cfe0dc; margin-top:5px; line-height:1.4; border-left:2px solid #e9d9b0; }
+
+  /* ---------- H3: gestor ---------- */
+  .h3grid { flex:1; display:grid; grid-template-columns:1fr 330px; gap:26px; min-height:0; }
+  .team { width:100%; border-collapse:collapse; font-size:13px; }
+  .team th { text-align:left; font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.1em; color:#4f7a75; font-weight:600; padding:0 8px 8px 0; border-bottom:1px solid #173536; }
+  .team th.r, .team td.r { text-align:right; }
+  .team td { padding:10px 8px 10px 0; border-bottom:1px solid #132d2e; vertical-align:middle; }
+  .team .who { display:flex; align-items:center; gap:9px; font-weight:700; }
+  .team .who i { width:26px; height:26px; background:#1a3a3a; display:grid; place-items:center; font-style:normal; font-size:10px; font-weight:800; color:#b3cfca; }
+  .team .mono { font-size:12.5px; }
+  .gbar { width:120px; height:6px; background:#123233; position:relative; display:inline-block; vertical-align:middle; }
+  .gbar b { position:absolute; left:0; top:0; bottom:0; background:#1f7a74; }
+  .gbar b.ok { background:#e9d9b0; }
+  .gbar b.low { background:#f08a6a; }
+  .gbar i { position:absolute; top:-3px; bottom:-3px; width:1px; background:#dfece9; }
+  .flag { font-family:'JetBrains Mono',monospace; font-size:10.5px; color:#f08a6a; }
+  .risk { padding:10px 0; border-bottom:1px solid #132d2e; }
+  .risk .c { font-size:13.5px; font-weight:700; display:flex; justify-content:space-between; }
+  .risk .c .mono { font-weight:500; font-size:12.5px; }
+  .risk .w { font-size:12px; color:#8fb0aa; margin-top:2px; }
+</style>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></symbol>
+  <symbol id="i-lead" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/><path d="M19 3v4M17 5h4"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.3-5 6.5-5s5.7 1.6 6.5 5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 15c2 .6 3.2 2.2 3.6 5"/></symbol>
+  <symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/></symbol>
+  <symbol id="i-deal" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13"/><path d="M8 7V4h8v3M3 12h18"/></symbol>
+  <symbol id="i-pipe" viewBox="0 0 24 24"><path d="M3 4h18l-6 8v7l-6 2v-9z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/><path d="M8 12l3 3 5-6"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="6"/><rect x="14" y="15" width="7" height="6"/><path d="M6.5 9v4.5h11V15"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></symbol>
+</svg>
+
+
+<h2>ESCOLHIDO: H1 Fila do dia (para todos os papéis)</h2>
+<div class="options">
+<!-- ======================= H1 FILA ======================= -->
+<div class="variant option" data-choice="h1-fila" onclick="toggleSelect(this)">
+  <div class="v-head"><span class="v-num">H1</span><h3 style="margin:0">Fila do dia</h3><span class="mono" style="font-size:11px;opacity:.6">minha recomendação para vendedor</span></div>
+  <p class="v-desc">A Home deixa de ser um painel para olhar e vira <strong>uma lista única do que fazer agora, já em ordem</strong>. Tarefas atrasadas, clientes que responderam, negócios parados e reuniões próximas se misturam numa só fila, com a urgência em primeiro lugar. Cada linha diz o motivo e já traz o botão da ação (ligar, responder, abrir o negócio), e o nome do cliente segue a mesma regra de legibilidade do cartão. À direita ficam só a meta do mês, com uma marca de onde você deveria estar hoje, e a agenda com uma linha de "agora".</p>
+  <div class="pc"><div><b>A FAVOR</b>Responde à pergunta de quem abre o CRM de manhã: “por onde eu começo?”. Ninguém precisa varrer seis caixas.</div><div><b>CONTRA</b>Esconde o panorama. Quem quer só ver números vai para Relatórios. A ordem da fila precisa de uma regra clara e bem testada.</div></div>
+  <div class="scroll"><div class="shell">
+    <nav class="n3">
+      <div class="org"><span class="sq">MF</span><div><div class="nm">Agência MFL</div><div class="pl">4 usuários</div></div></div>
+      <div class="grp">VENDAS</div>
+      <div class="it on"><svg class="i"><use href="#i-home"/></svg>Início</div>
+      <div class="it"><svg class="i"><use href="#i-lead"/></svg>Leads<span class="c">12</span></div>
+      <div class="it"><svg class="i"><use href="#i-users"/></svg>Contatos</div>
+      <div class="it"><svg class="i"><use href="#i-building"/></svg>Empresas</div>
+      <div class="it"><svg class="i"><use href="#i-deal"/></svg>Negócios</div>
+      <div class="it"><svg class="i"><use href="#i-pipe"/></svg>Pipeline<span class="c">18</span></div>
+      <div class="grp">ATENDIMENTO</div>
+      <div class="it"><svg class="i"><use href="#i-chat"/></svg>Conversas<span class="c hot">3</span></div>
+      <div class="it"><svg class="i"><use href="#i-check"/></svg>Tarefas<span class="c">7 hoje</span></div>
+      <div class="it"><svg class="i"><use href="#i-cal"/></svg>Agenda</div>
+      <div class="grp">GESTÃO</div>
+      <div class="it"><svg class="i"><use href="#i-chart"/></svg>Relatórios</div>
+      <div class="it"><svg class="i"><use href="#i-target"/></svg>Metas</div>
+      <div class="it"><svg class="i"><use href="#i-flow"/></svg>Automações</div>
+      <div class="it"><svg class="i"><use href="#i-box"/></svg>Produtos</div>
+      <div class="foot"><div class="it"><svg class="i"><use href="#i-gear"/></svg>Configurações</div></div>
+    </nav>
+    <div class="content">
+      <div class="topbar"><div class="search"><svg class="i"><use href="#i-search"/></svg>Buscar cliente, negócio ou ação…<kbd>⌘K</kbd></div><span class="sp"></span><span class="new">+ Novo</span><span class="me"><span class="av">BS</span>Bruno</span></div>
+      <div class="page">
+        <div class="greet"><div class="d">SEXTA, 12 DE SETEMBRO · 09:14</div><div class="h">Bom dia, Bruno.</div><div class="s"><b>9 coisas</b> pedem você hoje, <b class="alert">2 atrasadas</b>. Você está a <b>R$ 18.400</b> da meta do mês.</div></div>
+        <div class="h1grid">
+          <div class="queue">
+            <div class="filters"><span class="on">Tudo<span class="mono">9</span></span><span>Atrasadas<span class="mono">2</span></span><span>Responderam<span class="mono">3</span></span><span>Negócios<span class="mono">2</span></span><span>Reuniões<span class="mono">2</span></span></div>
+            <div class="q urg"><span class="stripe"></span><span class="kind"><b>ATRASADA</b>ontem</span><div><div class="client">Clínica Vitta</div><div class="what">Reunião com a sócia não foi marcada · <span class="mono">R$ 31.000</span></div></div><div class="acts"><span class="btn">Reagendar</span><span class="btn pri">Ligar</span></div></div>
+            <div class="q msg"><span class="stripe"></span><span class="kind"><b>RESPONDEU</b>há 16h</span><div><div class="client">Clínica Vitta</div><div class="what">“Consegue rever o valor da implantação?”</div></div><div class="acts"><span class="btn pri">Responder</span></div></div>
+            <div class="q urg"><span class="stripe"></span><span class="kind"><b>VENCE HOJE</b>retorno</span><div><div class="client">Grupo Alvo</div><div class="what">Prometido retorno sobre a proposta · <span class="mono">R$ 27.000</span></div></div><div class="acts"><span class="btn">Abrir</span><span class="btn pri">Ligar</span></div></div>
+            <div class="q msg"><span class="stripe"></span><span class="kind"><b>RESPONDEU</b>há 2h</span><div><div class="client">Colégio Ápice</div><div class="what">“Pode mandar o contrato para o financeiro?”</div></div><div class="acts"><span class="btn pri">Responder</span></div></div>
+            <div class="q"><span class="stripe"></span><span class="kind"><b>REUNIÃO</b>10:30</span><div><div class="client">Escola Trilha</div><div class="what">Apresentação para a diretoria · Google Meet</div></div><div class="acts"><span class="btn">Preparar</span></div></div>
+            <div class="q"><span class="stripe"></span><span class="kind"><b>PARADO</b>12 dias</span><div><div class="client">Hotel Maré</div><div class="what">Sem atividade desde a visita · <span class="mono">R$ 9.200</span></div></div><div class="acts"><span class="btn">Criar tarefa</span></div></div>
+          </div>
+          <div class="side">
+            <div class="goal"><div class="lbl">META DE SETEMBRO <a>ver metas</a></div><div class="big">R$ 41.600</div><div class="of">de R$ 60.000 · 69%</div><div class="track"><b style="width:69%"></b><i style="left:40%"></i></div><div class="pace"><span>esperado hoje: 40%</span><span class="sand">à frente</span></div></div>
+            <div class="agenda"><div class="lbl">HOJE <a>agenda</a></div>
+              <div class="ev"><span class="t">08:30</span><div><div class="n">Daily do time</div><div class="w">interno</div></div></div>
+              <div class="now"><span>AGORA 09:14</span></div>
+              <div class="ev"><span class="t">10:30</span><div><div class="n">Escola Trilha</div><div class="w">apresentação · Meet</div></div></div>
+              <div class="ev"><span class="t">14:00</span><div><div class="n">Construtora Base</div><div class="w">visita técnica</div></div></div>
+              <div class="ev"><span class="t">16:30</span><div><div class="n">Pet Center Vila</div><div class="w">ligação de follow-up</div></div></div></div>
+            <div><div class="lbl">NESTA SEMANA</div><div class="week"><div><div class="n">R$ 74k</div><div class="l">em aberto, 7 negócios</div></div><div><div class="n">12</div><div class="l">tarefas concluídas</div></div><div><div class="n">4</div><div class="l">leads novos</div></div><div><div class="n sand">R$ 14k</div><div class="l">ganhos</div></div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+</div>
