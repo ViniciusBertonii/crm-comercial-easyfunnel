@@ -1,0 +1,63 @@
+import { describe, it, expect } from 'vitest'
+import { convertSource } from '../../scripts/color-classes/convert'
+import { CLASS_MAP, LEGACY_COLOR_PATTERN } from '../../scripts/color-classes/map'
+
+describe('convertSource', () => {
+  it('troca classes simples e com variantes, preservando o resto', () => {
+    const src = `<div className="flex border-b border-gray-200 text-gray-500 hover:bg-gray-50 md:p-4" />`
+    const { output, replaced, unresolved } = convertSource(src)
+    expect(output).toBe(`<div className="flex border-b border-linha text-texto-suave hover:bg-superficie-2 md:p-4" />`)
+    expect(replaced).toBe(3)
+    expect(unresolved).toEqual([])
+  })
+
+  it('converte dentro de template literal e de ternário', () => {
+    const src = "className={`px-2 ${active ? 'bg-accent text-white' : 'text-gray-600 hover:bg-gray-100'}`}"
+    expect(convertSource(src).output).toBe(
+      "className={`px-2 ${active ? 'bg-destaque text-sobre-destaque' : 'text-texto-suave hover:bg-superficie-2'}`}",
+    )
+  })
+
+  it('text-white vira sobre-destaque quando a mesma linha tem fundo de ação', () => {
+    expect(convertSource(`"bg-danger-600 text-white"`).output).toBe(`"bg-alerta text-sobre-destaque"`)
+    expect(convertSource(`"bg-gray-900 text-white"`).output).toBe(`"bg-destaque text-sobre-destaque"`)
+  })
+
+  it('preserva o modificador important (!)', () => {
+    expect(convertSource(`className="!bg-gray-400"`).output).toBe(`className="!bg-texto-apagado"`)
+  })
+
+  it('text-white sem fundo de ação na mesma linha não é adivinhado', () => {
+    const { output, unresolved } = convertSource(`const a = 1\n<span className="rounded px-1 text-white" />`)
+    expect(output).toContain('text-white')
+    expect(unresolved).toEqual([{ line: 2, className: 'text-white' }])
+  })
+
+  it('não mexe em palavra que só se parece com classe', () => {
+    const src = `const note = "texto sobre gray-200 e border"; const x = 'bg-transparent border-transparent'`
+    expect(convertSource(src).output).toBe(src)
+  })
+
+  it('mantém modificador de opacidade', () => {
+    expect(convertSource(`"bg-gray-50/50"`).output).toBe(`"bg-superficie-2/50"`)
+  })
+
+  it('troca rounded-full por rounded-sm', () => {
+    expect(convertSource(`"h-2 rounded-full bg-gray-100"`).output).toBe(`"h-2 rounded-sm bg-superficie-2"`)
+  })
+
+  it('classe de cor antiga fora da tabela vira pendência', () => {
+    const { unresolved } = convertSource(`"text-gray-950"`)
+    expect(unresolved).toEqual([{ line: 1, className: 'text-gray-950' }])
+  })
+
+  it('toda chave da tabela é reconhecida como classe antiga e todo valor não é', () => {
+    for (const [from, to] of Object.entries(CLASS_MAP)) {
+      if (from === 'rounded-full') continue
+      expect(LEGACY_COLOR_PATTERN.test(from), from).toBe(true)
+      LEGACY_COLOR_PATTERN.lastIndex = 0
+      expect(LEGACY_COLOR_PATTERN.test(to), to).toBe(false)
+      LEGACY_COLOR_PATTERN.lastIndex = 0
+    }
+  })
+})
