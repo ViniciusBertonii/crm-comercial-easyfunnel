@@ -198,6 +198,15 @@ export function Board({
                   ...stage,
                   openValue: stageDeals.reduce((sum, d) => sum + (d.value ?? 0), 0),
                   openCount: stageDeals.length,
+                  // Valor e contagem são recalculados aqui porque o movimento otimista os muda
+                  // na hora (arrastar um cartão já soma/subtrai visualmente). A média de dias
+                  // não: ela depende de `stage_entered_at`, que só o servidor conhece, então só
+                  // se altera quando os dados novos chegam. Enquanto isso, se a contagem
+                  // recalculada zerar (o único negócio da coluna acabou de ser arrastado para
+                  // fora), mostrar a média antiga junto com "0 negócios" é uma contradição —
+                  // melhor omitir (a coluna já sabe tratar `null`) do que exibir um número que
+                  // não descreve nenhum negócio presente.
+                  avgDaysInStage: stageDeals.length > 0 ? stage.avgDaysInStage : null,
                 }}
                 deals={stageDeals}
                 width={widths[index] ?? MIN_STAGE_WIDTH}

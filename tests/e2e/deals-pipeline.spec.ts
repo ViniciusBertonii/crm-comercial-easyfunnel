@@ -100,8 +100,10 @@ test('cria um negócio a partir de um contato, move para perdido com motivo e v�
   // quadro, e a etapa nova é confirmada logo abaixo, na página do negócio.
   await expect(page.locator('article', { hasText: 'Negócio E2E' })).toHaveCount(0)
 
-  // O card no quadro é só visual (sem link/onClick) — abrir o detalhe do negócio passa pela
-  // lista em /deals, que já tem um link real para /deals/[id] (Task 16).
+  // O card no quadro hoje é um <button> que abre o painel lateral (Task 9) — mas o painel
+  // já fechou (etapa fechada não desenha cartão) e o clique deste teste é sobre outro
+  // fluxo (o histórico de etapa). O caminho de abrir/fechar o painel pelo cartão tem
+  // teste dedicado logo abaixo.
   await page.goto('/deals')
   await page.getByRole('link', { name: 'Negócio E2E' }).click()
   await expect(page.getByText('Negócio mudou de etapa')).toBeVisible()
@@ -128,4 +130,21 @@ test('arrastar mostra o espaço de destino e soltar move o cartão', async ({ pa
   await page.mouse.up()
   await expect(alvo.locator('article', { hasText: 'Negócio E2E' })).toBeVisible()
   await expect(page.locator('[data-espaco-destino="true"]')).toHaveCount(0)
+})
+
+test('clicar no cartão abre o painel lateral do negócio e Esc fecha', async ({ page }) => {
+  await createDealOnPipeline(page)
+
+  // O cartão do quadro é um <button> (não é mais só visual): clicar nele abre o painel
+  // lateral do negócio, é a interação principal da fase e não tinha cobertura e2e.
+  await page.getByRole('button', { name: 'Abrir negócio de Contato E2E Deals' }).click()
+
+  await expect(page).toHaveURL(/[?&]negocio=/)
+  const drawer = page.getByRole('dialog')
+  await expect(drawer.getByRole('heading', { name: 'Contato E2E Deals' })).toBeVisible()
+
+  await page.keyboard.press('Escape')
+
+  await expect(drawer).not.toBeVisible()
+  await expect(page).not.toHaveURL(/[?&]negocio=/)
 })

@@ -20,13 +20,21 @@ type MoveResult = { ok: true; data: unknown } | { ok: false; message: string }
  * mover o mesmo negócio para uma terceira etapa: o servidor não bate mais com
  * `intent.from` e vence, em vez do cartão ficar preso numa intenção velha.
  *
- * O caso que falta — servidor confirma o destino — precisa de limpeza
- * explícita: quando `serverDeals` já mostra `intent.to`, a entrada em
- * `pending` cumpriu seu papel e é descartada abaixo, durante a própria
- * renderização. Sem isso, a intenção velha continuaria em `pending` e
- * ressuscitaria se o negócio *voltasse* para a etapa de origem (outra pessoa
- * devolvendo) — o cartão ficaria preso na etapa errada até recarregar a
- * página.
+ * Precisa de limpeza explícita em dois casos, não só um — descartar a
+ * entrada em `pending` quando ela já cumpriu seu papel:
+ *
+ * 1. Servidor confirma o destino (`serverDeals` já mostra `intent.to`). Sem
+ *    isso, a intenção velha ressuscitaria se o negócio *voltasse* para a
+ *    etapa de origem (outra pessoa devolvendo) — preso na etapa errada até
+ *    recarregar a página.
+ * 2. O negócio some de `serverDeals`. `loadPipelineBoardWithClient` só traz
+ *    negócios de etapas abertas — mover para Ganho/Perdido tira o negócio da
+ *    lista, e ele nunca vai "aparecer" lá para bater com `intent.to`. Sem
+ *    esse segundo gatilho a intenção nunca seria descartada: se alguém
+ *    reabrir o negócio para a etapa de origem depois, ele reapareceria na
+ *    lista batendo com `intent.from`, e a intenção velha o arrastaria de
+ *    volta para a etapa fechada — onde `ClosedColumn` não desenha cartão
+ *    nenhum, deixando o negócio invisível no quadro.
  */
 export function useOptimisticDeals(
   serverDeals: BoardDeal[],
@@ -41,7 +49,11 @@ export function useOptimisticDeals(
   // limpeza a condição fica falsa e a atualização converge, ao contrário do desenho
   // anterior (comparar `serverDeals` por referência), que nunca convergia e causava um
   // laço infinito de renderização.
-  const settled = serverDeals.filter((d) => pending[d.id]?.to === d.stageId).map((d) => d.id)
+  const serverDealsById = new Map(serverDeals.map((d) => [d.id, d]))
+  const settled = Object.keys(pending).filter((id) => {
+    const serverDeal = serverDealsById.get(id)
+    return serverDeal === undefined || serverDeal.stageId === pending[id].to
+  })
   if (settled.length > 0) {
     setPending((prev) => {
       const next = { ...prev }

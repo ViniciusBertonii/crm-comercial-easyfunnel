@@ -41,6 +41,19 @@ export function PipelineBoardClient({
     router.push(query ? `${pathname}?${query}` : pathname)
   }
 
+  function handleSelectPipeline(pipelineId: string) {
+    // Trocar de pipeline com o painel de negócio aberto não pode preservar `?negocio=`:
+    // o negócio carrega normalmente (não depende do pipeline), mas o painel recebe as
+    // etapas do NOVO pipeline — a régua não bate com a etapa real do negócio, e mover
+    // pelo painel (inclusive Ganho/Perdido) volta com erro do servidor. Limpa os dois
+    // parâmetros juntos para não deixar um painel órfão na tela.
+    const params = new URLSearchParams(searchParams.toString())
+    params.set('pipeline', pipelineId)
+    params.delete('negocio')
+    const query = params.toString()
+    router.push(query ? `${pathname}?${query}` : pathname)
+  }
+
   function handleToggleFavorite() {
     startTransition(async () => {
       if (!isFavoritePipeline && favoritePipelineId) {
@@ -67,7 +80,7 @@ export function PipelineBoardClient({
         selectedPipelineId={selectedPipelineId}
         isFavorite={isFavoritePipeline}
         indicators={board.indicators}
-        onSelectPipeline={(id) => setParam('pipeline', id)}
+        onSelectPipeline={handleSelectPipeline}
         onToggleFavorite={handleToggleFavorite}
       />
       {favoriteError ? <p role="alert" className="text-[12px] text-alerta">{favoriteError}</p> : null}

@@ -37,16 +37,15 @@ describe('loadPipelineBoardWithClient', () => {
     // omitida da outra linha, em vez de deixar o default `now()` do banco valer — e
     // `stage_entered_at` é `not null`. Isso não muda nenhuma asserção do teste, só evita
     // o `23502 null value in column "stage_entered_at"` que o lote original disparava.
-    const { data: dealAnual } = await admin.from('deals').insert({
+    await admin.from('deals').insert({
       organization_id: org.id, title: 'Implantação anual', pipeline_id: pipelineId, stage_id: entrada.id,
       company_id: company!.id, value: 10000, probability: 40, owner_id: owner.id,
       stage_entered_at: trintaDiasAtras,
-    }).select('id, title').single()
-    const { data: dealPiloto } = await admin.from('deals').insert({
+    })
+    await admin.from('deals').insert({
       organization_id: org.id, title: 'Piloto', pipeline_id: pipelineId, stage_id: proposta.id,
       contact_id: contact!.id, value: 2000, probability: 50, owner_id: owner.id,
-    }).select('id, title').single()
-    const deals = [dealAnual, dealPiloto]
+    })
 
     const board = await loadPipelineBoardWithClient(owner.client, { organizationId: org.id, pipelineId })
 
@@ -71,8 +70,6 @@ describe('loadPipelineBoardWithClient', () => {
     expect(board.indicators.openValue).toBe(12000)
     expect(board.indicators.forecastWeighted).toBe(10000 * 0.4 + 2000 * 0.5)
     expect(board.indicators.stalledCount).toBeGreaterThanOrEqual(1)
-
-    expect(deals).toHaveLength(2)
   }, 30_000)
 
   it('traz o próximo passo e o selo de conversas não lidas', async () => {
