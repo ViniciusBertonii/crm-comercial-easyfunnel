@@ -65,12 +65,9 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* TEMPORÁRIO até a Task 7: `accent` ainda é a cor da marca para as telas não convertidas. */
-  --color-accent: #0f766e;
-  --color-accent-foreground: #ffffff;
-  --color-accent-hover: #0c5f58;
-  --color-accent-press: #0a4f49;
-  --color-accent-soft: #edf5f3;
+  /* `accent` é o realce neutro do shadcn (itens de menu, comando). A cor da marca é `destaque`. */
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
 
   /* Raio de canto: 0 a 4px (spec A.2). */
   --radius-sm: 2px;
@@ -150,6 +147,8 @@
   --secondary-foreground: var(--texto-forte);
   --muted: var(--superficie-2);
   --muted-foreground: var(--texto-suave);
+  --accent: var(--superficie-2);
+  --accent-foreground: var(--texto-forte);
   --destructive: var(--alerta);
   --border: var(--linha);
   --input: var(--linha-forte);
@@ -183,33 +182,4 @@
   }
 }
 
-/*
- * TEMPORÁRIO até a Task 7: escalas antigas (gray, teal, success, danger, warning) ainda usadas
- * pelas telas não convertidas. Vêm do tailwind.config.ts via @config.
- */
 @config "../../tailwind.config.ts";
-
-:root {
-  --color-gray-0: #ffffff;
-  --color-gray-25: #fafbfa;
-  --color-gray-50: #f6f7f6;
-  --color-gray-100: #edefee;
-  --color-gray-200: #dce1e0;
-  --color-gray-300: #c3cac8;
-  --color-gray-400: #98a1a0;
-  --color-gray-500: #6e7877;
-  --color-gray-600: #5b6568;
-  --color-gray-700: #3c4446;
-  --color-gray-800: #242a2c;
-  --color-gray-900: #14181a;
-  --color-gray-950: #0e1113;
-  --color-success-50: #e9f5ee;
-  --color-success-600: #157f4c;
-  --color-success-700: #11623b;
-  --color-danger-50: #fdecea;
-  --color-danger-600: #b42318;
-  --color-danger-700: #8f1c13;
-  --color-warning-50: #fdf3e3;
-  --color-warning-600: #b45309;
-  --color-warning-700: #8f4107;
-}
