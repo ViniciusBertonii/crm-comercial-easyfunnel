@@ -56,19 +56,19 @@ export function PipelineKanbanClient({
   }
 
   if (pipelines.length === 0) {
-    return <p className="text-sm text-gray-500">Nenhum pipeline configurado ainda.</p>
+    return <p className="text-sm text-texto-suave">Nenhum pipeline configurado ainda.</p>
   }
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-gray-900">Pipeline</h1>
+        <h1 className="text-lg font-semibold text-texto-forte">Pipeline</h1>
         <div className="flex items-center gap-2">
           <select
             aria-label="Selecionar pipeline"
             value={selectedPipelineId ?? ''}
             onChange={(e) => handleSelectPipeline(e.target.value)}
-            className="rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+            className="rounded-md border border-linha px-3 py-1.5 text-sm"
           >
             {pipelines.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
@@ -77,13 +77,13 @@ export function PipelineKanbanClient({
             aria-label={isFavoritePipeline ? 'Remover como pipeline padrão' : 'Definir como pipeline padrão'}
             aria-pressed={isFavoritePipeline}
             onClick={handleToggleFavorite}
-            className={isFavoritePipeline ? 'text-accent' : 'text-gray-300 hover:text-gray-400'}
+            className={isFavoritePipeline ? 'text-destaque' : 'text-texto-apagado hover:text-texto-suave'}
           >
             ★
           </button>
         </div>
       </div>
-      {actionError && <p className="text-xs text-danger-600">{actionError}</p>}
+      {actionError && <p className="text-xs text-alerta">{actionError}</p>}
       <KanbanBoard stages={stages} deals={deals} lossReasons={lossReasons} onMoveDeal={handleMoveDeal} />
     </div>
   )

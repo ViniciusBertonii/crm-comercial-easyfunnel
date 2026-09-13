@@ -14,8 +14,8 @@ const PERIOD_OPTIONS = [
 ] as const
 
 const SELECT_CLASS =
-  'rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-900'
-const LABEL_CLASS = 'flex flex-col gap-1 text-xs font-medium text-gray-500'
+  'rounded-md border border-linha bg-superficie px-3 py-1.5 text-sm text-texto-forte'
+const LABEL_CLASS = 'flex flex-col gap-1 text-xs font-medium text-texto-suave'
 
 export function ReportFilters({
   orgWide,

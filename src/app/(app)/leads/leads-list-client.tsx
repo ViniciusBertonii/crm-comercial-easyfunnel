@@ -175,7 +175,7 @@ export function LeadsListClient({
       return {
         ...column,
         render: (row) => (
-          <Link href={`/leads/${row.id}`} className="font-medium text-gray-900 hover:underline">
+          <Link href={`/leads/${row.id}`} className="font-medium text-texto-forte hover:underline">
             {row.name as string}
           </Link>
         ),
@@ -201,17 +201,17 @@ export function LeadsListClient({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-gray-900">Leads</h1>
+        <h1 className="text-lg font-semibold text-texto-forte">Leads</h1>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setShowFilters((v) => !v)} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          <button type="button" onClick={() => setShowFilters((v) => !v)} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
             Filtros
           </button>
-          <button type="button" onClick={handleSaveView} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          <button type="button" onClick={handleSaveView} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
             Salvar view
           </button>
           <button
             type="button" onClick={() => setDrawerOpen(true)}
-            className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover"
+            className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90"
           >
             Novo lead
           </button>
@@ -254,7 +254,7 @@ export function LeadsListClient({
         />
       )}
 
-      {actionError && <p className="text-xs text-danger-600">{actionError}</p>}
+      {actionError && <p className="text-xs text-alerta">{actionError}</p>}
 
       <EntityTable
         columns={columns}
@@ -266,7 +266,7 @@ export function LeadsListClient({
         onSortChange={handleSortChange}
         selectedIds={selectedIds}
         onSelectionChange={setSelectedIds}
-        emptyState={<p className="text-sm text-gray-500">Você ainda não tem leads. Crie o primeiro para começar.</p>}
+        emptyState={<p className="text-sm text-texto-suave">Você ainda não tem leads. Crie o primeiro para começar.</p>}
       />
 
       <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
@@ -276,29 +276,29 @@ export function LeadsListClient({
           </DialogHeader>
           <form onSubmit={handleCreateSubmit} className="space-y-3">
             <div>
-              <label htmlFor="lead-name" className="mb-1 block text-xs text-gray-500">Nome</label>
-              <input id="lead-name" required value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm" />
+              <label htmlFor="lead-name" className="mb-1 block text-xs text-texto-suave">Nome</label>
+              <input id="lead-name" required value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-md border border-linha px-3 py-1.5 text-sm" />
             </div>
             <div>
-              <label htmlFor="lead-email" className="mb-1 block text-xs text-gray-500">E-mail</label>
+              <label htmlFor="lead-email" className="mb-1 block text-xs text-texto-suave">E-mail</label>
               <input
                 id="lead-email" type="email" value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 onBlur={() => handleCheckDuplicates(email, phone)}
-                className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+                className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
               />
             </div>
             <div>
-              <label htmlFor="lead-phone" className="mb-1 block text-xs text-gray-500">Telefone</label>
+              <label htmlFor="lead-phone" className="mb-1 block text-xs text-texto-suave">Telefone</label>
               <input
                 id="lead-phone" value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 onBlur={() => handleCheckDuplicates(email, phone)}
-                className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+                className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
               />
             </div>
             <div>
-              <span className="mb-1 block text-xs text-gray-500">Empresa</span>
+              <span className="mb-1 block text-xs text-texto-suave">Empresa</span>
               <CompanyCombobox
                 availableCompanies={companies}
                 selectedCompanyId={companyId}
@@ -308,13 +308,13 @@ export function LeadsListClient({
             </div>
 
             {duplicates.length > 0 && (
-              <p className="text-xs text-warning-700">
+              <p className="text-xs text-aviso">
                 Já existe um registro com este e-mail ou telefone: <strong>{duplicates.map((d) => d.name).join(', ')}</strong>
               </p>
             )}
-            {formError && <p className="text-xs text-danger-600">{formError}</p>}
+            {formError && <p className="text-xs text-alerta">{formError}</p>}
 
-            <button type="submit" disabled={isPending} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50">
+            <button type="submit" disabled={isPending} className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50">
               {isPending ? 'Criando...' : 'Criar lead'}
             </button>
           </form>

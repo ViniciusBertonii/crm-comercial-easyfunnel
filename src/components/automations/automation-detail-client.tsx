@@ -12,16 +12,16 @@ export function AutomationDetailClient({
 
   return (
     <div>
-      <div className="flex gap-2 border-b border-gray-200 px-4">
+      <div className="flex gap-2 border-b border-linha px-4">
         <button
           type="button" onClick={() => setTab('editor')}
-          className={`border-b-2 px-3 py-2 text-sm font-medium ${tab === 'editor' ? 'border-accent text-accent' : 'border-transparent text-gray-500'}`}
+          className={`border-b-2 px-3 py-2 text-sm font-medium ${tab === 'editor' ? 'border-destaque text-destaque' : 'border-transparent text-texto-suave'}`}
         >
           Editor
         </button>
         <button
           type="button" onClick={() => setTab('history')}
-          className={`border-b-2 px-3 py-2 text-sm font-medium ${tab === 'history' ? 'border-accent text-accent' : 'border-transparent text-gray-500'}`}
+          className={`border-b-2 px-3 py-2 text-sm font-medium ${tab === 'history' ? 'border-destaque text-destaque' : 'border-transparent text-texto-suave'}`}
         >
           Histórico
         </button>

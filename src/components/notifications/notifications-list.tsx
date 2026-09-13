@@ -31,31 +31,31 @@ export function NotificationsList({ initialNotifications }: { initialNotificatio
   return (
     <div className="p-6">
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-gray-900">Notificações</h1>
+        <h1 className="text-lg font-semibold text-texto-forte">Notificações</h1>
         <div className="flex items-center gap-3">
-          <label className="flex items-center gap-1.5 text-sm text-gray-600">
+          <label className="flex items-center gap-1.5 text-sm text-texto-suave">
             <input type="checkbox" checked={onlyUnread} onChange={(e) => setOnlyUnread(e.target.checked)} />
             Só não lidas
           </label>
-          <button type="button" onClick={handleMarkAllRead} className="text-sm text-accent hover:underline">
+          <button type="button" onClick={handleMarkAllRead} className="text-sm text-destaque hover:underline">
             Marcar todas como lidas
           </button>
         </div>
       </div>
       {visible.length === 0 ? (
-        <p className="text-sm text-gray-500">Nenhuma notificação por aqui.</p>
+        <p className="text-sm text-texto-suave">Nenhuma notificação por aqui.</p>
       ) : (
-        <ul className="divide-y divide-gray-100">
+        <ul className="divide-y divide-linha">
           {visible.map((n) => (
             <li key={n.id} className="flex items-center justify-between py-3">
               <button type="button" onClick={() => handleNotificationClick(n)} className="text-left">
-                <p className={n.is_read ? 'text-sm text-gray-500' : 'text-sm font-medium text-gray-900'}>{n.title}</p>
-                <p className="text-xs text-gray-400">
+                <p className={n.is_read ? 'text-sm text-texto-suave' : 'text-sm font-medium text-texto-forte'}>{n.title}</p>
+                <p className="text-xs text-texto-suave">
                   {NOTIFICATION_LABELS[n.type as NotificationType]} · {new Date(n.created_at).toLocaleString('pt-BR')}
                 </p>
               </button>
               {!n.is_read && (
-                <button type="button" onClick={() => handleMarkRead(n.id)} className="text-xs text-accent hover:underline">
+                <button type="button" onClick={() => handleMarkRead(n.id)} className="text-xs text-destaque hover:underline">
                   Marcar como lida
                 </button>
               )}

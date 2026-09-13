@@ -18,8 +18,8 @@ export function PersonalSummaryCard({ stats }: { stats: PersonalStats }) {
       <dl className="grid grid-cols-2 gap-3">
         {items.map((item) => (
           <div key={item.label}>
-            <dt className="text-xs text-gray-500">{item.label}</dt>
-            <dd className="text-lg font-semibold text-gray-900">{item.value}</dd>
+            <dt className="text-xs text-texto-suave">{item.label}</dt>
+            <dd className="text-lg font-semibold text-texto-forte">{item.value}</dd>
           </div>
         ))}
       </dl>

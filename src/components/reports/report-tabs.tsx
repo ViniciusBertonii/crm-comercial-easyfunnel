@@ -52,7 +52,7 @@ export function ReportTabs({
     <>
       <nav
         aria-label="Relatórios"
-        className="flex gap-1 overflow-x-auto border-b border-gray-200"
+        className="flex gap-1 overflow-x-auto border-b border-linha"
       >
         {orderedTabs.map((tab) => {
           const isActive = pathname === tab.href
@@ -66,8 +66,8 @@ export function ReportTabs({
                 className={cn(
                   '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors',
                   isActive
-                    ? 'border-accent text-accent'
-                    : 'border-transparent text-gray-500 hover:text-gray-700',
+                    ? 'border-destaque text-destaque'
+                    : 'border-transparent text-texto-suave hover:text-texto',
                 )}
               >
                 {tab.label}
@@ -77,7 +77,7 @@ export function ReportTabs({
                 aria-label={isFavorite ? `Desfavoritar ${tab.label}` : `Favoritar ${tab.label}`}
                 aria-pressed={isFavorite}
                 onClick={() => handleToggleFavorite(tab.href, isFavorite)}
-                className={cn('px-1 text-sm', isFavorite ? 'text-accent' : 'text-gray-300 hover:text-gray-400')}
+                className={cn('px-1 text-sm', isFavorite ? 'text-destaque' : 'text-texto-apagado hover:text-texto-suave')}
               >
                 ★
               </button>
@@ -85,7 +85,7 @@ export function ReportTabs({
           )
         })}
       </nav>
-      {actionError && <p className="text-xs text-danger-600">{actionError}</p>}
+      {actionError && <p className="text-xs text-alerta">{actionError}</p>}
     </>
   )
 }

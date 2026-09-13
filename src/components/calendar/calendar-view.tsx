@@ -52,7 +52,7 @@ export function CalendarView({
   if (view === 'month') {
     const referenceMonth = Number(referenceDate.split('-')[1])
     return (
-      <div className="grid grid-cols-7 gap-px rounded-lg border border-gray-200 bg-gray-200 text-sm">
+      <div className="grid grid-cols-7 gap-px rounded-lg border border-linha bg-linha-forte text-sm">
         {days.map((dateISO) => {
           const inMonth = Number(dateISO.split('-')[1]) === referenceMonth
           return (
@@ -62,15 +62,15 @@ export function CalendarView({
               tabIndex={0}
               aria-label={dateISO}
               onClick={() => onSlotClick(dateISO, '09:00')}
-              className={`min-h-24 cursor-pointer bg-white p-1 ${inMonth ? '' : 'opacity-40'}`}
+              className={`min-h-24 cursor-pointer bg-superficie p-1 ${inMonth ? '' : 'opacity-40'}`}
             >
-              <p className="text-xs text-gray-500">{Number(dateISO.split('-')[2])}</p>
+              <p className="text-xs text-texto-suave">{Number(dateISO.split('-')[2])}</p>
               {eventsOn(dateISO).map((event) => (
                 <button
                   key={event.id}
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onEventClick(event) }}
-                  className="mt-1 block w-full truncate rounded bg-accent-soft px-1 text-left text-[11px] text-accent"
+                  className="mt-1 block w-full truncate rounded bg-foco px-1 text-left text-[11px] text-destaque"
                 >
                   {event.startsAt.slice(11, 16)} {event.title}
                 </button>
@@ -83,17 +83,17 @@ export function CalendarView({
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200">
+    <div className="overflow-x-auto rounded-lg border border-linha">
       <div className="grid" style={{ gridTemplateColumns: `4rem repeat(${days.length}, minmax(8rem, 1fr))` }}>
-        <div className="border-b border-r border-gray-200 bg-gray-50" />
+        <div className="border-b border-r border-linha bg-superficie-2" />
         {days.map((dateISO) => (
-          <div key={dateISO} className="border-b border-r border-gray-200 bg-gray-50 p-2 text-center text-xs font-medium text-gray-700">
+          <div key={dateISO} className="border-b border-r border-linha bg-superficie-2 p-2 text-center text-xs font-medium text-texto">
             {formatDayLabel(dateISO)}
           </div>
         ))}
         {HOURS.map((hour) => (
           <Fragment key={`row-${hour}`}>
-            <div className="border-b border-r border-gray-200 p-1 text-right text-[11px] text-gray-400">{String(hour).padStart(2, '0')}h</div>
+            <div className="border-b border-r border-linha p-1 text-right text-[11px] text-texto-suave">{String(hour).padStart(2, '0')}h</div>
             {days.map((dateISO) => (
               <div
                 key={`${dateISO}-${hour}`}
@@ -101,14 +101,14 @@ export function CalendarView({
                 tabIndex={0}
                 aria-label={`${dateISO} ${hour}h`}
                 onClick={() => onSlotClick(dateISO, `${String(hour).padStart(2, '0')}:00`)}
-                className="min-h-10 cursor-pointer border-b border-r border-gray-100 p-1"
+                className="min-h-10 cursor-pointer border-b border-r border-linha p-1"
               >
                 {eventsOn(dateISO).filter((event) => Number(event.startsAt.slice(11, 13)) === hour).map((event) => (
                   <button
                     key={event.id}
                     type="button"
                     onClick={(e) => { e.stopPropagation(); onEventClick(event) }}
-                    className="block w-full truncate rounded bg-accent-soft px-1 text-left text-[11px] text-accent"
+                    className="block w-full truncate rounded bg-foco px-1 text-left text-[11px] text-destaque"
                   >
                     {event.title}
                   </button>

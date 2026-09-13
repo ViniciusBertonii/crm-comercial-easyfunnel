@@ -135,30 +135,30 @@ export function SettingsPipelinesClient({
     <div className="mx-auto max-w-3xl space-y-8">
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h1 className="text-lg font-semibold text-gray-900">Pipelines</h1>
-          <button type="button" onClick={() => setShowNewPipelineForm((v) => !v)} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+          <h1 className="text-lg font-semibold text-texto-forte">Pipelines</h1>
+          <button type="button" onClick={() => setShowNewPipelineForm((v) => !v)} className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90">
             Novo pipeline
           </button>
         </div>
 
-        {actionError && <p className="mb-3 text-xs text-danger-600">{actionError}</p>}
+        {actionError && <p className="mb-3 text-xs text-alerta">{actionError}</p>}
 
         {showNewPipelineForm && (
-          <form onSubmit={handleCreatePipeline} className="mb-4 space-y-2 rounded-lg border border-gray-200 p-3">
+          <form onSubmit={handleCreatePipeline} className="mb-4 space-y-2 rounded-lg border border-linha p-3">
             <div>
-              <label htmlFor="new-pipeline-name" className="mb-1 block text-xs text-gray-500">Nome do pipeline</label>
-              <input id="new-pipeline-name" required value={newPipelineName} onChange={(e) => setNewPipelineName(e.target.value)} className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm" />
+              <label htmlFor="new-pipeline-name" className="mb-1 block text-xs text-texto-suave">Nome do pipeline</label>
+              <input id="new-pipeline-name" required value={newPipelineName} onChange={(e) => setNewPipelineName(e.target.value)} className="w-full rounded-md border border-linha px-3 py-1.5 text-sm" />
             </div>
             <div>
-              <span className="mb-1 block text-xs text-gray-500">Etapas (a penúltima é a de ganho, a última é a de perda)</span>
+              <span className="mb-1 block text-xs text-texto-suave">Etapas (a penúltima é a de ganho, a última é a de perda)</span>
               {newStageNames.map((name, index) => (
                 <div key={index} className="mb-1 flex items-center gap-2">
                   <input
                     value={name}
                     onChange={(e) => setNewStageNames((prev) => prev.map((n, i) => (i === index ? e.target.value : n)))}
-                    className="flex-1 rounded-md border border-gray-200 px-2 py-1 text-sm"
+                    className="flex-1 rounded-md border border-linha px-2 py-1 text-sm"
                   />
-                  <label className="flex items-center gap-1 text-xs text-gray-500">
+                  <label className="flex items-center gap-1 text-xs text-texto-suave">
                     Prob. (%)
                     <input
                       type="number"
@@ -167,7 +167,7 @@ export function SettingsPipelinesClient({
                       aria-label={`Prob. (%) — ${name || `etapa ${index + 1}`}`}
                       value={newStageProbabilities[index] ?? ''}
                       onChange={(e) => setNewStageProbabilities((prev) => prev.map((p, i) => (i === index ? e.target.value : p)))}
-                      className="w-16 rounded-md border border-gray-200 px-2 py-1 text-sm"
+                      className="w-16 rounded-md border border-linha px-2 py-1 text-sm"
                     />
                   </label>
                   <button
@@ -176,7 +176,7 @@ export function SettingsPipelinesClient({
                       setNewStageNames((prev) => prev.filter((_, i) => i !== index))
                       setNewStageProbabilities((prev) => prev.filter((_, i) => i !== index))
                     }}
-                    className="text-xs text-gray-400 hover:text-danger-600"
+                    className="text-xs text-texto-suave hover:text-alerta"
                   >
                     Remover
                   </button>
@@ -192,12 +192,12 @@ export function SettingsPipelinesClient({
                     ...prev.slice(-2),
                   ])
                 }}
-                className="text-xs font-medium text-accent hover:text-accent-hover"
+                className="text-xs font-medium text-destaque hover:text-destaque/80"
               >
                 + Adicionar etapa aberta
               </button>
             </div>
-            <button type="submit" className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+            <button type="submit" className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90">
               Criar pipeline
             </button>
           </form>
@@ -205,19 +205,19 @@ export function SettingsPipelinesClient({
 
         <div className="space-y-4">
           {pipelines.map((pipeline) => (
-            <div key={pipeline.id} className="rounded-lg border border-gray-200 p-4">
+            <div key={pipeline.id} className="rounded-lg border border-linha p-4">
               <div className="mb-2 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-gray-900">{pipeline.name}</h2>
-                <button type="button" onClick={() => handleDeletePipeline(pipeline.id)} className="text-xs text-danger-600 hover:underline">
+                <h2 className="text-sm font-semibold text-texto-forte">{pipeline.name}</h2>
+                <button type="button" onClick={() => handleDeletePipeline(pipeline.id)} className="text-xs text-alerta hover:underline">
                   Excluir pipeline
                 </button>
               </div>
-              <ul className="divide-y divide-gray-100">
+              <ul className="divide-y divide-linha">
                 {[...pipeline.pipeline_stages].sort((a, b) => a.position - b.position).map((stage) => (
                   <li key={stage.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-                    <span>{stage.name} <span className="text-xs text-gray-400">({STAGE_TYPE_LABELS[stage.stage_type]})</span></span>
+                    <span>{stage.name} <span className="text-xs text-texto-suave">({STAGE_TYPE_LABELS[stage.stage_type]})</span></span>
                     <div className="flex items-center gap-3">
-                      <label className="flex items-center gap-1 text-xs text-gray-500">
+                      <label className="flex items-center gap-1 text-xs text-texto-suave">
                         Prob. (%)
                         <input
                           key={`prob-${stage.id}-${stage.probability ?? ''}`}
@@ -228,11 +228,11 @@ export function SettingsPipelinesClient({
                           defaultValue={stage.probability ?? ''}
                           placeholder={String(DEFAULT_PROBABILITY[stage.stage_type])}
                           onBlur={(e) => handleStageProbability(stage, e.target.value)}
-                          className="w-16 rounded-md border border-gray-200 px-2 py-1 text-sm"
+                          className="w-16 rounded-md border border-linha px-2 py-1 text-sm"
                         />
                       </label>
                       {stage.stage_type === 'open' && (
-                        <button type="button" onClick={() => handleDeleteStage(stage.id)} className="text-xs text-gray-400 hover:text-danger-600">
+                        <button type="button" onClick={() => handleDeleteStage(stage.id)} className="text-xs text-texto-suave hover:text-alerta">
                           Excluir
                         </button>
                       )}
@@ -243,7 +243,7 @@ export function SettingsPipelinesClient({
               <button
                 type="button"
                 onClick={() => handleAddStage(pipeline)}
-                className="mt-2 text-xs font-medium text-accent hover:text-accent-hover"
+                className="mt-2 text-xs font-medium text-destaque hover:text-destaque/80"
               >
                 + Adicionar etapa
               </button>
@@ -253,26 +253,26 @@ export function SettingsPipelinesClient({
       </section>
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold text-gray-700">Motivos de perda</h2>
-        <ul className="mb-3 divide-y divide-gray-100 rounded-lg border border-gray-200">
+        <h2 className="mb-3 text-sm font-semibold text-texto">Motivos de perda</h2>
+        <ul className="mb-3 divide-y divide-linha rounded-lg border border-linha">
           {lossReasons.map((reason) => (
             <li key={reason.id} className="flex items-center justify-between px-3 py-2 text-sm">
               {reason.label}
-              <button type="button" onClick={() => handleDeleteLossReason(reason.id)} className="text-xs text-gray-400 hover:text-danger-600">
+              <button type="button" onClick={() => handleDeleteLossReason(reason.id)} className="text-xs text-texto-suave hover:text-alerta">
                 Excluir
               </button>
             </li>
           ))}
-          {lossReasons.length === 0 && <li className="px-3 py-2 text-sm text-gray-400">Nenhum motivo cadastrado.</li>}
+          {lossReasons.length === 0 && <li className="px-3 py-2 text-sm text-texto-suave">Nenhum motivo cadastrado.</li>}
         </ul>
         <form onSubmit={handleCreateLossReason} className="flex items-center gap-2">
           <input
             value={newLossReasonLabel}
             onChange={(e) => setNewLossReasonLabel(e.target.value)}
             placeholder="Novo motivo de perda"
-            className="flex-1 rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+            className="flex-1 rounded-md border border-linha px-3 py-1.5 text-sm"
           />
-          <button type="submit" className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+          <button type="submit" className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90">
             Adicionar
           </button>
         </form>

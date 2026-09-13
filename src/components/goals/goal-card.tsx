@@ -50,17 +50,17 @@ export function GoalCard({
   const barWidth = Math.max(0, Math.min(100, progress.pct))
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-gray-200 p-4">
+    <div className="flex flex-col gap-3 rounded-lg border border-linha p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-gray-900">{METRIC_LABELS[goal.metric]}</h2>
-          <p className="text-xs text-gray-500">{scopeLabel(goal)}</p>
+          <h2 className="text-sm font-semibold text-texto-forte">{METRIC_LABELS[goal.metric]}</h2>
+          <p className="text-xs text-texto-suave">{scopeLabel(goal)}</p>
         </div>
         <span
           className={
             progress.onTrack
-              ? 'shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent'
-              : 'shrink-0 rounded-full bg-danger-50 px-2 py-0.5 text-xs font-medium text-danger-600'
+              ? 'shrink-0 rounded-sm bg-foco px-2 py-0.5 text-xs font-medium text-destaque'
+              : 'shrink-0 rounded-sm bg-alerta/10 px-2 py-0.5 text-xs font-medium text-alerta'
           }
         >
           {progress.onTrack ? 'no ritmo' : 'atrás do ritmo'}
@@ -69,21 +69,21 @@ export function GoalCard({
 
       <div>
         <div className="mb-1 flex items-baseline justify-between text-sm">
-          <span className="font-medium text-gray-900">
+          <span className="font-medium text-texto-forte">
             {formatGoalValue(goal.metric, progress.current)} / {formatGoalValue(goal.metric, progress.target)}
           </span>
-          <span className="text-gray-500">{progress.pct}%</span>
+          <span className="text-texto-suave">{progress.pct}%</span>
         </div>
-        <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+        <div className="h-2 w-full overflow-hidden rounded-sm bg-superficie-2">
           <div
             data-testid="goal-progress-fill"
-            className="h-full rounded-full bg-accent"
+            className="h-full rounded-sm bg-destaque"
             style={{ width: `${barWidth}%` }}
           />
         </div>
       </div>
 
-      <p className="text-xs text-gray-400">{formatDate(goal.periodStart)} – {formatDate(goal.periodEnd)}</p>
+      <p className="text-xs text-texto-suave">{formatDate(goal.periodStart)} – {formatDate(goal.periodEnd)}</p>
 
       {accumulativeSeries && accumulativeSeries.length > 0 && (
         <TimeSeries
@@ -98,10 +98,10 @@ export function GoalCard({
 
       {canManage && (
         <div className="flex items-center gap-3 text-xs">
-          <button type="button" onClick={onEdit} className="font-medium text-accent hover:text-accent-hover">
+          <button type="button" onClick={onEdit} className="font-medium text-destaque hover:text-destaque/80">
             Editar
           </button>
-          <button type="button" onClick={onDelete} className="text-gray-400 hover:text-danger-600">
+          <button type="button" onClick={onDelete} className="text-texto-suave hover:text-alerta">
             Excluir
           </button>
         </div>

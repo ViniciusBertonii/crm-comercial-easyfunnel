@@ -17,7 +17,7 @@ import type { AutomationRow } from '@/server/automations'
 function TriggerNodeView({ data }: NodeProps) {
   const triggerType = (data as { triggerType?: AutomationTriggerType }).triggerType
   return (
-    <div className="rounded-md border border-accent bg-accent/10 px-3 py-2 text-sm font-medium text-accent">
+    <div className="rounded-md border border-destaque bg-destaque/10 px-3 py-2 text-sm font-medium text-destaque">
       Quando: {triggerType ? AUTOMATION_TRIGGER_LABELS[triggerType] : '…'}
       <Handle type="source" position={Position.Bottom} />
     </div>
@@ -27,12 +27,12 @@ function TriggerNodeView({ data }: NodeProps) {
 function ConditionNodeView({ data }: NodeProps) {
   const d = data as { field?: string; operator?: string; value?: unknown }
   return (
-    <div className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm">
+    <div className="rounded-md border border-linha-forte bg-superficie px-3 py-2 text-sm">
       <Handle type="target" position={Position.Top} />
       Se: {d.field || '(configure)'} {d.operator ?? ''} {d.value != null ? String(d.value) : ''}
-      <Handle type="source" position={Position.Bottom} id="true" style={{ left: '30%' }} className="!bg-emerald-500" />
-      <Handle type="source" position={Position.Bottom} id="false" style={{ left: '70%' }} className="!bg-gray-400" />
-      <div className="mt-1 flex justify-between text-[10px] text-gray-400"><span>Sim</span><span>Não</span></div>
+      <Handle type="source" position={Position.Bottom} id="true" style={{ left: '30%' }} className="!bg-ok" />
+      <Handle type="source" position={Position.Bottom} id="false" style={{ left: '70%' }} className="!bg-texto-apagado" />
+      <div className="mt-1 flex justify-between text-[10px] text-texto-suave"><span>Sim</span><span>Não</span></div>
     </div>
   )
 }
@@ -40,7 +40,7 @@ function ConditionNodeView({ data }: NodeProps) {
 function ActionNodeView({ data }: NodeProps) {
   const actionType = (data as { actionType?: AutomationActionType }).actionType
   return (
-    <div className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm">
+    <div className="rounded-md border border-linha-forte bg-superficie px-3 py-2 text-sm">
       <Handle type="target" position={Position.Top} />
       {actionType ? AUTOMATION_ACTION_LABELS[actionType] : '(configure)'}
       <Handle type="source" position={Position.Bottom} />
@@ -91,17 +91,17 @@ export function AutomationEditor({ automation, teams = [] }: { automation: Autom
 
   return (
     <div className="flex h-[calc(100vh-3.5rem)]">
-      <aside className="w-48 shrink-0 space-y-2 border-r border-gray-200 p-3">
-        <button type="button" onClick={() => addNode('condition')} className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm hover:bg-gray-50">+ Condição</button>
-        <button type="button" onClick={() => addNode('action')} className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm hover:bg-gray-50">+ Ação</button>
+      <aside className="w-48 shrink-0 space-y-2 border-r border-linha p-3">
+        <button type="button" onClick={() => addNode('condition')} className="w-full rounded-md border border-linha px-2 py-1.5 text-sm hover:bg-superficie-2">+ Condição</button>
+        <button type="button" onClick={() => addNode('action')} className="w-full rounded-md border border-linha px-2 py-1.5 text-sm hover:bg-superficie-2">+ Ação</button>
         <button
           type="button" onClick={handleSave} disabled={saving}
-          className="w-full rounded-md bg-accent px-2 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+          className="w-full rounded-md bg-destaque px-2 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50"
         >
           {saving ? 'Salvando…' : 'Salvar'}
         </button>
         {errors.length > 0 && (
-          <ul className="space-y-1 text-xs text-danger-600">
+          <ul className="space-y-1 text-xs text-alerta">
             {errors.map((e) => <li key={e}>{e}</li>)}
           </ul>
         )}

@@ -46,7 +46,7 @@ export default async function ReportsLayout({ children }: { children: React.Reac
 
   return (
     <div className="space-y-4">
-      <h1 className="text-lg font-semibold text-gray-900">Relatórios</h1>
+      <h1 className="text-lg font-semibold text-texto-forte">Relatórios</h1>
       <Suspense fallback={null}>
         <ReportFilters orgWide={orgWide} sellers={sellers} teams={teams} pipelines={pipelines} />
         <ReportTabs organizationId={organizationId} userId={user!.id} favoriteHrefs={favoriteReportHrefs} />

@@ -62,8 +62,8 @@ export function GoalsClient({
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold text-gray-900">Metas</h1>
-          <p className="text-sm text-gray-500">
+          <h1 className="text-lg font-semibold text-texto-forte">Metas</h1>
+          <p className="text-sm text-texto-suave">
             Acompanhe o progresso e o ritmo das metas comerciais da equipe.
           </p>
         </div>
@@ -71,17 +71,17 @@ export function GoalsClient({
           <button
             type="button"
             onClick={() => setDialog({ mode: 'create' })}
-            className="shrink-0 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover"
+            className="shrink-0 rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90"
           >
             Nova meta
           </button>
         )}
       </div>
 
-      {actionError && <p className="text-xs text-danger-600">{actionError}</p>}
+      {actionError && <p className="text-xs text-alerta">{actionError}</p>}
 
       {goals.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-gray-200 p-6 text-sm text-gray-400">
+        <p className="rounded-lg border border-dashed border-linha p-6 text-sm text-texto-suave">
           Nenhuma meta cadastrada ainda.
         </p>
       ) : (

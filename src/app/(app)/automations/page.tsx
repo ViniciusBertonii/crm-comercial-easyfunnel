@@ -15,8 +15,8 @@ export default async function AutomationsPage() {
   return (
     <div className="p-6">
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-gray-900">Automações</h1>
-        <Link href="/automations/new" className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+        <h1 className="text-lg font-semibold text-texto-forte">Automações</h1>
+        <Link href="/automations/new" className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90">
           Nova automação
         </Link>
       </div>

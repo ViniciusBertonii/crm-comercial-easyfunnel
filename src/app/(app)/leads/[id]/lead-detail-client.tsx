@@ -145,28 +145,28 @@ export function LeadDetailClient({
           <div>
             {isEditing ? (
               <div className="space-y-2">
-                <label htmlFor="edit-name" className="block text-xs text-gray-500">Nome</label>
-                <input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-lg font-semibold" />
-                <label htmlFor="edit-email" className="block text-xs text-gray-500">E-mail</label>
-                <input id="edit-email" value={email} onChange={(e) => setEmail(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
-                <label htmlFor="edit-phone" className="block text-xs text-gray-500">Telefone</label>
-                <input id="edit-phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="rounded-md border border-gray-200 px-2 py-1 text-sm" />
-                <span className="block text-xs text-gray-500">Empresa</span>
+                <label htmlFor="edit-name" className="block text-xs text-texto-suave">Nome</label>
+                <input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} className="rounded-md border border-linha px-2 py-1 text-lg font-semibold" />
+                <label htmlFor="edit-email" className="block text-xs text-texto-suave">E-mail</label>
+                <input id="edit-email" value={email} onChange={(e) => setEmail(e.target.value)} className="rounded-md border border-linha px-2 py-1 text-sm" />
+                <label htmlFor="edit-phone" className="block text-xs text-texto-suave">Telefone</label>
+                <input id="edit-phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="rounded-md border border-linha px-2 py-1 text-sm" />
+                <span className="block text-xs text-texto-suave">Empresa</span>
                 <CompanyCombobox
                   availableCompanies={availableCompanies}
                   selectedCompanyId={companyId}
                   onSelect={setCompanyId}
                   onCreateCompany={handleCreateCompany}
                 />
-                <button type="button" onClick={handleSaveEdit} className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-white">Salvar</button>
+                <button type="button" onClick={handleSaveEdit} className="rounded-md bg-destaque px-3 py-1 text-sm font-medium text-sobre-destaque">Salvar</button>
               </div>
             ) : (
               <>
-                <h1 className="text-lg font-semibold text-gray-900">{lead.name}</h1>
+                <h1 className="text-lg font-semibold text-texto-forte">{lead.name}</h1>
                 {lead.company && (
-                  <Link href={`/companies/${lead.company.id}`} className="text-sm text-gray-500 hover:underline">{lead.company.name}</Link>
+                  <Link href={`/companies/${lead.company.id}`} className="text-sm text-texto-suave hover:underline">{lead.company.name}</Link>
                 )}
-                <p className="text-sm text-gray-500">{lead.email} · {lead.phone}</p>
+                <p className="text-sm text-texto-suave">{lead.email} · {lead.phone}</p>
               </>
             )}
             <div className="mt-2">
@@ -188,21 +188,21 @@ export function LeadDetailClient({
                 onCreateTag={handleCreateTagAndAttach}
               />
             </div>
-            {actionError && <p className="mt-1 text-xs text-danger-600">{actionError}</p>}
+            {actionError && <p className="mt-1 text-xs text-alerta">{actionError}</p>}
           </div>
 
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => openTaskDialog('call')} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Ligar</button>
-            <button type="button" onClick={() => openTaskDialog('meeting')} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Agendar</button>
-            <button type="button" onClick={() => setIsEditing((v) => !v)} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+            <button type="button" onClick={() => openTaskDialog('call')} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">Ligar</button>
+            <button type="button" onClick={() => openTaskDialog('meeting')} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">Agendar</button>
+            <button type="button" onClick={() => setIsEditing((v) => !v)} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
               {isEditing ? 'Cancelar' : 'Editar'}
             </button>
             {lead.converted_contact_id ? (
-              <Link href={`/contacts/${lead.converted_contact_id}`} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+              <Link href={`/contacts/${lead.converted_contact_id}`} className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90">
                 Ver contato convertido
               </Link>
             ) : (
-              <button type="button" onClick={() => setConvertOpen(true)} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+              <button type="button" onClick={() => setConvertOpen(true)} className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90">
                 Converter em contato
               </button>
             )}
@@ -210,12 +210,12 @@ export function LeadDetailClient({
         </div>
 
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-gray-700">Negócios</h2>
-          <p className="rounded-lg border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">Nenhum negócio ainda.</p>
+          <h2 className="mb-2 text-sm font-semibold text-texto">Negócios</h2>
+          <p className="rounded-lg border border-dashed border-linha p-6 text-center text-sm text-texto-suave">Nenhum negócio ainda.</p>
         </section>
 
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-gray-700">Tarefas e atividades</h2>
+          <h2 className="mb-2 text-sm font-semibold text-texto">Tarefas e atividades</h2>
           <EntityTasksPanel
             tasks={openTasks}
             onCreateTask={() => openTaskDialog('general')}
@@ -226,7 +226,7 @@ export function LeadDetailClient({
         </section>
 
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-gray-700">Histórico</h2>
+          <h2 className="mb-2 text-sm font-semibold text-texto">Histórico</h2>
           <Timeline
             activityLog={activityLog}
             notes={notes}
@@ -255,7 +255,7 @@ export function LeadDetailClient({
 
       <div className="space-y-4">
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-gray-700">Campos personalizados</h2>
+          <h2 className="mb-2 text-sm font-semibold text-texto">Campos personalizados</h2>
           <CustomFieldsPanel
             definitions={customFieldDefinitions}
             values={customFieldValues}
@@ -288,7 +288,7 @@ export function LeadDetailClient({
             <DialogDescription>O lead fica marcado como convertido e um novo contato é criado com os mesmos dados.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <button type="button" onClick={handleConvert} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover">
+            <button type="button" onClick={handleConvert} className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90">
               Confirmar conversão
             </button>
           </DialogFooter>

@@ -27,8 +27,8 @@ export default async function SettingsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-8">
       <section>
-        <h1 className="text-lg font-semibold text-gray-900">{membership?.organizations?.name}</h1>
-        <p className="text-sm text-gray-500">Sua função: {membership?.role}</p>
+        <h1 className="text-lg font-semibold text-texto-forte">{membership?.organizations?.name}</h1>
+        <p className="text-sm text-texto-suave">Sua função: {membership?.role}</p>
       </section>
 
       <section>
@@ -37,12 +37,12 @@ export default async function SettingsPage() {
       </section>
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold text-gray-700">Membros</h2>
-        <ul className="divide-y divide-gray-100">
+        <h2 className="mb-3 text-sm font-semibold text-texto">Membros</h2>
+        <ul className="divide-y divide-linha">
           {members?.map((member) => (
             <li key={member.id} className="flex items-center justify-between py-2 text-sm">
               <span>{member.profiles?.full_name ?? member.profiles?.email}</span>
-              <span className="text-gray-500">{member.role}</span>
+              <span className="text-texto-suave">{member.role}</span>
             </li>
           ))}
         </ul>
@@ -50,22 +50,22 @@ export default async function SettingsPage() {
 
       {membership?.role === 'admin' && (
         <section>
-          <h2 className="mb-3 text-sm font-semibold text-gray-700">Convidar membro</h2>
+          <h2 className="mb-3 text-sm font-semibold text-texto">Convidar membro</h2>
           <InviteMemberForm organizationId={membership.organization_id} />
         </section>
       )}
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold text-gray-700">Vendas</h2>
-        <Link href="/settings/pipelines" className="text-sm text-accent hover:underline">
+        <h2 className="mb-3 text-sm font-semibold text-texto">Vendas</h2>
+        <Link href="/settings/pipelines" className="text-sm text-destaque hover:underline">
           Configurar pipelines e motivos de perda
         </Link>
       </section>
 
       {(membership?.role === 'admin' || membership?.role === 'gestor') && (
         <section>
-          <h2 className="mb-3 text-sm font-semibold text-gray-700">Equipes</h2>
-          <Link href="/settings/teams" className="text-sm text-accent hover:underline">
+          <h2 className="mb-3 text-sm font-semibold text-texto">Equipes</h2>
+          <Link href="/settings/teams" className="text-sm text-destaque hover:underline">
             Gerenciar equipes
           </Link>
         </section>
@@ -73,8 +73,8 @@ export default async function SettingsPage() {
 
       {(membership?.role === 'admin' || membership?.role === 'gestor') && (
         <section>
-          <h2 className="mb-3 text-sm font-semibold text-gray-700">Permissões</h2>
-          <Link href="/settings/permissions" className="text-sm text-accent hover:underline">
+          <h2 className="mb-3 text-sm font-semibold text-texto">Permissões</h2>
+          <Link href="/settings/permissions" className="text-sm text-destaque hover:underline">
             Configurar visibilidade de registros
           </Link>
         </section>

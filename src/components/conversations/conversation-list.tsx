@@ -104,23 +104,23 @@ export function ConversationList({
   const unread = unreadOverride ?? totalUnread(visible)
 
   return (
-    <div className="flex h-full flex-col border-r border-gray-200">
-      <div className="flex items-center justify-between gap-2 border-b border-gray-200 p-3">
-        <h1 className="text-sm font-semibold text-gray-900">
-          Conversas{unread > 0 && <span className="ml-1 rounded-full bg-accent px-1.5 text-xs text-white">{unread}</span>}
+    <div className="flex h-full flex-col border-r border-linha">
+      <div className="flex items-center justify-between gap-2 border-b border-linha p-3">
+        <h1 className="text-sm font-semibold text-texto-forte">
+          Conversas{unread > 0 && <span className="ml-1 rounded-sm bg-destaque px-1.5 text-xs text-sobre-destaque">{unread}</span>}
         </h1>
         <button
           type="button" onClick={onNewConversation}
-          className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-700 hover:bg-gray-50"
+          className="inline-flex items-center gap-1 rounded-md border border-linha px-2 py-1 text-xs text-texto hover:bg-superficie-2"
         >
           <Plus className="h-3 w-3" /> Nova conversa
         </button>
       </div>
-      <div className="flex gap-1 border-b border-gray-200 p-2">
+      <div className="flex gap-1 border-b border-linha p-2">
         {FILTERS.map((f) => (
           <button
             key={f.key} type="button" onClick={() => setFilter(f.key)}
-            className={`rounded-md px-2 py-1 text-xs ${filter === f.key ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+            className={`rounded-md px-2 py-1 text-xs ${filter === f.key ? 'bg-destaque text-sobre-destaque' : 'text-texto-suave hover:bg-superficie-2'}`}
           >
             {f.label}
           </button>
@@ -128,7 +128,7 @@ export function ConversationList({
       </div>
       <div className="flex-1 overflow-y-auto">
         {visible.length === 0 ? (
-          <p className="p-4 text-center text-xs text-gray-400">Nenhuma conversa neste filtro.</p>
+          <p className="p-4 text-center text-xs text-texto-suave">Nenhuma conversa neste filtro.</p>
         ) : (
           visible.map((c) => (
             <ConversationListItem
@@ -139,7 +139,7 @@ export function ConversationList({
         {nextCursor && (
           <button
             type="button" onClick={loadMore} disabled={loadingMore}
-            className="w-full p-3 text-center text-xs text-gray-500 hover:bg-gray-50 disabled:opacity-50"
+            className="w-full p-3 text-center text-xs text-texto-suave hover:bg-superficie-2 disabled:opacity-50"
           >
             {loadingMore ? 'Carregando…' : 'Carregar mais'}
           </button>

@@ -64,27 +64,27 @@ export function TaskFormDialog({
         <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
-            <label htmlFor="task-title" className="block text-xs text-gray-500">Título</label>
+            <label htmlFor="task-title" className="block text-xs text-texto-suave">Título</label>
             <input
               id="task-title" value={values.title} onChange={(e) => update('title', e.target.value)}
-              className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+              className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="task-type" className="block text-xs text-gray-500">Tipo</label>
+              <label htmlFor="task-type" className="block text-xs text-texto-suave">Tipo</label>
               <select
                 id="task-type" value={values.type} onChange={(e) => update('type', e.target.value as TaskType)}
-                className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+                className="w-full rounded-md border border-linha px-2 py-1.5 text-sm"
               >
                 {Object.entries(TASK_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </div>
             <div>
-              <label htmlFor="task-priority" className="block text-xs text-gray-500">Prioridade</label>
+              <label htmlFor="task-priority" className="block text-xs text-texto-suave">Prioridade</label>
               <select
                 id="task-priority" value={values.priority} onChange={(e) => update('priority', e.target.value as TaskPriority)}
-                className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+                className="w-full rounded-md border border-linha px-2 py-1.5 text-sm"
               >
                 {Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
@@ -92,47 +92,47 @@ export function TaskFormDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="task-due-date" className="block text-xs text-gray-500">Data</label>
+              <label htmlFor="task-due-date" className="block text-xs text-texto-suave">Data</label>
               <input
                 id="task-due-date" type="date" value={values.dueDate} onChange={(e) => update('dueDate', e.target.value)}
                 disabled={dueFieldsDisabled}
-                className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm disabled:bg-gray-50 disabled:text-gray-400"
+                className="w-full rounded-md border border-linha px-2 py-1.5 text-sm disabled:bg-superficie-2 disabled:text-texto-suave"
               />
             </div>
             <div>
-              <label htmlFor="task-due-time" className="block text-xs text-gray-500">Horário</label>
+              <label htmlFor="task-due-time" className="block text-xs text-texto-suave">Horário</label>
               <input
                 id="task-due-time" type="time" value={values.dueTime} onChange={(e) => update('dueTime', e.target.value)}
                 disabled={dueFieldsDisabled}
-                className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm disabled:bg-gray-50 disabled:text-gray-400"
+                className="w-full rounded-md border border-linha px-2 py-1.5 text-sm disabled:bg-superficie-2 disabled:text-texto-suave"
               />
             </div>
           </div>
           {dueFieldsDisabled && (
-            <p className="text-xs text-gray-400">Para alterar data/horário, use a ação &quot;Reagendar&quot; na Central de Tarefas.</p>
+            <p className="text-xs text-texto-suave">Para alterar data/horário, use a ação &quot;Reagendar&quot; na Central de Tarefas.</p>
           )}
           <div>
-            <label htmlFor="task-owner" className="block text-xs text-gray-500">Responsável</label>
+            <label htmlFor="task-owner" className="block text-xs text-texto-suave">Responsável</label>
             <select
               id="task-owner" value={values.ownerId ?? ''} onChange={(e) => update('ownerId', e.target.value || null)}
-              className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+              className="w-full rounded-md border border-linha px-2 py-1.5 text-sm"
             >
               <option value="">Sem responsável</option>
               {owners.map((owner) => <option key={owner.id} value={owner.id}>{owner.name}</option>)}
             </select>
           </div>
           <div>
-            <label htmlFor="task-description" className="block text-xs text-gray-500">Descrição</label>
+            <label htmlFor="task-description" className="block text-xs text-texto-suave">Descrição</label>
             <textarea
               id="task-description" value={values.description} onChange={(e) => update('description', e.target.value)}
-              rows={2} className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+              rows={2} className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
             />
           </div>
-          {error && <p className="text-xs text-danger-600">{error}</p>}
+          {error && <p className="text-xs text-alerta">{error}</p>}
           <DialogFooter>
             <button
               type="submit" disabled={submitting}
-              className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+              className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50"
             >
               {submitting ? 'Salvando...' : 'Salvar tarefa'}
             </button>

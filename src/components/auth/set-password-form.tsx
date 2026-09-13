@@ -44,7 +44,7 @@ export function SetPasswordForm() {
   }
 
   if (session.status === 'checking') {
-    return <p className="text-sm text-gray-500">Validando seu link...</p>
+    return <p className="text-sm text-texto-suave">Validando seu link...</p>
   }
 
   if (session.status === 'link-error' || session.status === 'anonymous') {
@@ -53,27 +53,27 @@ export function SetPasswordForm() {
       : 'Este link não é mais válido ou já foi usado.'
     return (
       <div className="flex w-full max-w-sm flex-col gap-3 text-center">
-        <p className="text-sm text-danger-600">{message}</p>
-        <a href="/recuperar-senha" className="text-sm font-medium text-accent">Pedir um novo link</a>
+        <p className="text-sm text-alerta">{message}</p>
+        <a href="/recuperar-senha" className="text-sm font-medium text-destaque">Pedir um novo link</a>
       </div>
     )
   }
 
   return (
     <form onSubmit={handleSubmit} className="flex w-full max-w-sm flex-col gap-3">
-      <ul className="rounded-md bg-gray-25 p-3 text-xs text-gray-500">
+      <ul className="rounded-md bg-fundo p-3 text-xs text-texto-suave">
         {PASSWORD_RULES.map((rule) => <li key={rule}>• {rule}</li>)}
       </ul>
 
-      <label htmlFor="password" className="text-xs text-gray-500">Nova senha</label>
-      <input id="password" type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="rounded-md border border-gray-200 px-3 py-2 text-sm" />
+      <label htmlFor="password" className="text-xs text-texto-suave">Nova senha</label>
+      <input id="password" type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="rounded-md border border-linha px-3 py-2 text-sm" />
 
-      <label htmlFor="password-confirmation" className="text-xs text-gray-500">Repita a nova senha</label>
-      <input id="password-confirmation" type="password" required autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} className="rounded-md border border-gray-200 px-3 py-2 text-sm" />
+      <label htmlFor="password-confirmation" className="text-xs text-texto-suave">Repita a nova senha</label>
+      <input id="password-confirmation" type="password" required autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} className="rounded-md border border-linha px-3 py-2 text-sm" />
 
-      {error && <p className="text-xs text-danger-600">{error}</p>}
+      {error && <p className="text-xs text-alerta">{error}</p>}
 
-      <button type="submit" disabled={isSubmitting} className="rounded-md bg-accent px-3 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50">
+      <button type="submit" disabled={isSubmitting} className="rounded-md bg-destaque px-3 py-2 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50">
         {isSubmitting ? 'Salvando...' : 'Salvar senha'}
       </button>
     </form>

@@ -46,17 +46,17 @@ export function TeamFormDialog({
         <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
-            <label htmlFor="team-name" className="block text-xs text-gray-500">Nome da equipe</label>
+            <label htmlFor="team-name" className="block text-xs text-texto-suave">Nome da equipe</label>
             <input
               id="team-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus
-              className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+              className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
             />
           </div>
-          {error && <p className="text-xs text-danger-600">{error}</p>}
+          {error && <p className="text-xs text-alerta">{error}</p>}
           <DialogFooter>
             <button
               type="submit" disabled={submitting}
-              className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+              className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50"
             >
               {submitting ? 'Salvando...' : submitLabel}
             </button>

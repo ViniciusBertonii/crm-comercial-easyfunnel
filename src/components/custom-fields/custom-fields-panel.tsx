@@ -107,7 +107,7 @@ export function CustomFieldsPanel({
   return (
     <div className="space-y-3">
       {definitions.length === 0 ? (
-        <p className="text-sm text-gray-400">Nenhum campo personalizado configurado.</p>
+        <p className="text-sm text-texto-suave">Nenhum campo personalizado configurado.</p>
       ) : (
         definitions.map((definition) => {
           const persistedValue = values.find((v) => v.definition_id === definition.id)?.value ?? null
@@ -125,7 +125,7 @@ export function CustomFieldsPanel({
                 })
               } : undefined}
             >
-              <label htmlFor={definition.id} className="mb-1 block text-xs text-gray-500">
+              <label htmlFor={definition.id} className="mb-1 block text-xs text-texto-suave">
                 {definition.name}{definition.required && ' *'}
               </label>
               <CustomFieldInput
@@ -145,39 +145,39 @@ export function CustomFieldsPanel({
       )}
 
       {showForm ? (
-        <form onSubmit={handleCreate} className="space-y-2 rounded-lg border border-gray-200 p-3">
+        <form onSubmit={handleCreate} className="space-y-2 rounded-lg border border-linha p-3">
           <div>
-            <label htmlFor="new-field-name" className="mb-1 block text-xs text-gray-500">Nome do campo</label>
+            <label htmlFor="new-field-name" className="mb-1 block text-xs text-texto-suave">Nome do campo</label>
             <input
               id="new-field-name" value={newName} onChange={(e) => setNewName(e.target.value)}
-              className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+              className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
             />
           </div>
           <div>
-            <label htmlFor="new-field-type" className="mb-1 block text-xs text-gray-500">Tipo do campo</label>
+            <label htmlFor="new-field-type" className="mb-1 block text-xs text-texto-suave">Tipo do campo</label>
             <select
               id="new-field-type" value={newType} onChange={(e) => setNewType(e.target.value as FieldType)}
-              className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+              className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
             >
               {FIELD_TYPE_LABELS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </div>
           {needsOptions && (
             <div>
-              <label htmlFor="new-field-options" className="mb-1 block text-xs text-gray-500">
+              <label htmlFor="new-field-options" className="mb-1 block text-xs text-texto-suave">
                 Opções (separadas por vírgula)
               </label>
               <input
                 id="new-field-options" value={newOptions} onChange={(e) => setNewOptions(e.target.value)}
-                className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+                className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
               />
             </div>
           )}
           <div className="flex items-center gap-2">
-            <button type="submit" disabled={isCreating} className="rounded-md bg-accent px-3 py-1 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50">
+            <button type="submit" disabled={isCreating} className="rounded-md bg-destaque px-3 py-1 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50">
               {isCreating ? 'Criando...' : 'Criar campo'}
             </button>
-            <button type="button" onClick={() => setShowForm(false)} className="rounded-md border border-gray-200 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50">
+            <button type="button" onClick={() => setShowForm(false)} className="rounded-md border border-linha px-3 py-1 text-sm text-texto hover:bg-superficie-2">
               Cancelar
             </button>
           </div>
@@ -185,7 +185,7 @@ export function CustomFieldsPanel({
       ) : (
         <button
           type="button" onClick={() => setShowForm(true)}
-          className="rounded-md border border-dashed border-gray-300 px-3 py-1 text-xs text-gray-500 hover:bg-gray-50"
+          className="rounded-md border border-dashed border-linha-forte px-3 py-1 text-xs text-texto-suave hover:bg-superficie-2"
         >
           + Adicionar campo
         </button>

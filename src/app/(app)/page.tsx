@@ -20,7 +20,7 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-lg font-semibold text-gray-900">Central de trabalho</h1>
+      <h1 className="text-lg font-semibold text-texto-forte">Central de trabalho</h1>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <TodayTasksCard tasks={data.tasksToday} />
         <DealsAttentionCard deals={data.dealsNeedingAttention} />

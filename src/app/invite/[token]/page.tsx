@@ -39,7 +39,7 @@ export default function AcceptInvitationPage() {
   if (session.status === 'anonymous') {
     return (
       <Centered>
-        <p className="text-sm text-gray-700">Faça login com o e-mail que recebeu o convite para continuar.</p>
+        <p className="text-sm text-texto">Faça login com o e-mail que recebeu o convite para continuar.</p>
         <LoginLink token={token} />
       </Centered>
     )
@@ -52,17 +52,17 @@ export default function AcceptInvitationPage() {
   if (failure) {
     return (
       <Centered>
-        <p className="text-sm text-danger-600">{failure}</p>
+        <p className="text-sm text-alerta">{failure}</p>
         <LoginLink token={token} />
       </Centered>
     )
   }
 
   if (accept.phase === 'accepted') {
-    return <Centered><p className="text-sm text-success-600">Convite aceito! Redirecionando...</p></Centered>
+    return <Centered><p className="text-sm text-ok">Convite aceito! Redirecionando...</p></Centered>
   }
 
-  return <Centered><p className="text-sm text-gray-500">Verificando convite...</p></Centered>
+  return <Centered><p className="text-sm text-texto-suave">Verificando convite...</p></Centered>
 }
 
 function Centered({ children }: { children: React.ReactNode }) {
@@ -70,5 +70,5 @@ function Centered({ children }: { children: React.ReactNode }) {
 }
 
 function LoginLink({ token }: { token: string }) {
-  return <a href={`/login?redirect=/invite/${token}`} className="text-sm font-medium text-accent">Ir para o login</a>
+  return <a href={`/login?redirect=/invite/${token}`} className="text-sm font-medium text-destaque">Ir para o login</a>
 }

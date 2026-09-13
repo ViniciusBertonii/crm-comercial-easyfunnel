@@ -90,13 +90,13 @@ export function CalendarClient({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setReferenceDate(shiftDate(view, referenceDate, -1))} className="rounded-md border border-gray-200 px-2 py-1 text-sm text-gray-700 hover:bg-gray-50">
+          <button type="button" onClick={() => setReferenceDate(shiftDate(view, referenceDate, -1))} className="rounded-md border border-linha px-2 py-1 text-sm text-texto hover:bg-superficie-2">
             ← Anterior
           </button>
-          <button type="button" onClick={() => setReferenceDate(toISO(new Date()))} className="rounded-md border border-gray-200 px-2 py-1 text-sm text-gray-700 hover:bg-gray-50">
+          <button type="button" onClick={() => setReferenceDate(toISO(new Date()))} className="rounded-md border border-linha px-2 py-1 text-sm text-texto hover:bg-superficie-2">
             Hoje
           </button>
-          <button type="button" onClick={() => setReferenceDate(shiftDate(view, referenceDate, 1))} className="rounded-md border border-gray-200 px-2 py-1 text-sm text-gray-700 hover:bg-gray-50">
+          <button type="button" onClick={() => setReferenceDate(shiftDate(view, referenceDate, 1))} className="rounded-md border border-linha px-2 py-1 text-sm text-texto hover:bg-superficie-2">
             Próximo →
           </button>
         </div>
@@ -104,7 +104,7 @@ export function CalendarClient({
           {VIEW_LABELS.map(({ mode, label }) => (
             <button
               key={mode} type="button" aria-pressed={view === mode} onClick={() => setView(mode)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium ${view === mode ? 'bg-accent text-white' : 'border border-gray-200 text-gray-700 hover:bg-gray-50'}`}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium ${view === mode ? 'bg-destaque text-sobre-destaque' : 'border border-linha text-texto hover:bg-superficie-2'}`}
             >
               {label}
             </button>

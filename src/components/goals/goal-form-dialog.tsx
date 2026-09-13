@@ -113,12 +113,12 @@ export function GoalFormDialog({
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
-            <label htmlFor="goal-metric" className="block text-xs text-gray-500">Métrica</label>
+            <label htmlFor="goal-metric" className="block text-xs text-texto-suave">Métrica</label>
             <select
               id="goal-metric"
               value={metric}
               onChange={(e) => setMetric(e.target.value as GoalMetric)}
-              className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+              className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
             >
               {METRIC_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -127,12 +127,12 @@ export function GoalFormDialog({
           </div>
 
           <div>
-            <label htmlFor="goal-scope" className="block text-xs text-gray-500">Escopo</label>
+            <label htmlFor="goal-scope" className="block text-xs text-texto-suave">Escopo</label>
             <select
               id="goal-scope"
               value={scopeType}
               onChange={(e) => setScopeType(e.target.value as GoalScope)}
-              className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+              className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
             >
               {SCOPE_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -142,12 +142,12 @@ export function GoalFormDialog({
 
           {scopeType === 'team' && (
             <div>
-              <label htmlFor="goal-team" className="block text-xs text-gray-500">Equipe</label>
+              <label htmlFor="goal-team" className="block text-xs text-texto-suave">Equipe</label>
               <select
                 id="goal-team"
                 value={teamId}
                 onChange={(e) => setTeamId(e.target.value)}
-                className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+                className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
               >
                 <option value="">Selecione…</option>
                 {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -157,12 +157,12 @@ export function GoalFormDialog({
 
           {scopeType === 'user' && (
             <div>
-              <label htmlFor="goal-user" className="block text-xs text-gray-500">Pessoa</label>
+              <label htmlFor="goal-user" className="block text-xs text-texto-suave">Pessoa</label>
               <select
                 id="goal-user"
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
-                className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+                className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
               >
                 <option value="">Selecione…</option>
                 {orgMembers.map((m) => (
@@ -173,7 +173,7 @@ export function GoalFormDialog({
           )}
 
           <div>
-            <label htmlFor="goal-target" className="block text-xs text-gray-500">Valor da meta</label>
+            <label htmlFor="goal-target" className="block text-xs text-texto-suave">Valor da meta</label>
             <input
               id="goal-target"
               type="number"
@@ -181,40 +181,40 @@ export function GoalFormDialog({
               step="any"
               value={targetValue}
               onChange={(e) => setTargetValue(e.target.value)}
-              className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+              className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
             />
           </div>
 
           <div className="flex gap-3">
             <div className="flex-1">
-              <label htmlFor="goal-start" className="block text-xs text-gray-500">Início do período</label>
+              <label htmlFor="goal-start" className="block text-xs text-texto-suave">Início do período</label>
               <input
                 id="goal-start"
                 type="date"
                 value={periodStart}
                 onChange={(e) => setPeriodStart(e.target.value)}
-                className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+                className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
               />
             </div>
             <div className="flex-1">
-              <label htmlFor="goal-end" className="block text-xs text-gray-500">Fim do período</label>
+              <label htmlFor="goal-end" className="block text-xs text-texto-suave">Fim do período</label>
               <input
                 id="goal-end"
                 type="date"
                 value={periodEnd}
                 onChange={(e) => setPeriodEnd(e.target.value)}
-                className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+                className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
               />
             </div>
           </div>
 
-          {error && <p className="text-xs text-danger-600">{error}</p>}
+          {error && <p className="text-xs text-alerta">{error}</p>}
 
           <DialogFooter>
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+              className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50"
             >
               {submitting ? 'Salvando…' : mode === 'edit' ? 'Salvar meta' : 'Criar meta'}
             </button>

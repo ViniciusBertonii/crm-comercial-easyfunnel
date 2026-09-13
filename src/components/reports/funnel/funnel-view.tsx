@@ -24,19 +24,19 @@ export function FunnelView({ result }: { result: FunnelResult }) {
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
-        <button type="button" onClick={handleExportCsv} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+        <button type="button" onClick={handleExportCsv} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
           Exportar CSV
         </button>
       </div>
-      <div className="rounded-lg border border-gray-200 p-4">
-        <h2 className="mb-3 text-sm font-medium text-gray-700">Funil de conversão</h2>
+      <div className="rounded-lg border border-linha p-4">
+        <h2 className="mb-3 text-sm font-medium text-texto">Funil de conversão</h2>
         <FunnelChart steps={result.steps} ariaLabel="Funil de conversão" />
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-gray-200">
+      <div className="overflow-x-auto rounded-lg border border-linha">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-500">
+            <tr className="border-b border-linha text-left text-texto-suave">
               <th className="px-4 py-2 font-medium">Etapa</th>
               <th className="px-4 py-2 text-right font-medium">Quantidade</th>
               <th className="px-4 py-2 text-right font-medium">% do topo</th>
@@ -47,16 +47,16 @@ export function FunnelView({ result }: { result: FunnelResult }) {
             {result.steps.map((step, index) => (
               <tr
                 key={`${step.label}-${index}`}
-                className="border-b border-gray-100 last:border-0"
+                className="border-b border-linha last:border-0"
               >
-                <td className="px-4 py-2 text-gray-900">{step.label}</td>
-                <td className="px-4 py-2 text-right tabular-nums text-gray-900">
+                <td className="px-4 py-2 text-texto-forte">{step.label}</td>
+                <td className="px-4 py-2 text-right tabular-nums text-texto-forte">
                   {integerFormatter.format(step.count)}
                 </td>
-                <td className="px-4 py-2 text-right tabular-nums text-gray-600">
+                <td className="px-4 py-2 text-right tabular-nums text-texto-suave">
                   {pct(step.pctOfTop)}
                 </td>
-                <td className="px-4 py-2 text-right tabular-nums text-gray-600">
+                <td className="px-4 py-2 text-right tabular-nums text-texto-suave">
                   {step.dropoffPct === null ? '—' : pct(step.dropoffPct)}
                 </td>
               </tr>

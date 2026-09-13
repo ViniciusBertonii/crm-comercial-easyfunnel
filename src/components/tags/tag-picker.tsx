@@ -41,7 +41,7 @@ export function TagPicker({
       {attached.map((tag) => (
         <span
           key={tag.id}
-          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-white"
+          className="inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-xs font-medium text-sobre-etiqueta"
           style={{ backgroundColor: tag.color }}
         >
           {tag.name}
@@ -52,7 +52,7 @@ export function TagPicker({
       ))}
 
       <Popover>
-        <PopoverTrigger aria-label="Adicionar tag" className="rounded-full border border-dashed border-gray-300 px-2 py-0.5 text-xs text-gray-500 hover:bg-gray-50">
+        <PopoverTrigger aria-label="Adicionar tag" className="rounded-sm border border-dashed border-linha-forte px-2 py-0.5 text-xs text-texto-suave hover:bg-superficie-2">
           + Tag
         </PopoverTrigger>
         <PopoverContent align="start" className="w-56">
@@ -60,18 +60,18 @@ export function TagPicker({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar ou criar tag..."
-            className="mb-2 w-full rounded-md border border-gray-200 px-2 py-1 text-sm"
+            className="mb-2 w-full rounded-md border border-linha px-2 py-1 text-sm"
           />
-          {createError && <p className="mb-2 text-xs text-danger-600">{createError}</p>}
+          {createError && <p className="mb-2 text-xs text-alerta">{createError}</p>}
           <ul role="listbox" className="max-h-48 space-y-1 overflow-y-auto">
             {matches.map((tag) => (
               <li key={tag.id}>
                 <button
                   type="button" role="option" aria-selected="false"
                   onClick={() => onAttach(tag.id)}
-                  className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-gray-50"
+                  className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-superficie-2"
                 >
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tag.color }} />
+                  <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: tag.color }} />
                   {tag.name}
                 </button>
               </li>
@@ -81,7 +81,7 @@ export function TagPicker({
                 <button
                   type="button" role="option" aria-selected="false"
                   onClick={handleCreate}
-                  className="w-full rounded px-2 py-1 text-left text-sm text-accent hover:bg-gray-50"
+                  className="w-full rounded px-2 py-1 text-left text-sm text-destaque hover:bg-superficie-2"
                 >
                   Criar tag &quot;{query.trim()}&quot;
                 </button>

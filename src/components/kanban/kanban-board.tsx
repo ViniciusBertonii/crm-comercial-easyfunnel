@@ -72,11 +72,11 @@ export function KanbanBoard({
             aria-label={`Coluna ${stage.name}`}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => handleDrop(e, stage)}
-            className="w-72 flex-shrink-0 rounded-lg border border-gray-200 bg-gray-50"
+            className="w-72 flex-shrink-0 rounded-lg border border-linha bg-superficie-2"
           >
-            <div className="border-b border-gray-200 p-3">
-              <h3 className="text-sm font-semibold text-gray-900">{stage.name}</h3>
-              <p className="text-xs text-gray-500">{stageDeals.length} negócios · {formatCurrency(total)}</p>
+            <div className="border-b border-linha p-3">
+              <h3 className="text-sm font-semibold text-texto-forte">{stage.name}</h3>
+              <p className="text-xs text-texto-suave">{stageDeals.length} negócios · {formatCurrency(total)}</p>
             </div>
             <div className="space-y-2 p-2">
               {stageDeals.map((deal) => {
@@ -86,21 +86,21 @@ export function KanbanBoard({
                     key={deal.id}
                     draggable
                     onDragStart={(e) => e.dataTransfer.setData('text/plain', deal.id)}
-                    className="cursor-grab space-y-1 rounded-md border border-gray-200 bg-white p-3 text-sm shadow-sm active:cursor-grabbing"
+                    className="cursor-grab space-y-1 rounded-md border border-linha bg-superficie p-3 text-sm shadow-sm active:cursor-grabbing"
                   >
                     <div className="flex items-start justify-between gap-1">
-                      <span className="font-medium text-gray-900">{deal.title}</span>
-                      {overdue && <AlertTriangle aria-label="Atrasado" className="h-4 w-4 flex-shrink-0 text-danger-600" />}
+                      <span className="font-medium text-texto-forte">{deal.title}</span>
+                      {overdue && <AlertTriangle aria-label="Atrasado" className="h-4 w-4 flex-shrink-0 text-alerta" />}
                     </div>
                     {(deal.contact_name || deal.company_name) && (
-                      <p className="text-xs text-gray-500">{deal.contact_name ?? deal.company_name}</p>
+                      <p className="text-xs text-texto-suave">{deal.contact_name ?? deal.company_name}</p>
                     )}
-                    {deal.value !== null && <p className="text-xs text-gray-700">{formatCurrency(deal.value)}</p>}
-                    {deal.owner_name && <p className="text-xs text-gray-400">{deal.owner_name}</p>}
+                    {deal.value !== null && <p className="text-xs text-texto">{formatCurrency(deal.value)}</p>}
+                    {deal.owner_name && <p className="text-xs text-texto-suave">{deal.owner_name}</p>}
                     {deal.tags.length > 0 && (
                       <div className="flex flex-wrap gap-1">
                         {deal.tags.map((tag) => (
-                          <span key={tag.id} className="rounded-full px-1.5 py-0.5 text-[10px] font-medium text-white" style={{ backgroundColor: tag.color }}>
+                          <span key={tag.id} className="rounded-sm px-1.5 py-0.5 text-[10px] font-medium text-sobre-etiqueta" style={{ backgroundColor: tag.color }}>
                             {tag.name}
                           </span>
                         ))}
@@ -110,7 +110,7 @@ export function KanbanBoard({
                 )
               })}
               {stageDeals.length === 0 && (
-                <p className="p-3 text-center text-xs text-gray-400">Nenhum negócio nesta etapa.</p>
+                <p className="p-3 text-center text-xs text-texto-suave">Nenhum negócio nesta etapa.</p>
               )}
             </div>
           </div>
@@ -126,7 +126,7 @@ export function KanbanBoard({
             aria-label="Motivo da perda"
             value={selectedReasonId}
             onChange={(e) => setSelectedReasonId(e.target.value)}
-            className="w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm"
+            className="w-full rounded-md border border-linha px-3 py-1.5 text-sm"
           >
             <option value="">Selecione...</option>
             {lossReasons.map((reason) => <option key={reason.id} value={reason.id}>{reason.label}</option>)}
@@ -136,7 +136,7 @@ export function KanbanBoard({
               type="button"
               disabled={!selectedReasonId}
               onClick={confirmLossMove}
-              className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+              className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50"
             >
               Confirmar perda
             </button>

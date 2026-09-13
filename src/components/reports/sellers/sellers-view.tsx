@@ -90,14 +90,14 @@ export function SellersView({ result }: { result: SellersResultWithGoals }) {
   return (
     <div className="space-y-3">
       <div className="flex justify-end">
-        <button type="button" onClick={handleExportCsv} className="rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+        <button type="button" onClick={handleExportCsv} className="rounded-md border border-linha px-3 py-1.5 text-sm text-texto hover:bg-superficie-2">
           Exportar CSV
         </button>
       </div>
-      <div className="overflow-x-auto rounded-lg border border-gray-200">
+      <div className="overflow-x-auto rounded-lg border border-linha">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-500">
+            <tr className="border-b border-linha text-left text-texto-suave">
               {COLUMNS.map((col) => {
                 const isActive = sortKey === col.key
                 return (
@@ -110,9 +110,9 @@ export function SellersView({ result }: { result: SellersResultWithGoals }) {
                       type="button"
                       onClick={() => handleSort(col.key)}
                       className={cn(
-                        'inline-flex items-center gap-1 hover:text-gray-700',
+                        'inline-flex items-center gap-1 hover:text-texto',
                         col.align === 'right' && 'flex-row-reverse',
-                        isActive && 'text-gray-900',
+                        isActive && 'text-texto-forte',
                       )}
                     >
                       {col.label}
@@ -129,14 +129,14 @@ export function SellersView({ result }: { result: SellersResultWithGoals }) {
             {rows.map((row) => (
               <tr
                 key={row.ownerId ?? 'sem-responsavel'}
-                className="border-b border-gray-100 last:border-0"
+                className="border-b border-linha last:border-0"
               >
                 {COLUMNS.map((col) => (
                   <td
                     key={col.key}
                     className={cn(
                       'px-4 py-2',
-                      col.key === 'ownerName' ? 'text-gray-900' : 'tabular-nums text-gray-600',
+                      col.key === 'ownerName' ? 'text-texto-forte' : 'tabular-nums text-texto-suave',
                       col.align === 'right' && 'text-right',
                     )}
                   >

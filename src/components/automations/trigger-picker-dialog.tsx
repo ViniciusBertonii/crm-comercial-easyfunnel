@@ -42,37 +42,37 @@ export function TriggerPickerDialog({
         <DialogHeader><DialogTitle>Nova automação</DialogTitle></DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
-            <label htmlFor="ap-name" className="block text-xs text-gray-500">Nome</label>
+            <label htmlFor="ap-name" className="block text-xs text-texto-suave">Nome</label>
             <input
               id="ap-name" value={name} onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+              className="w-full rounded-md border border-linha px-2 py-1.5 text-sm"
             />
           </div>
           <div>
-            <label htmlFor="ap-trigger" className="block text-xs text-gray-500">Gatilho</label>
+            <label htmlFor="ap-trigger" className="block text-xs text-texto-suave">Gatilho</label>
             <select
               id="ap-trigger" value={triggerType}
               onChange={(e) => setTriggerType(e.target.value as AutomationTriggerType)}
-              className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+              className="w-full rounded-md border border-linha px-2 py-1.5 text-sm"
             >
               {TRIGGER_ORDER.map((t) => <option key={t} value={t}>{AUTOMATION_TRIGGER_LABELS[t]}</option>)}
             </select>
           </div>
           {triggerType === 'deal_idle' && (
             <div>
-              <label htmlFor="ap-idle-days" className="block text-xs text-gray-500">Dias parado</label>
+              <label htmlFor="ap-idle-days" className="block text-xs text-texto-suave">Dias parado</label>
               <input
                 id="ap-idle-days" type="number" min={1} value={idleDays}
                 onChange={(e) => setIdleDays(Number(e.target.value))}
-                className="w-full rounded-md border border-gray-200 px-2 py-1.5 text-sm"
+                className="w-full rounded-md border border-linha px-2 py-1.5 text-sm"
               />
             </div>
           )}
-          {error && <p className="text-xs text-danger-600">{error}</p>}
+          {error && <p className="text-xs text-alerta">{error}</p>}
           <DialogFooter>
             <button
               type="submit" disabled={submitting}
-              className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+              className="rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90 disabled:opacity-50"
             >
               {submitting ? 'Criando…' : 'Criar'}
             </button>

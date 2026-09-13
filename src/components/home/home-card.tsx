@@ -10,11 +10,11 @@ export function HomeCard({
   children: ReactNode
 }) {
   return (
-    <section className="rounded-lg border border-gray-100 bg-white p-4">
+    <section className="rounded-lg border border-linha bg-superficie p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-gray-900">{title}</h2>
+        <h2 className="text-sm font-semibold text-texto-forte">{title}</h2>
         {viewAllHref && (
-          <Link href={viewAllHref} className="text-xs font-medium text-accent hover:text-accent-hover">
+          <Link href={viewAllHref} className="text-xs font-medium text-destaque hover:text-destaque/80">
             {viewAllLabel}
           </Link>
         )}

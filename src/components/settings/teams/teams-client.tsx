@@ -62,52 +62,52 @@ export function TeamsClient({
       <section>
         <div className="mb-3 flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-lg font-semibold text-gray-900">Equipes</h1>
-            <p className="text-sm text-gray-500">
+            <h1 className="text-lg font-semibold text-texto-forte">Equipes</h1>
+            <p className="text-sm text-texto-suave">
               Agrupe vendedores em equipes para filtrar relatórios e organizar a operação.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setDialog({ mode: 'create' })}
-            className="shrink-0 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover"
+            className="shrink-0 rounded-md bg-destaque px-3 py-1.5 text-sm font-medium text-sobre-destaque hover:bg-destaque/90"
           >
             Nova equipe
           </button>
         </div>
 
-        {actionError && <p className="mb-3 text-xs text-danger-600">{actionError}</p>}
+        {actionError && <p className="mb-3 text-xs text-alerta">{actionError}</p>}
 
         <div className="space-y-3">
           {teams.map((team) => {
             const count = team.members.length
             const expanded = expandedTeamId === team.id
             return (
-              <div key={team.id} className="rounded-lg border border-gray-200 p-4">
+              <div key={team.id} className="rounded-lg border border-linha p-4">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <h2 className="text-sm font-semibold text-gray-900">{team.name}</h2>
-                    <p className="text-xs text-gray-500">{count === 1 ? '1 membro' : `${count} membros`}</p>
+                    <h2 className="text-sm font-semibold text-texto-forte">{team.name}</h2>
+                    <p className="text-xs text-texto-suave">{count === 1 ? '1 membro' : `${count} membros`}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-3 text-xs">
                     <button
                       type="button"
                       onClick={() => setExpandedTeamId(expanded ? null : team.id)}
-                      className="font-medium text-accent hover:text-accent-hover"
+                      className="font-medium text-destaque hover:text-destaque/80"
                     >
                       {expanded ? 'Ocultar membros' : 'Gerenciar membros'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setDialog({ mode: 'rename', team })}
-                      className="text-gray-400 hover:text-gray-600"
+                      className="text-texto-suave hover:text-texto-suave"
                     >
                       Renomear
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDelete(team)}
-                      className="text-gray-400 hover:text-danger-600"
+                      className="text-texto-suave hover:text-alerta"
                     >
                       Excluir
                     </button>
@@ -127,7 +127,7 @@ export function TeamsClient({
           })}
 
           {teams.length === 0 && (
-            <p className="rounded-lg border border-dashed border-gray-200 p-4 text-sm text-gray-400">
+            <p className="rounded-lg border border-dashed border-linha p-4 text-sm text-texto-suave">
               Nenhuma equipe cadastrada ainda.
             </p>
           )}
