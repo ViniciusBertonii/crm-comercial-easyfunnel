@@ -16,7 +16,7 @@
 - **RLS é o único isolamento multi-tenant.** Nenhuma checagem de organização em código de aplicação. Teste de isolamento sempre com **dois usuários reais em duas organizações reais**, contra o Supabase de verdade — nunca mockando o cliente Supabase.
 - **Server Actions retornam `ActionResult<T>`** (`{ ok: true, data }` ou `{ ok: false, message }`) e **nunca** `throw`. Quem chama verifica `result.ok`; nunca `try/catch` em volta da chamada.
 - **`'use server'` não divide arquivo com outras exportações.** Funções puras em `nome.ts`; Server Actions em `nome.actions.ts` com `'use server'` no topo do arquivo.
-- **Cores só por token semântico.** Proibida qualquer classe de cor fixa do Tailwind (`bg-gray-50`, `text-emerald-600`…) e qualquer hex literal — o teste `tests/no-legacy-colors.test.ts` falha. Tokens disponíveis: `fundo`, `navegacao`, `superficie`, `superficie-2`, `foco`, `linha`, `linha-forte`, `texto-forte`, `texto`, `texto-suave`, `texto-apagado`, `destaque`, `sobre-destaque`, `sobre-etiqueta`, `ok`, `aviso`, `alerta`, `grafico-1..5`.
+- **Cores só por token semântico.** Proibida qualquer classe de cor fixa do Tailwind (`bg-gray-50`, `text-emerald-600`…) e qualquer hex literal — o teste `tests/unit/no-legacy-colors.test.ts` falha. Tokens disponíveis: `fundo`, `navegacao`, `superficie`, `superficie-2`, `foco`, `linha`, `linha-forte`, `texto-forte`, `texto`, `texto-suave`, `texto-apagado`, `destaque`, `sobre-destaque`, `sobre-etiqueta`, `ok`, `aviso`, `alerta`, `grafico-1..5`.
 - **Nunca texto sobre `ok`.** `text-ok` é proibido pelo guard (contraste insuficiente no tema escuro).
 - **Regras visuais (A.2), sem exceção:** proibido gradiente, glow, sombra decorativa e pílula. Sombra **apenas** no cartão levantado durante o arrasto e em superfícies sobrepostas (painel lateral, menus, diálogos). Raio de canto de 0 a 4px. Estrutura por linhas de 1px. **Todo número em JetBrains Mono** (`font-mono`) com `tabular-nums`. Rótulos de seção em mono, caixa-alta, `tracking-[0.12em]`, `texto-apagado`. Ícones lucide com `strokeWidth={1.7}`, nunca preenchidos nem coloridos.
 - **Nome do cliente:** sempre `13.5px`, peso 700, `texto-forte`, quebrando em até **duas** linhas antes de reticências. Requisito literal do usuário — não "melhore" isso.
@@ -643,7 +643,7 @@ describe('loadPipelineBoardWithClient', () => {
     await admin.from('tasks').insert([
       { organization_id: org.id, title: 'Ligar amanhã', deal_id: deal!.id, due_date: '2030-01-02', status: 'pending' },
       { organization_id: org.id, title: 'Ligar hoje', deal_id: deal!.id, due_date: '2030-01-01', status: 'pending' },
-      { organization_id: org.id, title: 'Já feita', deal_id: deal!.id, due_date: '2029-01-01', status: 'done' },
+      { organization_id: org.id, title: 'Já feita', deal_id: deal!.id, due_date: '2029-01-01', status: 'completed' },
     ])
     await admin.from('conversations').insert({
       organization_id: org.id, contact_id: contact!.id, channel: 'email', unread_count: 3,
@@ -762,10 +762,7 @@ export async function loadPipelineBoardWithClient(
 
   const { data: dealsRaw, error: dealsError } = await supabase
     .from('deals')
-    .select(
-      'id, title, stage_id, value, probability, expected_close_date, closed_at, owner_id, stage_entered_at, contact_id, ' +
-      'contacts(name), companies(name), profiles(full_name, email), deal_tags(tags(id, name, color))',
-    )
+    .select('id, title, stage_id, value, probability, expected_close_date, closed_at, owner_id, stage_entered_at, contact_id, contacts(name), companies(name), profiles(full_name, email), deal_tags(tags(id, name, color))')
     .eq('organization_id', organizationId)
     .eq('pipeline_id', pipelineId)
   if (dealsError) throw dealsError
@@ -1206,7 +1203,7 @@ Expected: PASS.
 - [ ] **Step 9: Verifique e faça o commit**
 
 ```bash
-npx tsc --noEmit && npm run lint && npx vitest run tests/no-legacy-colors.test.ts
+npx tsc --noEmit && npm run lint && npx vitest run tests/unit/no-legacy-colors.test.ts
 git add src/lib/format.ts src/components/pipeline/board-header.tsx tests/format.test.ts tests/pipeline-board-header.test.tsx
 git commit -m "feat(pipeline): faixa de indicadores do cabecalho Funil reto"
 ```
@@ -1492,7 +1489,7 @@ Expected: PASS.
 - [ ] **Step 7: Verifique e faça o commit**
 
 ```bash
-npx tsc --noEmit && npm run lint && npx vitest run tests/no-legacy-colors.test.ts
+npx tsc --noEmit && npm run lint && npx vitest run tests/unit/no-legacy-colors.test.ts
 git add src/components/pipeline/deal-card.tsx src/lib/format.ts tests/pipeline-deal-card.test.tsx tests/format.test.ts
 git commit -m "feat(pipeline): cartao K1 com cliente legivel, friso de estado e proximo passo"
 ```
@@ -1636,32 +1633,48 @@ type MoveResult = { ok: true; data: unknown } | { ok: false; message: string }
  * volta se a Server Action responder `ok: false`. Nunca `try/catch` em volta da
  * action — o contrato `ActionResult` é o caminho do erro.
  *
- * `serverDeals` é a verdade: quando o servidor manda dados novos (depois do
- * `router.refresh()`), eles substituem o estado otimista. A sincronização é
- * feita durante a renderização, não num efeito, para não gerar renderização
- * em cascata nem esbarrar em `react-hooks/set-state-in-effect`.
+ * `serverDeals` é a verdade: a lista exibida é sempre DERIVADA dela, nunca uma
+ * segunda cópia guardada em estado. O que fica em estado é só a intenção de
+ * movimento ainda não confirmada.
  */
 export function useOptimisticDeals(
   serverDeals: BoardDeal[],
   onMoveDeal: (dealId: string, stageId: string, lossReasonId?: string) => Promise<MoveResult>,
 ) {
-  const [deals, setDeals] = useState(serverDeals)
-  const [lastServerDeals, setLastServerDeals] = useState(serverDeals)
+  // O movimento otimista é guardado como uma INTENÇÃO ({de onde saiu, para onde vai}), não como
+  // uma cópia da lista. Derivar `deals` de `serverDeals` a cada renderização, em vez de manter
+  // uma segunda lista em estado, evita os dois problemas do caminho óbvio:
+  //   1. comparar `serverDeals` por referência para detectar "dado novo do servidor" entra em
+  //      laço infinito assim que o componente pai recria o array (um `.map()` antes de passar a
+  //      prop já basta) — o React aborta com "Too many re-renders";
+  //   2. sincronizar por efeito esbarraria em `react-hooks/set-state-in-effect`, que é erro
+  //      neste projeto.
+  const [pending, setPending] = useState<Record<string, { from: string; to: string }>>({})
   const [error, setError] = useState('')
 
-  if (serverDeals !== lastServerDeals) {
-    setLastServerDeals(serverDeals)
-    setDeals(serverDeals)
-  }
+  // A intenção só vale enquanto o servidor ainda mostra a etapa de origem. Quando ele confirma
+  // (passa a mandar `to`), ou quando outra pessoa move o negócio para um terceiro lugar, o
+  // servidor ganha e a intenção é ignorada sozinha — sem precisar limpar estado.
+  const deals = serverDeals.map((deal) => {
+    const intent = pending[deal.id]
+    return intent && deal.stageId === intent.from ? { ...deal, stageId: intent.to } : deal
+  })
 
   async function move(dealId: string, stageId: string, lossReasonId?: string) {
-    const previous = deals
-    setDeals(applyOptimisticMove(previous, dealId, stageId))
+    const from = serverDeals.find((d) => d.id === dealId)?.stageId
+    if (from === undefined || from === stageId) return
+
+    setPending((prev) => ({ ...prev, [dealId]: { from, to: stageId } }))
     setError('')
 
     const result = await onMoveDeal(dealId, stageId, lossReasonId)
     if (!result.ok) {
-      setDeals(previous)
+      // Reversão: a intenção some e o cartão volta para onde o servidor sempre disse que ele está.
+      setPending((prev) => {
+        const next = { ...prev }
+        delete next[dealId]
+        return next
+      })
       setError(result.message)
     }
   }
@@ -1766,18 +1779,10 @@ describe('Board', () => {
     expect(screen.queryByText('Motivo da perda')).not.toBeInTheDocument()
   })
 
-  it('mostra a mensagem quando a action recusa o movimento', async () => {
-    const onMoveDeal = vi.fn().mockResolvedValue({ ok: false, message: 'Não foi possível mover.' })
-    const { container } = renderBoard({ onMoveDeal })
-    // O gesto de arrastar é exercido no e2e (Task 11); aqui provamos que a
-    // mensagem da action aparece, usando o caminho de teclado do dnd-kit.
-    expect(container).toBeTruthy()
-    expect(onMoveDeal).not.toHaveBeenCalled()
-  })
 })
 ```
 
-**Nota para quem implementa:** o último caso é deliberadamente fraco — simular o gesto de arrastar em jsdom não é confiável (`getBoundingClientRect` devolve zeros e a detecção de colisão do `dnd-kit` não funciona). O arrasto de verdade, incluindo a reversão, é exercido no Playwright na Task 11. **Não invente** um teste de arrasto em jsdom que "passa" sem exercitar nada.
+**Nota para quem implementa:** estes testes cobrem estrutura e layout, **não** o gesto. Simular arrasto em jsdom não é confiável — `getBoundingClientRect` devolve zeros e a detecção de colisão do `dnd-kit` não funciona. A reversão e a mensagem de erro já são exercidas no teste do hook (`tests/pipeline-optimistic-deals.test.tsx`), e o arrasto de verdade, no Playwright da Task 7. **Não invente** um teste de arrasto em jsdom que "passa" sem exercitar nada, e não acrescente um caso cuja única asserção é `expect(container).toBeTruthy()`.
 
 - [ ] **Step 9: Rode e confirme que falha**
 
@@ -2153,7 +2158,7 @@ Expected: PASS.
 - [ ] **Step 13: Verifique e faça o commit**
 
 ```bash
-npx tsc --noEmit && npm run lint && npx vitest run tests/no-legacy-colors.test.ts
+npx tsc --noEmit && npm run lint && npx vitest run tests/unit/no-legacy-colors.test.ts
 git add package.json package-lock.json src/components/pipeline src/lib/pipeline/board.ts tests/pipeline-board-render.test.tsx tests/pipeline-optimistic-deals.test.tsx tests/pipeline-board-lib.test.ts
 git commit -m "feat(pipeline): quadro com dnd-kit, espaco de destino e movimento reversivel"
 ```
@@ -3058,7 +3063,7 @@ e passe `dealDetail` ao `PipelineBoardClient`. No cliente, renderize o painel qu
 
 ```bash
 npx vitest run tests/pipeline-deal-drawer.test.tsx tests/pipeline-stage-ruler.test.tsx
-npx tsc --noEmit && npm run lint && npx vitest run tests/no-legacy-colors.test.ts
+npx tsc --noEmit && npm run lint && npx vitest run tests/unit/no-legacy-colors.test.ts
 ```
 
 - [ ] **Step 10: Commit**
@@ -3318,7 +3323,7 @@ Em `deal-drawer.tsx`, troque o `<div data-coluna="conversa" />` por `<DealDrawer
 
 ```bash
 npx vitest run tests/pipeline-deal-drawer-conversation.test.tsx tests/pipeline-deal-drawer.test.tsx tests/integration/deal-conversations.test.ts
-npx tsc --noEmit && npm run lint && npx vitest run tests/no-legacy-colors.test.ts
+npx tsc --noEmit && npm run lint && npx vitest run tests/unit/no-legacy-colors.test.ts
 ```
 
 - [ ] **Step 7: Commit**

@@ -47,7 +47,7 @@ async function main() {
   const publicRoutes = ['/login', '/signup', '/recuperar-senha', '/definir-senha', '/invite/token-invalido']
   const appRoutes = [
     '/', '/leads', `/leads/${lead}`, '/contacts', `/contacts/${contact}`, '/companies', `/companies/${company}`,
-    '/deals', `/deals/${deal}`, '/pipeline', '/tasks', '/calendar', '/conversations', `/conversations/${conversation}`,
+    '/deals', `/deals/${deal}`, '/pipeline', `/pipeline?negocio=${deal}`, '/tasks', '/calendar', '/conversations', `/conversations/${conversation}`,
     '/reports', '/reports/funnel', '/reports/pipeline', '/reports/forecast', '/reports/sellers', '/reports/sources',
     '/reports/losses', '/goals', '/automations', '/automations/new', `/automations/${automation}`, '/products',
     '/notifications', '/settings', '/settings/pipelines', '/settings/teams', '/settings/permissions', '/onboarding',

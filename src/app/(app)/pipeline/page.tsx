@@ -1,6 +1,9 @@
 import { createClient } from '@/lib/supabase/server'
 import { listFavoriteEntityIdsWithClient } from '@/server/favorites'
-import { PipelineKanbanClient } from './pipeline-kanban-client'
+import { loadPipelineBoardWithClient } from '@/server/pipeline-board'
+import { loadDealDetailWithClient } from '@/server/deal-detail'
+import { loadDealConversationsWithClient } from '@/server/deal-conversations'
+import { PipelineBoardClient } from './pipeline-board-client'
 
 export default async function PipelinePage({
   searchParams,
@@ -21,57 +24,44 @@ export default async function PipelinePage({
   if (pipelinesError) throw pipelinesError
 
   if (!pipelines || pipelines.length === 0) {
-    return (
-      <PipelineKanbanClient
-        organizationId={organizationId} currentUserId={user!.id} pipelines={[]} selectedPipelineId={null}
-        favoritePipelineId={null} stages={[]} deals={[]} lossReasons={[]}
-      />
-    )
+    return <p className="text-sm text-texto-suave">Nenhum pipeline configurado ainda.</p>
   }
 
   const favoritePipelineId = favoritePipelineIds.find((id) => pipelines.some((p) => p.id === id)) ?? null
   const selectedPipelineId = params.pipeline && pipelines.some((p) => p.id === params.pipeline)
-    ? params.pipeline!
+    ? params.pipeline
     : (favoritePipelineId ?? pipelines[0].id)
 
-  const { data: stages, error: stagesError } = await supabase
-    .from('pipeline_stages').select('*').eq('pipeline_id', selectedPipelineId).order('position')
-  if (stagesError) throw stagesError
-
-  const { data: dealsRaw, error: dealsError } = await supabase
-    .from('deals')
-    .select('*, contacts(name), companies(name), profiles(full_name, email), deal_tags(tags(id, name, color))')
-    .eq('pipeline_id', selectedPipelineId)
-  if (dealsError) throw dealsError
-
-  const deals = (dealsRaw ?? []).map((deal) => {
-    const owner = deal.profiles as { full_name: string | null; email: string } | null
-    return {
-      id: deal.id,
-      title: deal.title,
-      stage_id: deal.stage_id,
-      value: deal.value,
-      contact_name: (deal.contacts as { name: string } | null)?.name ?? null,
-      company_name: (deal.companies as { name: string } | null)?.name ?? null,
-      owner_name: owner ? owner.full_name ?? owner.email : null,
-      expected_close_date: deal.expected_close_date,
-      tags: (deal.deal_tags ?? []).map((dt: { tags: { id: string; name: string; color: string } }) => dt.tags),
-    }
-  })
+  const board = await loadPipelineBoardWithClient(supabase, { organizationId, pipelineId: selectedPipelineId })
 
   const { data: lossReasons } = await supabase
     .from('loss_reasons').select('id, label').eq('organization_id', organizationId).order('label')
 
+  // `?negocio=` com um id que a RLS não deixa ver (ou que não existe) devolve `null` aqui —
+  // o painel simplesmente não abre, sem mensagem de erro: não é um estado de falha, é o
+  // comportamento correto de isolamento multi-tenant.
+  const dealDetail = params.negocio
+    ? await loadDealDetailWithClient(supabase, params.negocio)
+    : null
+
+  // Carrega ao lado do detalhe, não dentro dele: `loadDealDetailWithClient` é reusado pela
+  // página cheia do negócio (que não precisa de conversas), então a coluna da conversa busca
+  // separadamente, só quando o painel lateral está de fato aberto.
+  const dealConversations = dealDetail
+    ? await loadDealConversationsWithClient(supabase, dealDetail.deal.contact?.id ?? null)
+    : []
+
   return (
-    <PipelineKanbanClient
+    <PipelineBoardClient
       organizationId={organizationId}
       currentUserId={user!.id}
       pipelines={pipelines}
       selectedPipelineId={selectedPipelineId}
       favoritePipelineId={favoritePipelineId}
-      stages={stages ?? []}
-      deals={deals}
+      board={board}
       lossReasons={lossReasons ?? []}
+      dealDetail={dealDetail}
+      dealConversations={dealConversations}
     />
   )
 }
