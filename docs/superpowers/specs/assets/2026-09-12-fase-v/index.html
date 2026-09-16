@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EasyFunnel CRM — nova identidade visual</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --fundo: #09191a;
+    --navegacao: #071415;
+    --superficie: #0f2627;
+    --linha: #13292a;
+    --linha-forte: #1d3d3d;
+    --texto-forte: #f3f8f7;
+    --texto: #dfece9;
+    --texto-suave: #8fb0aa;
+    --texto-apagado: #4f7a75;
+    --destaque: #e9d9b0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--fundo);
+    color: var(--texto);
+    font-family: 'Manrope', system-ui, sans-serif;
+    padding: 0 0 80px;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+
+  header.topo {
+    border-bottom: 1px solid var(--linha-forte);
+    background: var(--navegacao);
+    padding: 40px 0 32px;
+    margin-bottom: 40px;
+  }
+  .rotulo {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--texto-apagado);
+  }
+  h1 {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--texto-forte);
+    margin: 10px 0 12px;
+  }
+  header.topo p { max-width: 70ch; margin: 0; font-size: 14px; line-height: 1.6; color: var(--texto-suave); }
+
+  nav.sumario { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+  nav.sumario a {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--texto-suave);
+    text-decoration: none;
+    border: 1px solid var(--linha-forte);
+    border-radius: 3px;
+    padding: 6px 10px;
+  }
+  nav.sumario a:hover { border-color: var(--destaque); color: var(--texto-forte); }
+
+  section { margin-bottom: 56px; scroll-margin-top: 20px; }
+  .cabeca { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--linha); padding-bottom: 10px; margin-bottom: 6px; }
+  h2 { font-size: 17px; font-weight: 700; color: var(--texto-forte); margin: 0; }
+  .nota { max-width: 78ch; font-size: 13px; line-height: 1.6; color: var(--texto-suave); margin: 10px 0 16px; }
+  .abrir { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--destaque); text-decoration: none; white-space: nowrap; }
+  .abrir:hover { text-decoration: underline; }
+
+  .quadro {
+    border: 1px solid var(--linha-forte);
+    border-radius: 4px;
+    background: var(--superficie);
+    overflow: hidden;
+  }
+  .quadro iframe { display: block; width: 100%; border: 0; background: var(--superficie); }
+
+  footer { border-top: 1px solid var(--linha); padding-top: 24px; font-size: 13px; line-height: 1.7; color: var(--texto-suave); }
+  footer strong { color: var(--texto-forte); font-weight: 600; }
+  code { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--texto); background: var(--superficie); border: 1px solid var(--linha-forte); border-radius: 3px; padding: 1px 5px; }
+</style>
+</head>
+<body>
+
+<header class="topo">
+  <div class="wrap">
+    <span class="rotulo">EasyFunnel CRM · Fase V</span>
+    <h1>A nova identidade visual</h1>
+    <p>
+      Estas são as telas aprovadas da reformulação visual do CRM. A paleta escura se chama
+      <strong>Petróleo</strong> e a clara, <strong>Gelo</strong>; as duas vêm das cores da marca
+      EasyFunnel, não de uma aproximação. O desenho evita de propósito o que deixa um produto com
+      cara de template: sem gradiente, sem brilho, sem sombra decorativa, cantos de no máximo 4px,
+      estrutura feita por linhas finas, e todo número em fonte monoespaçada para as colunas
+      alinharem.
+    </p>
+    <nav class="sumario">
+      <a href="#temas">1 · Os dois temas</a>
+      <a href="#navegacao">2 · Navegação</a>
+      <a href="#pipeline">3 · Pipeline</a>
+      <a href="#cartao">4 · Cartão e painel</a>
+      <a href="#home">5 · Home</a>
+      <a href="#conversas">6 · Conversas</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <section id="temas">
+    <div class="cabeca">
+      <h2>1 · Os dois temas: Petróleo e Gelo</h2>
+      <a class="abrir" href="temas-petroleo-gelo.html" target="_blank">abrir sozinho ↗</a>
+    </div>
+    <p class="nota">
+      O tema acompanha o usuário em qualquer dispositivo, e o contraste de cada cor foi medido, não
+      estimado — três tons do tema claro precisaram escurecer para o texto continuar legível.
+    </p>
+    <div class="quadro"><iframe src="temas-petroleo-gelo.html" height="900" title="Temas Petróleo e Gelo" loading="lazy"></iframe></div>
+  </section>
+
+  <section id="navegacao">
+    <div class="cabeca">
+      <h2>2 · Navegação agrupada</h2>
+      <a class="abrir" href="navegacao-n1.html" target="_blank">abrir sozinho ↗</a>
+    </div>
+    <p class="nota">
+      A barra lateral passa a agrupar as áreas em Vendas, Atendimento e Gestão, com contadores ao
+      vivo do que exige atenção — negócios abertos, conversas não lidas, tarefas do dia.
+    </p>
+    <div class="quadro"><iframe src="navegacao-n1.html" height="720" title="Navegação" loading="lazy"></iframe></div>
+  </section>
+
+  <section id="pipeline">
+    <div class="cabeca">
+      <h2>3 · Pipeline — o “Funil reto”</h2>
+      <a class="abrir" href="pipeline-funil-reto-k1.html" target="_blank">abrir sozinho ↗</a>
+    </div>
+    <p class="nota">
+      A largura de cada etapa é proporcional ao dinheiro parado nela, então o gargalo do funil se vê
+      sem ler número nenhum. No topo, quatro indicadores: total em aberto, previsão ponderada,
+      conversão dos últimos 90 dias e quanto está travado. Entre as etapas aparece a conversão de
+      cada passagem.
+    </p>
+    <div class="quadro"><iframe src="pipeline-funil-reto-k1.html" height="620" title="Pipeline Funil reto" loading="lazy"></iframe></div>
+  </section>
+
+  <section id="cartao">
+    <div class="cabeca">
+      <h2>4 · Cartão completo e painel do negócio</h2>
+      <a class="abrir" href="pipeline-cartao-e-painel.html" target="_blank">abrir sozinho ↗</a>
+    </div>
+    <p class="nota">
+      O cartão responde, nesta ordem: quem é o cliente, o que está sendo vendido, quanto vale, quem
+      cuida e o que fazer em seguida. Um friso colorido na lateral esquerda avisa quando o negócio
+      está parado. Clicar no cartão abre o painel da direita, onde dá para ver tudo do negócio e
+      conversar com o cliente sem sair do quadro.
+    </p>
+    <div class="quadro"><iframe src="pipeline-cartao-e-painel.html" height="1020" title="Cartão e painel" loading="lazy"></iframe></div>
+  </section>
+
+  <section id="home">
+    <div class="cabeca">
+      <h2>5 · Home — a Fila do dia</h2>
+      <a class="abrir" href="home-h1.html" target="_blank">abrir sozinho ↗</a>
+    </div>
+    <p class="nota">
+      A tela de entrada deixa de ser um painel de números e passa a ser uma fila de trabalho: o que
+      precisa da sua atenção hoje, em ordem, com o próximo passo de cada item.
+    </p>
+    <div class="quadro"><iframe src="home-h1.html" height="960" title="Home Fila do dia" loading="lazy"></iframe></div>
+  </section>
+
+  <section id="conversas">
+    <div class="cabeca">
+      <h2>6 · Conversas — a Fila de resposta</h2>
+      <a class="abrir" href="conversas-c1.html" target="_blank">abrir sozinho ↗</a>
+    </div>
+    <p class="nota">
+      A caixa de entrada organizada por quem está esperando resposta, com o painel do cliente à
+      direita que pode ser recolhido para o chat não ficar espremido no meio.
+    </p>
+    <div class="quadro"><iframe src="conversas-c1.html" height="960" title="Conversas Fila de resposta" loading="lazy"></iframe></div>
+  </section>
+
+  <footer>
+    <p>
+      <strong>O que já está pronto no código:</strong> a casca inteira nos dois temas (telas 1 e 2) e
+      o Pipeline completo, com arrasto e painel do negócio (telas 3 e 4). <strong>Home</strong> e
+      <strong>Conversas</strong> (telas 5 e 6) estão aprovadas e entram em seguida.
+    </p>
+    <p>
+      Para ver o CRM real, já rodando com o código novo, abra a galeria de capturas das 38 telas nos
+      dois temas: <code>.superpowers/capturas/v1/index.html</code>
+    </p>
+  </footer>
+
+</div>
+
+</body>
+</html>
