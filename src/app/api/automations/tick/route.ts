@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { processAutomationTickWithClient } from '@/server/automation-engine'
@@ -15,9 +16,18 @@ import { processDueEnrollments, type ProcessDueEnrollmentsResult } from '@/serve
 // reivindicaria a cauda do lote que esta rodada ainda está processando.
 export const maxDuration = 60
 
+// Comparação em tempo constante: `!==` encerra no primeiro byte diferente, e o
+// tempo de resposta vazaria quanto do segredo já foi acertado.
+function secretMatches(received: string | null, expected: string | undefined): boolean {
+  if (!received || !expected) return false
+  const a = Buffer.from(received)
+  const b = Buffer.from(expected)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
 export async function POST(request: Request) {
   const secret = request.headers.get('x-automation-secret')
-  if (!secret || secret !== process.env.AUTOMATION_CRON_SECRET) {
+  if (!secretMatches(secret, process.env.AUTOMATION_CRON_SECRET)) {
     return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 })
   }
 

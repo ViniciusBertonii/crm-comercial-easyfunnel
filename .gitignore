@@ -52,3 +52,6 @@ next-env.d.ts
 # claude code runtime state (scheduled task locks etc.)
 .claude/
 APLICAR-EM-PRODUCAO-*.sql
+
+# knowledge graph cache
+/graphify-out/
